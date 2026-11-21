@@ -131,9 +131,14 @@ const CreateProjectModal = lazy(() =>
     default: m.CreateProjectModal,
   }))
 );
-const WelcomeLandingPage = lazy(() =>
-  import('./components/landing/WelcomeLandingPage.tsx').then((m) => ({
-    default: m.WelcomeLandingPage,
+const ClientWelcomeHome = lazy(() =>
+  import('./components/landing/ClientWelcomeHome.tsx').then((m) => ({
+    default: m.ClientWelcomeHome,
+  }))
+);
+const DeveloperWelcomeHome = lazy(() =>
+  import('./components/landing/DeveloperWelcomeHome.tsx').then((m) => ({
+    default: m.DeveloperWelcomeHome,
   }))
 );
 const DashboardPage = lazy(() =>
@@ -292,9 +297,13 @@ function AppContent() {
       if (result.ok && result.data?.token && result.data?.user) {
         setToken(result.data.token);
         setCurrentUser(result.data.user);
+        navigate('/');
         setStatusBanner({
           type: 'info',
-          message: `Authenticated as ${result.data.user.name} (${result.data.user.role})`,
+          message:
+            result.data.user.role === 'DEVELOPER'
+              ? `Welcome back, ${result.data.user.name.split(' ')[0]}! You have a client project request.`
+              : `Welcome back, ${result.data.user.name.split(' ')[0]}! Your project tracker is ready.`,
         });
         return;
       }
@@ -306,7 +315,8 @@ function AppContent() {
     const fallback = fallbackUsers[userId] ?? fallbackUsers['client_01'];
     setCurrentUser(fallback);
     setToken(`demo_token_${userId}`);
-  }, []);
+    navigate('/');
+  }, [navigate]);
 
   // 2. Comprehensive Data Refresh Provider
   const refreshAllData = useCallback(
@@ -1300,7 +1310,30 @@ function AppContent() {
       case '/':
       case '/onboarding':
       default:
-        return <WelcomeLandingPage onStartTour={() => setShowWalkthrough(true)} />;
+        if (currentUser?.role === 'DEVELOPER') {
+          return (
+            <DeveloperWelcomeHome
+              currentUser={currentUser}
+              contracts={contracts}
+              selectedContractId={selectedContractId}
+              onSelectContract={(cId) => {
+                setSelectedContractId(cId);
+                const targetContract = contracts.find((c) => c.id === cId);
+                const firstMs = targetContract?.milestones?.[0]?.id || selectedMilestoneId;
+                setSelectedMilestoneId(firstMs);
+                void refreshAllData(token, firstMs, cId);
+              }}
+            />
+          );
+        }
+        return (
+          <ClientWelcomeHome
+            currentUser={currentUser}
+            contracts={contracts}
+            selectedContractId={selectedContractId}
+            onOpenCreateProject={() => setShowCreateProject(true)}
+          />
+        );
     }
   };
 
@@ -1332,9 +1365,13 @@ function AppContent() {
         onAuthenticated={(newToken, newUser) => {
           setToken(newToken);
           setCurrentUser(newUser);
+          navigate('/');
           setStatusBanner({
             type: 'success',
-            message: `Authenticated as ${newUser.name} (${newUser.role}) via HMAC-SHA256 session.`,
+            message:
+              newUser.role === 'DEVELOPER'
+                ? `Welcome back, ${newUser.name.split(' ')[0]}! You have an active client project request.`
+                : `Welcome back, ${newUser.name.split(' ')[0]}! Your project tracker is ready.`,
           });
           void refreshAllData(newToken, selectedMilestoneId, selectedContractId);
         }}
