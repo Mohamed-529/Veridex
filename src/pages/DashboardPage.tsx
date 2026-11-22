@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { useNavigate } from '../router/Router.tsx';
 import { IntelligenceControlRoomDashboard } from '../components/dashboard/IntelligenceControlRoomDashboard.tsx';
 import type { FinancialLedgerRow, ContractScheduleResponse, User, Contract } from '../types/domain.ts';
@@ -26,102 +26,85 @@ export function DashboardPage({
   onSelectContract,
   onSelectQuickFilter,
   onOpenCreateProject,
-  onOpenWalkthrough,
-  onResetDemoContract,
   onSelectMilestone,
 }: DashboardPageProps) {
   const navigate = useNavigate();
-  const [resetting, setResetting] = useState(false);
   const isClient = currentUser?.role === 'CLIENT';
   const isDev = currentUser?.role === 'DEVELOPER';
 
   const activeContract =
     contracts.find((c) => c.id === selectedContractId) ?? contracts[0] ?? null;
 
-  const handleReset = async () => {
-    setResetting(true);
-    try {
-      await onResetDemoContract();
-    } finally {
-      setResetting(false);
-    }
-  };
-
   const handleFilterAndJump = (filterType: string) => {
     onSelectQuickFilter(filterType);
     navigate('/intelligence');
   };
 
+  const milestoneCount =
+    ledgerRows.length > 0 ? ledgerRows.length : activeContract?.milestones?.length ?? 0;
+
   return (
-    <div className="space-y-8 font-sans">
-      {/* Cascrow Editorial Header: Monospace kicker with green bar + Light weight 400 heading */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6 border-b border-[#0b1f17]/10 pb-6">
+    <div className="max-w-7xl mx-auto space-y-6 font-sans">
+      {/* 1. SIMPLIFIED ENTERPRISE HEADER */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#E2E8F0] pb-5">
         <div className="space-y-1">
-          <div className="flex items-center gap-2 text-xs font-mono text-[#2f7a50] font-medium tracking-tight">
-            <span className="w-5 h-[1.5px] bg-[#2f7a50] inline-block" />
+          <div className="flex items-center gap-2 text-xs font-mono text-[#059669] font-semibold tracking-tight">
+            <span className="w-2 h-2 rounded-full bg-[#059669]" />
             <span>
-              {isClient ? 'CLIENT FIDUCIARY OVERVIEW' : isDev ? 'DEVELOPER DELIVERY WORKSPACE' : 'PORTFOLIO INTELLIGENCE'}
+              {isClient
+                ? 'CONTRACTS · MANAGE & MONITOR'
+                : isDev
+                ? 'DEVELOPER CONTRACTS · DELIVERY TRACKER'
+                : 'PORTFOLIO CONTRACTS'}
             </span>
           </div>
-          <h1 className="text-3xl font-normal text-[#0b1f17] tracking-tight">
-            {isClient
-              ? `Welcome back, ${currentUser?.name ?? 'Elena Vance'}`
-              : isDev
-              ? `Engineering Workspace — ${currentUser?.name ?? 'Marcus Chen'}`
-              : `Executive Intelligence Control Room`}
+          <h1 className="text-2xl sm:text-3xl font-bold text-[#0F172A] tracking-tight">
+            {isClient ? 'Contracts Dashboard' : 'My Assigned Contracts'}
           </h1>
-          <p className="text-sm text-[#3d5248] max-w-2xl leading-relaxed">
+          <p className="text-sm text-[#475569] max-w-2xl leading-relaxed">
             {isClient
-              ? 'Verify software delivery proof against contractual acceptance criteria before releasing payment.'
-              : isDev
-              ? 'Deliver technical commits and CI evidence, inspect multi-agent AI verification reports, and track PayPal payment releases.'
-              : 'Real-time portfolio telemetry aggregated from active contracts, GitHub telemetry, and PayPal payment records.'}
+              ? 'Monitor active contracts, milestone deadlines, budget allocation, and open any deliverable for verification and payout.'
+              : 'Track assigned milestones, deadlines, and payout status across your active client contracts.'}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <button
-            onClick={onOpenWalkthrough}
-            className="px-4 py-2 rounded-full bg-[#e9efe6] hover:bg-[#dfe7da] text-[#0b1f17] border border-[#0b1f17]/10 text-xs font-medium flex items-center gap-1.5 transition shadow-sm"
-          >
-            <span>✨</span>
-            <span>How it works</span>
-          </button>
-
           {isClient && (
-            <button
-              onClick={onOpenCreateProject}
-              className="px-4 py-2 rounded-full bg-[#0b1f17] hover:bg-[#183528] text-white text-xs font-medium transition shadow-sm"
-            >
-              + Create Project
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => navigate('/marketplace')}
+                className="px-4 py-2.5 rounded-lg bg-white hover:bg-[#F8FAFC] border border-[#E2E8F0] text-[#0F172A] text-xs font-semibold transition cursor-pointer"
+              >
+                Find Developers
+              </button>
+              <button
+                type="button"
+                onClick={onOpenCreateProject}
+                className="px-4 py-2.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-semibold transition shadow-xs cursor-pointer"
+              >
+                + New Project
+              </button>
+            </>
           )}
-
-          <button
-            disabled={resetting}
-            onClick={handleReset}
-            title="Reset demo contract (contract_seed_01) to clean state for demo video recording"
-            className="px-3.5 py-2 rounded-full bg-white hover:bg-[#e9efe6] border border-[#0b1f17]/10 text-xs font-mono text-[#3d5248] hover:text-[#0b1f17] transition disabled:opacity-50 shadow-sm"
-          >
-            {resetting ? 'Resetting...' : '🔄 Reset Demo'}
-          </button>
         </div>
       </div>
 
-      {/* Project Switcher Bar */}
+      {/* 2. PROJECT SWITCHER BAR */}
       {contracts.length > 1 && (
-        <div className="p-3 rounded-2xl bg-white border border-[rgba(11,31,23,0.08)] flex flex-wrap items-center justify-between gap-3 shadow-sm">
-          <div className="flex items-center gap-2 text-xs">
-            <span className="font-semibold text-[#0b1f17]">Active Contract:</span>
+        <div className="p-3.5 rounded-xl bg-white border border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+          <div className="flex items-center gap-2 text-xs flex-wrap">
+            <span className="font-semibold text-[#0F172A]">Active Contract:</span>
             <div className="flex flex-wrap gap-1.5">
               {contracts.map((c) => (
                 <button
                   key={c.id}
+                  type="button"
                   onClick={() => onSelectContract?.(c.id)}
-                  className={`px-3 py-1 rounded-full text-xs font-medium transition ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
                     activeContract?.id === c.id
-                      ? 'bg-[#0b1f17] text-white shadow-sm'
-                      : 'bg-[#f6f5f0] text-[#3d5248] hover:bg-[#e9efe6]'
+                      ? 'bg-[#0F172A] text-white'
+                      : 'bg-[#F8FAFC] text-[#475569] border border-[#E2E8F0] hover:text-[#0F172A]'
                   }`}
                 >
                   {c.title}
@@ -131,191 +114,210 @@ export function DashboardPage({
           </div>
           {isClient && (
             <button
+              type="button"
               onClick={onOpenCreateProject}
-              className="px-3.5 py-1 rounded-full bg-[#e9efe6] text-[#2f7a50] text-xs font-semibold hover:bg-[#dbe7d7] transition shrink-0"
+              className="px-3.5 py-1.5 rounded-lg bg-emerald-50 text-[#059669] border border-emerald-200 text-xs font-semibold hover:bg-emerald-100 transition shrink-0 cursor-pointer"
             >
-              + Create New Project
+              + New Project
             </button>
           )}
         </div>
       )}
 
-      {/* Cascrow Hero Card: Sage surface with rounded-3xl container */}
-      <div className="p-7 rounded-[28px] bg-[#e9efe6] border border-[#0b1f17]/10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 shadow-[0_1px_rgba(11,31,23,0.05),0_20px_40px_-25px_rgba(11,31,23,0.15)]">
-        <div className="space-y-2">
-          <div className="flex items-center gap-2">
-            <span className="text-[10px] font-mono font-semibold px-2.5 py-0.5 rounded-full bg-white text-[#2f7a50] border border-[#0b1f17]/10">
-              ACTIVE CONTRACT
-            </span>
-            <span className="text-xs font-mono text-[#3d5248]">
-              {activeContract?.id ?? 'contract_seed_01'}
-            </span>
-            <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-[#edf6f0] text-[#1c4b31] border border-[#a8d8b9]">
-              {activeContract?.status ?? 'ACTIVE'}
-            </span>
-          </div>
-          <h2 className="text-xl font-normal text-[#0b1f17]">
-            {activeContract?.title ?? 'Core Payment Gateway & OAuth2 Microservice Contract'}
-          </h2>
-          <p className="text-xs text-[#3d5248] max-w-2xl leading-relaxed">
-            {activeContract?.description ??
-              'Milestone-governed software delivery contract for OAuth2 authentication, REST API specification, and payment ledger modules.'}
-          </p>
-
-          <div className="flex flex-wrap items-center gap-4 text-xs font-mono text-[#3d5248] pt-1">
-            <span>
-              Total Budget:{' '}
-              <strong className="text-[#0b1f17] font-semibold">
-                ${((activeContract?.totalBudgetCents ?? 850000) / 100).toLocaleString('en-US', {
-                  minimumFractionDigits: 2,
-                })}{' '}
-                USD
-              </strong>
-            </span>
-            <span>•</span>
-            <span>Contractor: <span className="text-[#0b1f17] font-semibold">Marcus Chen</span></span>
-            <span>•</span>
-            <span>Client Fiduciary: <span className="text-[#0b1f17] font-semibold">Elena Vance</span></span>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-3 shrink-0">
-          <button
-            onClick={() => navigate('/reviews')}
-            className="px-5 py-2.5 rounded-full bg-[#0b1f17] hover:bg-[#183528] text-white text-xs font-medium shadow-md transition whitespace-nowrap"
-          >
-            {isDev ? 'Submit Delivery Evidence →' : 'Open Review & Pay →'}
-          </button>
-        </div>
-      </div>
-
-      {/* KPI & Risk Summary Section */}
-      <IntelligenceControlRoomDashboard
-        ledgerRows={ledgerRows}
-        scheduleData={scheduleData}
-        onSelectQuickFilter={handleFilterAndJump}
-      />
-
-      {/* Active Milestones Grid: Pure White Elevated Cards with 24px Radius */}
-      <div className="p-7 rounded-[28px] bg-[#edf1ea] border border-[#0b1f17]/10 space-y-4">
-        <div className="flex items-center justify-between border-b border-[#0b1f17]/10 pb-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="w-4 h-[1.5px] bg-[#2f7a50] inline-block" />
-              <h3 className="text-lg font-normal text-[#0b1f17]">
-                Milestones & Agreed Deliverables
-              </h3>
+      {/* 3. PROMINENT ACTIVE CONTRACT HERO (Answers: Status, Developer, Budget, Next Action) */}
+      {activeContract ? (
+        <div className="p-6 sm:p-7 rounded-2xl bg-white border border-[#E2E8F0] flex flex-col md:flex-row items-start md:items-center justify-between gap-6 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[10px] font-mono font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-[#059669] border border-emerald-200">
+                {activeContract.status}
+              </span>
+              <span className="text-xs font-mono text-[#64748B]">{activeContract.id}</span>
             </div>
-            <p className="text-xs text-[#3d5248] mt-0.5">
-              Select any milestone to inspect technical delivery evidence, AI reasoning, and release authorization.
+            <h2 className="text-xl sm:text-2xl font-bold text-[#0F172A] tracking-tight">
+              {activeContract.title}
+            </h2>
+            <p className="text-sm text-[#475569] max-w-2xl leading-relaxed">
+              {activeContract.description}
             </p>
+
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[#475569] pt-1">
+              <span>
+                Total Budget:{' '}
+                <strong className="text-[#0F172A] font-bold tabular-nums">
+                  $
+                  {(activeContract.totalBudgetCents / 100).toLocaleString('en-US', {
+                    minimumFractionDigits: 2,
+                  })}{' '}
+                  USD
+                </strong>
+              </span>
+              <span>
+                Developer: <strong className="text-[#0F172A] font-semibold">Marcus Chen</strong>
+              </span>
+              <span>
+                Client: <strong className="text-[#0F172A] font-semibold">Elena Vance</strong>
+              </span>
+            </div>
           </div>
-          <span className="text-xs font-mono text-[#3d5248] bg-white px-3 py-1 rounded-full border border-[#0b1f17]/10 shadow-sm">
-            {ledgerRows.length} Milestones
-          </span>
+
+          <div className="flex items-center gap-3 shrink-0 w-full md:w-auto">
+            <button
+              type="button"
+              onClick={() => navigate('/reviews')}
+              className="w-full md:w-auto px-5 py-3 rounded-xl bg-[#059669] hover:bg-[#047857] text-white text-sm font-semibold shadow-xs transition whitespace-nowrap cursor-pointer"
+            >
+              {isDev ? 'Submit Delivery →' : 'Open Review & Pay →'}
+            </button>
+          </div>
         </div>
+      ) : (
+        <div className="p-8 rounded-2xl bg-white border border-dashed border-[#CBD5E1] text-center space-y-3">
+          <h2 className="text-base font-bold text-[#0F172A]">No Active Contracts</h2>
+          <p className="text-sm text-[#475569] max-w-md mx-auto">
+            {isClient
+              ? 'Visit the Developer Directory to generate a project spec, select an engineer, and create your first funded contract.'
+              : 'Once a client assigns you to a milestone contract, it will appear here with live budget and deadline tracking.'}
+          </p>
+          {isClient && (
+            <button
+              type="button"
+              onClick={() => navigate('/marketplace')}
+              className="px-5 py-2.5 rounded-lg bg-[#0F172A] text-white text-xs font-semibold hover:bg-[#1E293B] transition cursor-pointer"
+            >
+              Go to Developer Directory &rarr;
+            </button>
+          )}
+        </div>
+      )}
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {ledgerRows.map((row) => {
-            const isApproved =
-              row.milestoneStatus === 'APPROVED' || row.stateMachineStatus === 'APPROVED';
-            const isPendingReview = row.stateMachineStatus === 'PENDING_REVIEW';
+      {/* 4. PORTFOLIO KPI & RISK SUMMARY */}
+      {activeContract && (
+        <IntelligenceControlRoomDashboard
+          ledgerRows={ledgerRows}
+          scheduleData={scheduleData}
+          onSelectQuickFilter={handleFilterAndJump}
+        />
+      )}
 
-            return (
-              <div
-                key={row.milestoneId}
-                onClick={() => {
-                  onSelectMilestone(row.milestoneId);
-                  navigate('/reviews');
-                }}
-                className="p-5 rounded-[22px] bg-white border border-[#0b1f17]/10 hover:border-[#2f7a50]/40 transition cursor-pointer space-y-3 group shadow-[0_1px_rgba(11,31,23,0.04),0_12px_24px_-16px_rgba(11,31,23,0.08)]"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-[#f6f5f0] text-[#3d5248] border border-[#0b1f17]/10 font-semibold">
-                    Milestone {row.sequenceOrder}
-                  </span>
-                  <span
-                    className={`text-[10px] font-mono px-2.5 py-0.5 rounded-full font-semibold border ${
-                      isApproved
-                        ? 'bg-[#e9efe6] text-[#2f7a50] border-[#2f7a50]/30'
-                        : isPendingReview
-                        ? 'bg-amber-50 text-amber-800 border-amber-200'
-                        : 'bg-[#f6f5f0] text-[#3d5248] border-[#0b1f17]/10'
-                    }`}
-                  >
-                    {row.stateMachineStatus}
-                  </span>
-                </div>
+      {/* 5. PROMINENT MILESTONES & DELIVERABLES GRID */}
+      {activeContract && (
+        <div className="p-6 sm:p-7 rounded-2xl bg-white border border-[#E2E8F0] shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] pb-4">
+            <div>
+              <h3 className="text-lg font-bold text-[#0F172A]">
+                Milestones &amp; Deliverables
+              </h3>
+              <p className="text-xs text-[#475569] mt-0.5">
+                Select any milestone to inspect delivery evidence, AI verification results, and payout authorization.
+              </p>
+            </div>
+            <span className="text-xs font-mono font-semibold text-[#0F172A] bg-[#F8FAFC] px-3 py-1 rounded-lg border border-[#E2E8F0] tabular-nums">
+              {milestoneCount} {milestoneCount === 1 ? 'Milestone' : 'Milestones'}
+            </span>
+          </div>
 
-                <div>
-                  <h4 className="text-sm font-medium text-[#0b1f17] group-hover:text-[#2f7a50] transition">
-                    {row.milestoneTitle}
-                  </h4>
-                  <div className="text-[11px] text-[#3d5248] font-mono mt-1">
-                    Deadline: {row.deadlineIso?.slice(0, 10) ?? '2026-11-20'}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {ledgerRows.map((row) => {
+              const isApproved =
+                row.milestoneStatus === 'APPROVED' || row.stateMachineStatus === 'APPROVED';
+              const isPendingReview = row.stateMachineStatus === 'PENDING_REVIEW';
+
+              return (
+                <div
+                  key={row.milestoneId}
+                  onClick={() => {
+                    onSelectMilestone(row.milestoneId);
+                    navigate('/reviews');
+                  }}
+                  className="p-5 rounded-xl bg-[#F8FAFC] hover:bg-white border border-[#E2E8F0] hover:border-[#059669]/60 transition cursor-pointer space-y-3 group shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-mono px-2.5 py-0.5 rounded-md bg-white text-[#475569] border border-[#E2E8F0] font-semibold">
+                      Milestone {row.sequenceOrder}
+                    </span>
+                    <span
+                      className={`text-[10px] font-mono px-2.5 py-0.5 rounded-full font-semibold border ${
+                        isApproved
+                          ? 'bg-emerald-50 text-[#059669] border-emerald-200'
+                          : isPendingReview
+                          ? 'bg-amber-50 text-amber-800 border-amber-200'
+                          : 'bg-white text-[#475569] border-[#E2E8F0]'
+                      }`}
+                    >
+                      {row.stateMachineStatus}
+                    </span>
+                  </div>
+
+                  <div>
+                    <h4 className="text-sm font-bold text-[#0F172A] group-hover:text-[#059669] transition">
+                      {row.milestoneTitle}
+                    </h4>
+                    <div className="text-xs text-[#64748B] font-mono mt-1">
+                      Due: {row.deadlineIso?.slice(0, 10) ?? 'TBD'}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between pt-3 border-t border-[#E2E8F0] text-xs">
+                    <span className="text-[#64748B]">Milestone Budget</span>
+                    <span className="text-[#0F172A] font-bold text-sm tabular-nums">
+                      ${(row.agreedAmountCents / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                    </span>
                   </div>
                 </div>
-
-                <div className="flex items-center justify-between pt-3 border-t border-[#0b1f17]/10 text-xs font-mono">
-                  <span className="text-[#3d5248] text-[11px]">Agreed Budget:</span>
-                  <span className="text-[#0b1f17] font-semibold text-sm">
-                    ${(row.agreedAmountCents / 100).toFixed(2)}
-                  </span>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Cascrow-Style 3 Feature Pillars */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5 pt-2">
-        <div
-          onClick={() => navigate('/intelligence')}
-          className="p-6 rounded-[24px] bg-[#e9efe6] border border-[#0b1f17]/10 hover:border-[#2f7a50]/40 transition cursor-pointer space-y-2.5 group shadow-sm"
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-xl">⚡</span>
-            <span className="text-xs text-[#2f7a50] font-mono group-hover:translate-x-1 transition font-medium">
-              Open Grid →
-            </span>
+              );
+            })}
           </div>
-          <h3 className="text-base font-normal text-[#0b1f17]">AG Grid Decision Cockpit</h3>
-          <p className="text-xs text-[#3d5248] leading-relaxed">
-            Multi-column investigation, natural-language query parser, and Master/Detail evidence cards.
-          </p>
         </div>
+      )}
 
-        <div
-          onClick={() => navigate('/timeline')}
-          className="p-6 rounded-[24px] bg-[#e9efe6] border border-[#0b1f17]/10 hover:border-[#2f7a50]/40 transition cursor-pointer space-y-2.5 group shadow-sm"
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-xl">◷</span>
-            <span className="text-xs text-[#2f7a50] font-mono group-hover:translate-x-1 transition font-medium">
-              Open Timeline →
-            </span>
-          </div>
-          <h3 className="text-base font-normal text-[#0b1f17]">Bryntum Delivery Timeline</h3>
-          <p className="text-xs text-[#3d5248] leading-relaxed">
-            Interactive Gantt schedule, Finish-to-Start dependencies, critical path, and AI recovery proposals.
-          </p>
+      {/* 6. SECONDARY SUPPORTING DESTINATIONS (Subtle weight below Milestones) */}
+      <div className="pt-2 space-y-2.5">
+        <div className="text-[11px] font-mono uppercase tracking-wider text-[#64748B]">
+          Supporting Tools
         </div>
-
-        <div
-          onClick={() => navigate('/trust')}
-          className="p-6 rounded-[24px] bg-[#e9efe6] border border-[#0b1f17]/10 hover:border-[#2f7a50]/40 transition cursor-pointer space-y-2.5 group shadow-sm"
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-xl">🛡</span>
-            <span className="text-xs text-[#2f7a50] font-mono group-hover:translate-x-1 transition font-medium">
-              Open Passport →
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <button
+            type="button"
+            onClick={() => navigate('/intelligence')}
+            className="p-4 rounded-xl bg-white border border-[#E2E8F0] hover:border-[#94A3B8] transition text-left flex items-center justify-between gap-3 cursor-pointer group"
+          >
+            <div>
+              <div className="text-xs font-bold text-[#0F172A]">Financial Ledger</div>
+              <div className="text-[11px] text-[#64748B] mt-0.5">Full payout &amp; audit table</div>
+            </div>
+            <span className="text-xs font-mono text-[#475569] group-hover:translate-x-0.5 transition">
+              &rarr;
             </span>
-          </div>
-          <h3 className="text-base font-normal text-[#0b1f17]">Cryptographic Evidence Passport</h3>
-          <p className="text-xs text-[#3d5248] leading-relaxed">
-            SLSA build provenance, tamper-evident digests, runtime smoke checks, and exportable dispute packs.
-          </p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigate('/timeline')}
+            className="p-4 rounded-xl bg-white border border-[#E2E8F0] hover:border-[#94A3B8] transition text-left flex items-center justify-between gap-3 cursor-pointer group"
+          >
+            <div>
+              <div className="text-xs font-bold text-[#0F172A]">Delivery Timeline</div>
+              <div className="text-[11px] text-[#64748B] mt-0.5">Milestone schedule &amp; dependencies</div>
+            </div>
+            <span className="text-xs font-mono text-[#475569] group-hover:translate-x-0.5 transition">
+              &rarr;
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigate('/trust')}
+            className="p-4 rounded-xl bg-white border border-[#E2E8F0] hover:border-[#94A3B8] transition text-left flex items-center justify-between gap-3 cursor-pointer group"
+          >
+            <div>
+              <div className="text-xs font-bold text-[#0F172A]">Evidence Passport</div>
+              <div className="text-[11px] text-[#64748B] mt-0.5">SHA-256 proofs &amp; audit trail</div>
+            </div>
+            <span className="text-xs font-mono text-[#475569] group-hover:translate-x-0.5 transition">
+              &rarr;
+            </span>
+          </button>
         </div>
       </div>
     </div>

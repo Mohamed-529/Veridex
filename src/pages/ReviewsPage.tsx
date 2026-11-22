@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from '../router/Router.tsx';
 import { AiDecisionInspectorModal } from '../components/dashboard/AiDecisionInspectorModal.tsx';
 import { TriAgentHoverList } from '../components/reviews/TriAgentHoverList.tsx';
 import { DeliveryFileTree } from '../components/reviews/DeliveryFileTree.tsx';
@@ -85,6 +86,7 @@ export function ReviewsPage({
   onOpenPassport,
   onOpenDisputePack,
 }: ReviewsPageProps) {
+  const navigate = useNavigate();
   const [isInspectorOpen, setIsInspectorOpen] = useState(false);
   const [activeStage, setActiveStage] = useState<1 | 2 | 3 | 4>(1);
 
@@ -1128,9 +1130,9 @@ export function ReviewsPage({
                 <div className="p-3.5 rounded-2xl bg-[#fbf7ed] border border-[#e8dcb8] text-[11px] text-[#8a681c] flex items-start gap-2.5">
                   <span className="text-base">⚠️</span>
                   <div>
-                    <strong className="block font-semibold">Regulatory Non-Escrow Disclosure:</strong>
+                    <strong className="block font-semibold">Non-Escrow Authorization Disclosure:</strong>
                     <span className="text-[#3d5248] leading-relaxed">
-                      Veridex executes non-custodial 29-day authorization holds via PayPal Orders API v2. TrustChain never takes fund custody or controls third-party banking balances.
+                      PayPal authorization validity and capture eligibility are verified against live PayPal API responses. Veridex never holds customer funds, and an authorization hold is not bank escrow.
                     </span>
                   </div>
                 </div>
@@ -1179,19 +1181,29 @@ export function ReviewsPage({
                   </div>
 
                   {isCaptured && (
-                    <div className="p-3.5 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-xs flex items-center justify-between">
+                    <div className="p-3.5 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-100 text-xs flex flex-wrap items-center justify-between gap-2.5">
                       <div className="flex items-center gap-2">
-                        <span className="text-lg">✓</span>
+                        <span className="text-base font-bold">✓</span>
                         <span>
-                          <strong>Funds Released ($2,275.00 Settled):</strong> Transferred directly to developer PayPal sandbox account.
+                          <strong>Milestone Settled:</strong> Approved funds released and audit proof recorded.
                         </span>
                       </div>
-                      <button
-                        onClick={onOpenPassport}
-                        className="px-3 py-1 rounded-full bg-white text-[#0b1f17] text-[10px] font-bold shadow-sm"
-                      >
-                        Inspect Hash Seal
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={onOpenPassport}
+                          className="px-3 py-1.5 rounded-lg bg-white text-[#0b1f17] text-[11px] font-bold shadow-sm cursor-pointer"
+                        >
+                          Evidence Passport
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => navigate('/dashboard')}
+                          className="px-3 py-1.5 rounded-lg bg-[#059669] hover:bg-[#047857] text-white text-[11px] font-bold shadow-sm cursor-pointer"
+                        >
+                          Back to Dashboard &rarr;
+                        </button>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -1259,17 +1271,26 @@ export function ReviewsPage({
                           2. Authorize Hold (29 Days)
                         </button>
                         <button
-                          disabled={loading}
+                          disabled={loading || !isApprovedByHuman || isCaptured}
                           onClick={() => void onPayPalAction('capture')}
-                          className={`px-3.5 py-2.5 rounded-full text-xs font-bold transition shadow-sm ${
+                          title={
+                            !isApprovedByHuman
+                              ? 'Human client approval in Stage 3 is required before capturing payment'
+                              : undefined
+                          }
+                          className={`px-3.5 py-2.5 rounded-full text-xs font-bold transition shadow-sm disabled:opacity-45 disabled:cursor-not-allowed ${
                             isCaptured
                               ? 'bg-[#edf6f0] text-[#1c4b31] border border-[#a8d8b9]'
-                              : isAuthorized
-                              ? 'bg-[#10b981] hover:bg-[#059669] text-white shadow-md'
-                              : 'bg-[#0b1f17] hover:bg-[#1a382c] text-white'
+                              : isAuthorized && isApprovedByHuman
+                              ? 'bg-[#059669] hover:bg-[#047857] text-white shadow-md cursor-pointer'
+                              : 'bg-[#0F172A] hover:bg-[#1E293B] text-white cursor-pointer'
                           }`}
                         >
-                          {isCaptured ? '✓ Funds Released' : '3. Capture Settlement & Release Funds →'}
+                          {isCaptured
+                            ? '✓ Funds Released'
+                            : !isApprovedByHuman
+                            ? '3. Approve in Stage 3 First'
+                            : '3. Capture Settlement & Release Funds →'}
                         </button>
                       </div>
 

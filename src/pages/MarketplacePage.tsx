@@ -757,11 +757,35 @@ export function MarketplacePage({
                   </p>
                 </div>
                 <div className="text-right">
-                  <span className="text-[11px] font-mono px-3 py-1 rounded-full bg-[#f6f5f0] text-[#0b1f17] font-semibold border border-[rgba(11,31,23,0.08)]">
+                  <span className="text-[11px] font-mono px-3 py-1 rounded-full bg-[#F8FAFC] text-[#0F172A] font-semibold border border-[#E2E8F0]">
                     {allShowcaseDevelopers.length} Developers Available
                   </span>
                 </div>
               </div>
+
+              {/* Persistent Active Project Spec Reference Bar while comparing developers */}
+              {generatedSpec && (
+                <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3 text-xs">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="px-2 py-0.5 rounded bg-emerald-50 text-[#059669] border border-emerald-200 font-mono text-[10px] font-semibold shrink-0">
+                      ACTIVE SPEC
+                    </span>
+                    <span className="font-semibold text-[#0F172A] truncate">
+                      {generatedSpec.title}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-3 font-mono text-[11px] text-[#475569] shrink-0 tabular-nums">
+                    <span>
+                      Budget: <strong className="text-[#0F172A]">${generatedSpec.estimatedTotalUsd.toLocaleString()}</strong>
+                    </span>
+                    <span>&middot;</span>
+                    <span>
+                      {generatedSpec.milestones.length}{' '}
+                      {generatedSpec.milestones.length === 1 ? 'Milestone' : 'Milestones'}
+                    </span>
+                  </div>
+                </div>
+              )}
 
               <DeveloperAccordionShowcase
                 developers={allShowcaseDevelopers}
