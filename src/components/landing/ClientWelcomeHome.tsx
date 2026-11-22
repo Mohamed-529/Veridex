@@ -39,22 +39,24 @@ export function ClientWelcomeHome({
   const [previewTab, setPreviewTab] = useState<'PREVIEW' | 'CHECKLIST'>('PREVIEW');
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-8 font-sans">
-      {/* 1. WARM, PLAIN-ENGLISH CLIENT WELCOME HEADER */}
-      <section className="rounded-3xl bg-white border border-[#0b1f17]/10 p-6 sm:p-8 shadow-[0_12px_36px_-14px_rgba(11,31,23,0.08)]">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 font-sans">
+      {/* 1. CRISP STRIPE / XFLOW CLIENT HEADER */}
+      <section className="rounded-2xl bg-white border border-[#E2E8F0] p-6 sm:p-7 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="space-y-2.5 max-w-xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#e9efe6] text-[#1c4b31] text-xs font-semibold">
-              <span className="w-2 h-2 rounded-full bg-[#1f883d]" />
-              <span>Your Money Is Always Protected</span>
+          <div className="space-y-2 max-w-2xl">
+            <div className="inline-flex items-center gap-2 text-xs font-medium text-[#059669]">
+              <span className="w-2 h-2 rounded-full bg-[#059669]" />
+              <span>Escrow Protected (29-Day PayPal Hold)</span>
             </div>
-            <h1 className="text-2xl sm:text-4xl font-bold tracking-tight text-[#0b1f17] leading-tight">
-              Welcome, {firstName} 👋
-            </h1>
-            <p className="text-sm sm:text-base text-[#3d5248] leading-relaxed">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#0F172A] leading-tight">
               {activeContract
-                ? "Watch your app come to life step by step. You don't need to know anything about coding — we check the work for you, and you only pay when you're happy."
-                : "You don't have any active projects yet. Start your first project or browse developer portfolios to find the right builder for your idea."}
+                ? `Active Project: ${projectTitle}`
+                : `Client Workspace — ${firstName}`}
+            </h1>
+            <p className="text-sm sm:text-base text-[#475569] leading-relaxed">
+              {activeContract
+                ? 'Track your app step by step in plain English. Our verification engine checks every deliverable so you only release payment when everything works.'
+                : 'No active projects yet. Start your first milestone-protected project or browse developer portfolios to choose your engineer.'}
             </p>
           </div>
 
@@ -64,15 +66,14 @@ export function ClientWelcomeHome({
               variant="emerald"
               onClick={onOpenCreateProject}
             >
-              <span>＋</span>
-              <span>Start a New Project</span>
+              <span>+ Start a New Project</span>
             </GlowRingButton>
             <button
               type="button"
               onClick={() => navigate(activeContract ? '/reviews' : '/marketplace')}
-              className="px-6 py-3.5 min-h-[48px] rounded-2xl bg-[#f6f8fa] hover:bg-[#e9efe6] border border-[#0b1f17]/10 text-[#0b1f17] text-sm font-semibold transition flex items-center justify-center gap-2 cursor-pointer"
+              className="px-5 py-3 min-h-[44px] rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#E2E8F0] text-[#0F172A] text-sm font-semibold transition flex items-center justify-center gap-2 cursor-pointer"
             >
-              <span>{activeContract ? 'Review & Pay Developer →' : 'Browse Developers & Portfolios →'}</span>
+              <span>{activeContract ? 'Review & Approve Payout →' : 'Browse Developer Portfolios →'}</span>
             </button>
           </div>
         </div>

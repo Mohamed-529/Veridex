@@ -66,14 +66,14 @@ export function AppShell({
 
   const navDestinations: NavDestination[] = role === 'CLIENT'
     ? [
-        { path: '/marketplace', label: 'Create Project (AI Spec)' },
-        { path: '/dashboard', label: 'My Contracts' },
-        { path: '/reviews', label: 'Escrow & Settle', tag: 'Bank Hold' },
+        { path: '/marketplace', label: 'Developer Directory' },
+        { path: '/dashboard', label: 'Contracts' },
+        { path: '/reviews', label: 'Escrow & Payouts' },
       ]
     : [
-        { path: '/marketplace', label: 'Developer Workspace' },
-        { path: '/reviews', label: 'Submit Delivery', tag: 'Get Paid' },
-        { path: '/trust', label: 'Evidence Passport', tag: 'Proof' },
+        { path: '/marketplace', label: 'Workspace' },
+        { path: '/reviews', label: 'Submit Delivery' },
+        { path: '/trust', label: 'Evidence Passport' },
       ];
 
   const personas = [
@@ -121,32 +121,23 @@ export function AppShell({
   };
 
   return (
-    <div className="min-h-screen bg-[#f6f5f0] text-[#0b1f17] flex flex-col font-sans selection:bg-[#c8f542] selection:text-[#0b1f17]">
+    <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex flex-col font-sans selection:bg-[#059669] selection:text-white">
       {/* ─────────────────────────────────────────────────────────────
-          TOP NAVBAR: High-End Segmented Floating Header
+          TOP NAVBAR: Crisp Stripe / Xflow Enterprise Header (1280px)
       ───────────────────────────────────────────────────────────── */}
-      <header className="sticky top-0 z-40 bg-[#f6f5f0]/95 backdrop-blur-xl border-b border-[rgba(11,31,23,0.08)]">
-        <div className="max-w-[1440px] mx-auto px-3 sm:px-6">
-          <div className="flex items-center justify-between h-18 gap-2 sm:gap-4">
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-xl border-b border-[#E2E8F0]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between h-16 gap-3 sm:gap-4">
             
-            {/* ZONE 1: BRAND LOGO & LIVE TELEMETRY BADGE */}
-            <div className="flex items-center gap-2.5 shrink-0">
-              <Link to="/" className="flex items-center gap-2 group">
-                <VeridexLogo size="sm" theme="light" className="group-hover:scale-105 transition" />
-                <div className="flex flex-col">
-                  <span className="text-sm font-bold tracking-[0.06em] uppercase text-[#0b1f17] leading-tight">
-                    VERIDEX
-                  </span>
-                  <span className="text-[9px] text-[#2f7a50] font-mono tracking-tight flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#2f7a50] animate-pulse" />
-                    <span className="hidden sm:inline">Live Sandbox</span>
-                  </span>
-                </div>
+            {/* ZONE 1: CLEAN VERIDEX BRAND LOGO */}
+            <div className="flex items-center shrink-0">
+              <Link to="/" className="flex items-center group">
+                <VeridexLogo size="sm" theme="light" showWordmark className="group-hover:opacity-90 transition" />
               </Link>
             </div>
 
-            {/* ZONE 2: SEGMENTED FLOATING WORKSPACE NAV */}
-            <nav className="hidden lg:flex items-center bg-[#e9efe6]/90 p-1 rounded-full border border-[rgba(11,31,23,0.08)] shadow-[0_2px_8px_-2px_rgba(11,31,23,0.04)]">
+            {/* ZONE 2: CLEAN 3-TAB CENTER NAVIGATION */}
+            <nav className="hidden lg:flex items-center bg-[#F1F5F9] p-1 rounded-xl border border-[#E2E8F0]">
               {navDestinations.map((dest) => {
                 const isActive =
                   currentPath === dest.path ||
@@ -156,70 +147,38 @@ export function AppShell({
                   <Link
                     key={dest.path}
                     to={dest.path}
-                    className={`relative px-3 py-1.5 rounded-full text-[11px] font-medium transition-all flex items-center gap-1.5 whitespace-nowrap ${
+                    className={`relative px-4 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 whitespace-nowrap ${
                       isActive
-                        ? 'bg-[#0b1f17] text-white shadow-sm'
-                        : 'text-[#3d5248] hover:text-[#0b1f17] hover:bg-white/70'
+                        ? 'bg-white text-[#0F172A] shadow-xs border border-[#E2E8F0]/80'
+                        : 'text-[#475569] hover:text-[#0F172A]'
                     }`}
                   >
                     <span>{dest.label}</span>
-                    {dest.tag && (
-                      <span
-                        className={`text-[8px] px-1.5 py-0.2 rounded-full font-mono font-semibold tracking-tight transition ${
-                          isActive
-                            ? 'bg-[#c8f542] text-[#0b1f17]'
-                            : 'bg-white/80 text-[#3d5248] border border-[rgba(11,31,23,0.08)]'
-                        }`}
-                      >
-                        {dest.tag}
-                      </span>
-                    )}
                   </Link>
                 );
               })}
             </nav>
 
-            {/* ZONE 3: SEARCH, TOUR, PERSONA SWITCHER & PRIMARY ACTION */}
-            <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+            {/* ZONE 3: SEARCH, ACCOUNT SWITCHER & PRIMARY ACTION */}
+            <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
               
-              {/* Universal Spotlight Search Pill (Desktop) */}
+              {/* Compact Command Search (Desktop) */}
               <button
                 onClick={onOpenSearch}
-                className="hidden sm:flex items-center gap-2 px-3.5 py-2 rounded-full bg-white hover:bg-[#e9efe6] border border-[rgba(11,31,23,0.1)] text-xs text-[#3d5248] hover:text-[#0b1f17] transition shadow-sm"
-                title="Universal Search (Press / or ⌘K)"
+                className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E2E8F0] text-xs text-[#475569] hover:text-[#0F172A] transition cursor-pointer"
+                title="Search (Press / or ⌘K)"
               >
-                <span>🔍</span>
-                <span className="font-normal">Search</span>
-                <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#f6f5f0] text-[#3d5248] border border-[rgba(11,31,23,0.1)]">
+                <span className="font-medium">Search</span>
+                <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white text-[#475569] border border-[#E2E8F0]">
                   /
                 </kbd>
               </button>
 
-              {/* Mobile Search Button (Phones) */}
-              <button
-                onClick={onOpenSearch}
-                className="sm:hidden flex items-center justify-center w-8 h-8 rounded-full bg-white hover:bg-[#e9efe6] border border-[rgba(11,31,23,0.1)] text-xs text-[#3d5248] transition shadow-sm"
-                title="Search"
-                aria-label="Universal Search"
-              >
-                <span>🔍</span>
-              </button>
-
-              {/* Guided Tour Launcher */}
-              <button
-                onClick={onStartTour}
-                className="px-2.5 sm:px-3.5 py-2 rounded-full bg-[#e9efe6] hover:bg-[#dce6d8] border border-[rgba(11,31,23,0.1)] text-xs font-medium text-[#2f7a50] flex items-center gap-1.5 transition shadow-sm"
-                title="Interactive 7-Step Fiduciary Product Walkthrough"
-              >
-                <span>✨</span>
-                <span className="hidden md:inline">Guided Tour</span>
-              </button>
-
-              {/* Persona Switcher Dropdown */}
+              {/* Account / Persona Dropdown */}
               <div className="relative" ref={personaRef}>
                 <button
                   onClick={() => setPersonaMenuOpen((prev) => !prev)}
-                  className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-full bg-white hover:bg-[#e9efe6] border border-[rgba(11,31,23,0.1)] transition shadow-sm text-left"
+                  className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-lg bg-white hover:bg-[#F8FAFC] border border-[#E2E8F0] transition text-left cursor-pointer"
                 >
                   <div
                     className={`w-6 h-6 rounded-full text-white text-[10px] font-bold flex items-center justify-center ${currentPersonaData.color}`}
@@ -227,14 +186,14 @@ export function AppShell({
                     {currentPersonaData.avatar}
                   </div>
                   <div className="hidden lg:flex flex-col text-left pr-1">
-                    <span className="text-xs font-medium text-[#0b1f17] leading-tight">
+                    <span className="text-xs font-semibold text-[#0F172A] leading-tight">
                       {currentPersonaData.name.split(' ')[0]}
                     </span>
-                    <span className="text-[9px] font-mono text-[#6b7f75] uppercase leading-none">
+                    <span className="text-[9px] font-mono text-[#64748B] uppercase leading-none">
                       {currentPersonaData.role}
                     </span>
                   </div>
-                  <span className="text-[10px] text-[#6b7f75]">▾</span>
+                  <span className="text-[10px] text-[#64748B]">▾</span>
                 </button>
 
                 {/* Persona Switcher Popup Menu */}
@@ -292,47 +251,41 @@ export function AppShell({
                         </button>
                       );
                     })}
-                    {onSignOut && (
-                      <div className="pt-1 mt-1 border-t border-[rgba(11,31,23,0.06)]">
+                    <div className="pt-1 mt-1 border-t border-[#E2E8F0] space-y-0.5">
+                      <button
+                        onClick={() => {
+                          onStartTour();
+                          setPersonaMenuOpen(false);
+                        }}
+                        className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-left text-xs text-[#475569] hover:bg-[#F1F5F9] hover:text-[#0F172A] transition font-medium cursor-pointer"
+                      >
+                        <span>Product Walkthrough</span>
+                        <span className="text-[10px] font-mono text-[#64748B]">Tour</span>
+                      </button>
+                      {onSignOut && (
                         <button
                           onClick={() => {
                             onSignOut();
                             setPersonaMenuOpen(false);
                           }}
-                          className="w-full flex items-center gap-2 px-3 py-2 rounded-2xl text-left text-xs text-[#c5221f] hover:bg-[#fce8e6] transition font-medium"
+                          className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-left text-xs text-rose-700 hover:bg-rose-50 transition font-medium cursor-pointer"
                         >
-                          <span>🚪</span>
-                          <span>Sign Out (Lock Console)</span>
+                          <span>Sign Out</span>
                         </button>
-                      </div>
-                    )}
+                      )}
+                    </div>
                   </div>
                 )}
               </div>
 
-              {/* Primary Action Button (Tailored to Role) */}
+              {/* Primary Action Button (Crisp Stripe-style CTA, no emojis) */}
               <button
                 onClick={handleActionClick}
-                className="px-3 sm:px-4 py-2 rounded-full bg-[#0b1f17] hover:bg-[#1a382c] text-white text-xs font-medium transition shadow-sm flex items-center gap-1.5"
+                className="px-3.5 sm:px-4 py-2 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-semibold transition shadow-xs flex items-center gap-1.5 cursor-pointer"
               >
-                {role === 'CLIENT' && (
-                  <>
-                    <span>＋</span>
-                    <span className="hidden sm:inline">New Project</span>
-                  </>
-                )}
-                {role === 'DEVELOPER' && (
-                  <>
-                    <span>🚀</span>
-                    <span className="hidden sm:inline">Submit Proof</span>
-                  </>
-                )}
-                {role === 'REVIEWER' && (
-                  <>
-                    <span>🛡️</span>
-                    <span className="hidden sm:inline">Review Fiduciary</span>
-                  </>
-                )}
+                {role === 'CLIENT' && <span>+ New Project</span>}
+                {role === 'DEVELOPER' && <span>Submit Proof</span>}
+                {role === 'REVIEWER' && <span>Review</span>}
               </button>
 
             </div>
@@ -341,7 +294,7 @@ export function AppShell({
         </div>
 
         {/* Compact Responsive Segmented Navigation Bar (Only for Mobile & Tablets < 1024px) */}
-        <div className="lg:hidden border-t border-[rgba(11,31,23,0.08)] bg-[#f6f5f0] px-3 sm:px-4 py-2 flex items-center gap-2 overflow-x-auto text-xs no-scrollbar touch-pan-x touch-scroll">
+        <div className="lg:hidden border-t border-[#E2E8F0] bg-[#F8FAFC] px-3 sm:px-4 py-2 flex items-center gap-2 overflow-x-auto text-xs no-scrollbar touch-pan-x touch-scroll">
           {navDestinations.map((dest) => {
             const isActive =
               currentPath === dest.path ||
@@ -351,38 +304,30 @@ export function AppShell({
               <Link
                 key={dest.path}
                 to={dest.path}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition flex items-center gap-1.5 shrink-0 ${
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition flex items-center gap-1.5 shrink-0 ${
                   isActive
-                    ? 'bg-[#0b1f17] text-white shadow-sm'
-                    : 'bg-[#e9efe6] text-[#3d5248] hover:text-[#0b1f17]'
+                    ? 'bg-[#0F172A] text-white shadow-xs'
+                    : 'bg-white text-[#475569] border border-[#E2E8F0] hover:text-[#0F172A]'
                 }`}
               >
                 <span>{dest.label}</span>
-                {dest.tag && (
-                  <span
-                    className={`text-[8px] px-1.5 py-0.2 rounded-full font-mono ${
-                      isActive ? 'bg-[#c8f542] text-[#0b1f17]' : 'bg-white text-[#3d5248]'
-                    }`}
-                  >
-                    {dest.tag}
-                  </span>
-                )}
               </Link>
             );
           })}
         </div>
       </header>
 
-      {/* Floating Modern Toast Notification (Zero Layout Shift, Mobile-Safe above Bottom Tab Bar) */}
-      {statusBanner && (
+      {/* Floating Modern Toast Notification (Strictly suppresses raw HTTP/404 debug errors) */}
+      {statusBanner &&
+        !/HTTP\s*\d{3}|Empty response|Non-JSON response/i.test(statusBanner.message) && (
         <div className="fixed bottom-20 lg:bottom-6 inset-x-3 sm:inset-x-auto sm:right-6 z-50 sm:max-w-md animate-slideUp">
           <div
-            className={`p-3.5 sm:p-4 rounded-2xl sm:rounded-3xl shadow-2xl border flex items-start gap-3 backdrop-blur-md ${
+            className={`p-3.5 sm:p-4 rounded-xl shadow-lg border flex items-start gap-3 backdrop-blur-md ${
               statusBanner.type === 'success'
-                ? 'bg-[#e9efe6]/95 border-[#2f7a50]/30 text-[#1c4b31]'
+                ? 'bg-white/95 border-[#059669]/30 text-[#065F46]'
                 : statusBanner.type === 'error'
-                ? 'bg-rose-50/95 border-rose-200 text-rose-900'
-                : 'bg-white/95 border-[rgba(11,31,23,0.12)] text-[#0b1f17]'
+                ? 'bg-white/95 border-rose-200 text-rose-900'
+                : 'bg-white/95 border-[#E2E8F0] text-[#0F172A]'
             }`}
           >
             <span className="text-base shrink-0">

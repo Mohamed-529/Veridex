@@ -103,12 +103,14 @@ export function PublicLandingPage({ onOpenAuth }: PublicLandingPageProps) {
               <span className="text-[#59636e] text-xs">&rsaquo;</span>
             </button>
 
-            {/* Giant Crisp Two-Line Headline */}
-            <h1 className="text-[36px] sm:text-6xl lg:text-[68px] font-bold tracking-[-0.03em] text-[#0d1117] leading-[1.08]">
-              Trusted delivery starts
-              <br />
-              with Veridex
+            {/* Giant Crisp Headline (Xflow / Stripe SaaS Copywriting) */}
+            <h1 className="text-[34px] sm:text-5xl lg:text-[60px] font-bold tracking-[-0.03em] text-[#0F172A] leading-[1.08] max-w-4xl">
+              Get paid automatically when your code passes verification.
             </h1>
+
+            <p className="text-sm sm:text-base lg:text-lg text-[#475569] max-w-2xl leading-relaxed">
+              Non-custodial software escrow for freelancers and engineering teams. Clients lock funds safely via PayPal; our AI verifies your GitHub PRs and test suites so approved payouts release instantly.
+            </p>
 
             {/* Inline Email + Green Sign Up Bar + Secondary Demo Button (Stacks cleanly on mobile) */}
             <div className="w-full max-w-2xl flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 pt-1 sm:pt-2">
@@ -174,27 +176,79 @@ export function PublicLandingPage({ onOpenAuth }: PublicLandingPageProps) {
         </div>
       </section>
 
-      {/* SECTION 2: AFTER 1 SCROLL — 30-SECOND AUTO-PLAYING PRODUCT SHOWCASE */}
+      {/* SECTION 2: XFLOW-STYLE 4-STEP FLOW + 30-SECOND INTERACTIVE VIDEO */}
       <section
         ref={videoSectionRef}
-        className="w-full bg-[#f6f8fa] py-16 sm:py-24 px-4 sm:px-6 lg:px-8"
+        className="w-full bg-[#F8FAFC] py-14 sm:py-20 px-4 sm:px-6 lg:px-8 border-t border-[#E2E8F0]"
       >
-        <div className="max-w-5xl mx-auto space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-            <div>
-              <span className="text-[11px] font-mono font-semibold uppercase tracking-widest text-[#1f883d]">
-                30-Second Interactive Walkthrough
-              </span>
-              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#0d1117] mt-1">
-                From Client Contract to Developer Payout
-              </h2>
-            </div>
-            <p className="text-xs text-[#59636e] font-mono">
-              Auto-plays once &bull; Click Play anytime to replay
-            </p>
+        <div className="max-w-7xl mx-auto space-y-10">
+          {/* Clean Xflow-Style 4-Step Horizontal Stepper */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+            {[
+              {
+                num: '01',
+                title: 'Lock Funds Safely',
+                desc: 'Client pre-authorizes the project budget in a 29-day PayPal hold.',
+              },
+              {
+                num: '02',
+                title: 'Build & Push Code',
+                desc: 'Developer completes the milestone and submits the GitHub PR and test results.',
+              },
+              {
+                num: '03',
+                title: 'Instant AI Audit',
+                desc: 'Our verification engine checks acceptance criteria, test coverage, and security risks in seconds.',
+              },
+              {
+                num: '04',
+                title: 'Verified Payout',
+                desc: 'Once verified and approved, funds release directly to the developer with a tamper-proof Evidence Passport.',
+              },
+            ].map((step) => (
+              <div
+                key={step.num}
+                className="rounded-xl bg-white border border-[#E2E8F0] p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-2"
+              >
+                <span className="inline-block text-xs font-mono font-bold text-[#059669]">
+                  STEP {step.num}
+                </span>
+                <h3 className="text-sm font-bold text-[#0F172A]">{step.title}</h3>
+                <p className="text-xs text-[#475569] leading-relaxed">{step.desc}</p>
+              </div>
+            ))}
           </div>
 
-          <VeridexShowcasePlayer onGetStarted={() => onOpenAuth('CREATE_ACCOUNT')} />
+          <div className="space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+              <div>
+                <span className="text-[11px] font-mono font-semibold uppercase tracking-widest text-[#059669]">
+                  30-Second Interactive Walkthrough
+                </span>
+                <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#0F172A] mt-1">
+                  From Client Contract to Developer Payout
+                </h2>
+              </div>
+              <p className="text-xs text-[#475569] font-mono">
+                Auto-plays once &bull; Click Play anytime to replay
+              </p>
+            </div>
+
+            <VeridexShowcasePlayer onGetStarted={() => onOpenAuth('CREATE_ACCOUNT')} />
+
+            {/* Monochrome Compliance & Trust Strip (Xflow Benchmark) */}
+            <div className="pt-2 flex flex-wrap items-center justify-center gap-3 text-[11px] font-mono text-[#475569]">
+              <span className="px-3 py-1.5 rounded-lg bg-white border border-[#E2E8F0]">
+                Non-Custodial PayPal Hold
+              </span>
+              <span className="px-3 py-1.5 rounded-lg bg-white border border-[#E2E8F0]">
+                SHA-256 Audit Ledger
+              </span>
+              <span className="px-3 py-1.5 rounded-lg bg-white border border-[#E2E8F0]">
+                Automated CVE &amp; PR Verification
+              </span>
+            </div>
+          </div>
         </div>
       </section>
 

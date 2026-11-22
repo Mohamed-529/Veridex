@@ -241,19 +241,26 @@ function AppContent() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  // Safe JSON response parser that never throws on empty body or HTML
+  // Safe JSON response parser that never throws or exposes raw HTTP codes to end users
   const safeFetchJson = async <T,>(res: Response): Promise<{ ok: boolean; data: T | null; error?: string }> => {
     try {
       const text = await res.text();
       if (!text || !text.trim()) {
-        return { ok: false, data: null, error: `Empty response (HTTP ${res.status})` };
+        return { ok: false, data: null, error: undefined };
       }
       const parsed = JSON.parse(text) as T;
       return { ok: res.ok, data: parsed, error: !res.ok ? (parsed as any)?.error?.message : undefined };
     } catch {
-      return { ok: false, data: null, error: `Non-JSON response (HTTP ${res.status})` };
+      return { ok: false, data: null, error: undefined };
     }
   };
+
+  // Auto-dismiss transient status banners cleanly after 4.5 seconds
+  useEffect(() => {
+    if (!statusBanner) return;
+    const t = window.setTimeout(() => setStatusBanner(null), 4500);
+    return () => window.clearTimeout(t);
+  }, [statusBanner]);
 
   // Fallback demo users for static hosts
   const fallbackUsers: Record<string, User> = {
@@ -356,12 +363,13 @@ function AppContent() {
         if (cData.ok && cData.data?.contracts?.length) {
           setContracts(cData.data.contracts);
         } else {
-          // Fallback contract for static preview
+          // Mathematically consistent fallback contract ($2,500 + $3,500 + $2,500 = $8,500)
           setContracts([
             {
               id: 'contract_seed_01',
-              title: 'Core Payment Gateway & OAuth2 Microservice Contract',
-              description: 'Enterprise fiduciary delivery contract with multi-agent AI verification, Bryntum schedule control tower, and PayPal Orders v2 settlement.',
+              title: 'Core Payment Gateway & OAuth2 Microservice',
+              description:
+                'Milestone-based escrow contract with automated GitHub verification and direct PayPal payout.',
               totalBudgetCents: 850000,
               currency: 'USD',
               clientId: 'client_01',
@@ -379,6 +387,53 @@ function AppContent() {
               version: 1,
               createdAt: '2026-11-01T09:00:00.000Z',
               updatedAt: '2026-11-01T09:00:00.000Z',
+              milestones: [
+                {
+                  id: 'ms_seed_01',
+                  contractId: 'contract_seed_01',
+                  sequenceOrder: 1,
+                  title: 'Milestone 1: Core API & Authentication Layer',
+                  description: 'OAuth2 authentication endpoints, unit tests, and security audit.',
+                  agreedAmountCents: 250000,
+                  deadlineIso: '2026-11-28T00:00:00.000Z',
+                  acceptanceCriteria: [],
+                  dependencyMilestoneIds: [],
+                  status: 'ACTIVE',
+                  paymentStatus: 'NOT_READY',
+                  createdAt: '2026-11-01T09:00:00.000Z',
+                  updatedAt: '2026-11-01T09:00:00.000Z',
+                },
+                {
+                  id: 'ms_seed_02',
+                  contractId: 'contract_seed_01',
+                  sequenceOrder: 2,
+                  title: 'Milestone 2: Settlement Policy & Ledger Engine',
+                  description: 'Cent-safe payout math, idempotency protection, and audit trail.',
+                  agreedAmountCents: 350000,
+                  deadlineIso: '2026-12-10T00:00:00.000Z',
+                  acceptanceCriteria: [],
+                  dependencyMilestoneIds: ['ms_seed_01'],
+                  status: 'DRAFT',
+                  paymentStatus: 'NOT_READY',
+                  createdAt: '2026-11-01T09:00:00.000Z',
+                  updatedAt: '2026-11-01T09:00:00.000Z',
+                },
+                {
+                  id: 'ms_seed_03',
+                  contractId: 'contract_seed_01',
+                  sequenceOrder: 3,
+                  title: 'Milestone 3: Production Hardening & Release',
+                  description: 'End-to-end verification, zero-CVE audit, and production handover.',
+                  agreedAmountCents: 250000,
+                  deadlineIso: '2026-12-22T00:00:00.000Z',
+                  acceptanceCriteria: [],
+                  dependencyMilestoneIds: ['ms_seed_02'],
+                  status: 'DRAFT',
+                  paymentStatus: 'NOT_READY',
+                  createdAt: '2026-11-01T09:00:00.000Z',
+                  updatedAt: '2026-11-01T09:00:00.000Z',
+                },
+              ],
             },
           ]);
         }
