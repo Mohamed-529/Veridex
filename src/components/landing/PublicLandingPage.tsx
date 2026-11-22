@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { VeridexShowcasePlayer } from './VeridexShowcasePlayer.tsx';
 import { SiteFooter } from '../layout/SiteFooter.tsx';
 import { VeridexLogo } from '../brand/VeridexLogo.tsx';
+import { GlowRingButton } from '../ui/GlowRingButton.tsx';
 
 interface PublicLandingPageProps {
   onOpenAuth: (mode: 'SIGN_IN' | 'CREATE_ACCOUNT', prefillEmail?: string) => void;
@@ -123,12 +124,13 @@ export function PublicLandingPage({ onOpenAuth }: PublicLandingPageProps) {
                   aria-label="Enter your email"
                   className="flex-1 bg-white sm:bg-transparent border border-[#d0d7de] sm:border-0 rounded-lg sm:rounded-none px-3.5 py-2.5 sm:py-2 text-base sm:text-sm text-[#1f2328] placeholder:text-[#6e7781] focus:outline-none min-h-[44px] min-w-0"
                 />
-                <button
+                <GlowRingButton
                   type="submit"
-                  className="shrink-0 w-full sm:w-auto px-4 sm:px-5 py-3 sm:py-2.5 min-h-[44px] rounded-lg sm:rounded-md bg-[#1f883d] hover:bg-[#1a7f37] text-white text-sm font-semibold shadow-xs transition cursor-pointer"
+                  variant="emerald"
+                  className="shrink-0 w-full sm:w-auto"
                 >
                   Sign up for Veridex
-                </button>
+                </GlowRingButton>
               </form>
 
               <button

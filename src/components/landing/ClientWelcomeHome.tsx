@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { useNavigate } from '../../router/Router.tsx';
 import type { Contract, User } from '../../types/domain.ts';
+import { GlowRingButton } from '../ui/GlowRingButton.tsx';
+import { ClientStepPath } from './ClientStepPath.tsx';
 
 interface ClientWelcomeHomeProps {
   currentUser: User | null;
@@ -57,14 +59,14 @@ export function ClientWelcomeHome({
           </div>
 
           <div className="flex flex-col sm:flex-row md:flex-col gap-2.5 shrink-0">
-            <button
+            <GlowRingButton
               type="button"
+              variant="emerald"
               onClick={onOpenCreateProject}
-              className="px-6 py-3.5 min-h-[48px] rounded-2xl bg-[#1f883d] hover:bg-[#1a7f37] text-white text-sm font-semibold shadow-md transition flex items-center justify-center gap-2 cursor-pointer"
             >
               <span>＋</span>
               <span>Start a New Project</span>
-            </button>
+            </GlowRingButton>
             <button
               type="button"
               onClick={() => navigate(activeContract ? '/reviews' : '/marketplace')}
@@ -237,31 +239,8 @@ export function ClientWelcomeHome({
                 </span>
               </div>
 
-              {/* 4 Plain-English Progress Steps (Like a Package Delivery Tracker) */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                {[
-                  { num: '1', label: 'Idea Shared', status: 'done' },
-                  { num: '2', label: 'Being Built', status: 'active' },
-                  { num: '3', label: 'AI Checked', status: 'upcoming' },
-                  { num: '4', label: 'You Approve', status: 'upcoming' },
-                ].map((step) => (
-                  <div
-                    key={step.num}
-                    className={`p-3 rounded-2xl border text-center space-y-1 ${
-                      step.status === 'done'
-                        ? 'bg-[#dafbe1]/60 border-[#4ac26b]/50 text-[#116329]'
-                        : step.status === 'active'
-                        ? 'bg-[#0b1f17] border-[#0b1f17] text-white shadow-sm'
-                        : 'bg-[#f6f8fa] border-[#eaeef2] text-[#59636e]'
-                    }`}
-                  >
-                    <div className="text-xs font-bold">
-                      {step.status === 'done' ? '✓' : step.status === 'active' ? '●' : step.num}
-                    </div>
-                    <div className="text-xs font-semibold leading-tight">{step.label}</div>
-                  </div>
-                ))}
-              </div>
+              {/* 4 Plain-English Animated Step Path */}
+              <ClientStepPath />
             </div>
 
             {/* Bottom Action Bar */}

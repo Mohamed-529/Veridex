@@ -82,3 +82,32 @@
     background: #2f7a50;
   }
 }
+
+/* Lightweight GPU-accelerated animations (zero JS overhead) */
+@keyframes veridex-glow-spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes veridex-receipt-print {
+  0% {
+    transform: translateY(-28px);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.animate-veridex-glow {
+  animation: veridex-glow-spin 3.8s linear infinite;
+}
+
+.animate-veridex-receipt {
+  animation: veridex-receipt-print 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}

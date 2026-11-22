@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { AiDecisionInspectorModal } from '../components/dashboard/AiDecisionInspectorModal.tsx';
 import { TriAgentHoverList } from '../components/reviews/TriAgentHoverList.tsx';
+import { DeliveryFileTree } from '../components/reviews/DeliveryFileTree.tsx';
+import { SettlementReceiptPrinter } from '../components/reviews/SettlementReceiptPrinter.tsx';
 import type {
   MilestoneReviewDetails,
   PayPalTransactionRecord,
@@ -719,6 +721,14 @@ export function ReviewsPage({
                         </p>
                       </div>
                     </div>
+
+                    {/* Interactive Repository File Tree (Scrolltide File Tree UI) */}
+                    <DeliveryFileTree
+                      repoName={latestSub.repoUrl.split('/').pop() || 'Morfikos-flight-booking'}
+                      commitSha={latestSub.commitSha}
+                      passedTests={latestSub.ciReport.passedTests}
+                      totalTests={latestSub.ciReport.totalTests}
+                    />
                   </div>
                 ) : !isDeveloper ? (
                   /* Client Empty State: Awaiting Developer */
@@ -1185,6 +1195,18 @@ export function ReviewsPage({
                     </div>
                   )}
                 </div>
+
+                {/* Animated Thermal Settlement Receipt Printer (Scrolltide Receipt Printer UI) */}
+                <SettlementReceiptPrinter
+                  milestoneTitle={reviewDetails?.milestone.title ?? 'Milestone 1 Delivery'}
+                  agreedCents={reviewDetails?.milestone.agreedAmountCents ?? 250000}
+                  penaltyCents={policy?.latePenaltyCents ?? 22500}
+                  netCents={policy?.permittedAmountCents ?? 227500}
+                  orderId={latestTx?.paypalOrderId}
+                  authId={latestTx?.paypalAuthorizationId}
+                  paymentState={latestTx?.status ?? reviewDetails?.milestone.paymentStatus ?? 'NOT_READY'}
+                  isSettled={isCaptured}
+                />
 
                 {/* Role Specific Actions */}
                 <div className="pt-4 border-t border-[rgba(11,31,23,0.08)]">
