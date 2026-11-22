@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import type { User } from '../../types/domain.ts';
 import { SiteFooter } from '../layout/SiteFooter.tsx';
+import { VeridexLogo } from '../brand/VeridexLogo.tsx';
 
 interface FullScreenLoginPageProps {
   onAuthenticated: (token: string, user: User) => void;
@@ -313,13 +314,10 @@ export function FullScreenLoginPage({
           <button
             type="button"
             onClick={() => onBackToHome?.()}
-            className="flex items-center gap-2.5 cursor-pointer group"
+            className="flex items-center cursor-pointer group"
             title="Back to Veridex Home"
           >
-            <div className="w-9 h-9 rounded-xl bg-white text-[#06090f] flex items-center justify-center font-black text-base shadow-md group-hover:scale-105 transition">
-              ◈
-            </div>
-            <span className="text-lg font-semibold tracking-tight text-white">Veridex</span>
+            <VeridexLogo size="md" theme="dark" showWordmark className="group-hover:scale-[1.03] transition" />
           </button>
 
           <div className="space-y-3 pt-2">
@@ -426,13 +424,10 @@ export function FullScreenLoginPage({
           <button
             type="button"
             onClick={() => onBackToHome?.()}
-            className="lg:hidden flex items-center gap-2 cursor-pointer"
+            className="lg:hidden flex items-center cursor-pointer"
             title="Back to Veridex Home"
           >
-            <span className="w-7 h-7 rounded-lg bg-[#0d1117] text-white flex items-center justify-center font-black text-xs">
-              ◈
-            </span>
-            <span className="font-bold text-sm text-[#1f2328]">Veridex</span>
+            <VeridexLogo size="sm" theme="light" showWordmark />
           </button>
 
           {authMode === 'CREATE_ACCOUNT' ? (

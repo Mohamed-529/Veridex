@@ -14,6 +14,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Link, usePathname, useNavigate } from '../../router/Router.tsx';
 import type { User } from '../../types/domain.ts';
 import { SiteFooter } from './SiteFooter.tsx';
+import { VeridexLogo } from '../brand/VeridexLogo.tsx';
 import { getInitials, isDemoSandboxUser } from '../../utils/developerProfiles.ts';
 
 interface AppShellProps {
@@ -131,12 +132,10 @@ export function AppShell({
             {/* ZONE 1: BRAND LOGO & LIVE TELEMETRY BADGE */}
             <div className="flex items-center gap-2.5 shrink-0">
               <Link to="/" className="flex items-center gap-2 group">
-                <div className="w-8 h-8 rounded-xl bg-[#0b1f17] text-white flex items-center justify-center font-bold text-xs shadow-sm group-hover:scale-105 transition">
-                  ◈
-                </div>
+                <VeridexLogo size="sm" theme="light" className="group-hover:scale-105 transition" />
                 <div className="flex flex-col">
-                  <span className="text-sm font-semibold tracking-tight text-[#0b1f17] leading-tight">
-                    veridex
+                  <span className="text-sm font-bold tracking-[0.06em] uppercase text-[#0b1f17] leading-tight">
+                    VERIDEX
                   </span>
                   <span className="text-[9px] text-[#2f7a50] font-mono tracking-tight flex items-center gap-1">
                     <span className="w-1.5 h-1.5 rounded-full bg-[#2f7a50] animate-pulse" />

@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { VeridexShowcasePlayer } from './VeridexShowcasePlayer.tsx';
 import { SiteFooter } from '../layout/SiteFooter.tsx';
+import { VeridexLogo } from '../brand/VeridexLogo.tsx';
 
 interface PublicLandingPageProps {
   onOpenAuth: (mode: 'SIGN_IN' | 'CREATE_ACCOUNT', prefillEmail?: string) => void;
@@ -29,12 +30,9 @@ export function PublicLandingPage({ onOpenAuth }: PublicLandingPageProps) {
             <button
               type="button"
               onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-              className="flex items-center gap-2.5 cursor-pointer group"
+              className="flex items-center cursor-pointer group"
             >
-              <div className="w-8 h-8 rounded-full bg-[#0d1117] text-white flex items-center justify-center font-black text-sm shadow-sm group-hover:scale-105 transition">
-                ◈
-              </div>
-              <span className="text-base font-bold tracking-tight text-[#1f2328]">Veridex</span>
+              <VeridexLogo size="md" theme="light" showWordmark className="group-hover:scale-[1.03] transition" />
             </button>
 
             <nav className="hidden md:flex items-center gap-6 text-sm text-[#1f2328]/85 font-medium">
@@ -99,9 +97,7 @@ export function PublicLandingPage({ onOpenAuth }: PublicLandingPageProps) {
               onClick={scrollToVideo}
               className="inline-flex items-center gap-2 px-3.5 sm:px-4 py-1.5 rounded-full bg-white border border-[#d0d7de] shadow-xs hover:border-[#8c959f] transition text-xs sm:text-sm font-medium text-[#1f2328] cursor-pointer"
             >
-              <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-gradient-to-tr from-[#3b82f6] via-[#8b5cf6] to-[#10b981] text-white text-[10px] font-bold shrink-0">
-                ◈
-              </span>
+              <VeridexLogo size="xs" theme="light" />
               <span>Veridex Escrow &amp; Tri-Agent AI &apos;26</span>
               <span className="text-[#59636e] text-xs">&rsaquo;</span>
             </button>

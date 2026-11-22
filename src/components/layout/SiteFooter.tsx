@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { VeridexLogo } from '../brand/VeridexLogo.tsx';
 
 interface SiteFooterProps {
   onNavigateAuth?: (mode: 'SIGN_IN' | 'CREATE_ACCOUNT') => void;
@@ -111,15 +112,10 @@ export function SiteFooter({
                 <button
                   type="button"
                   onClick={() => handleLink('/', undefined)}
-                  className="flex items-center gap-2.5 group cursor-pointer"
+                  className="flex items-center group cursor-pointer"
                   title="Back to top"
                 >
-                  <div className="w-8 h-8 rounded-lg bg-[#0d1117] text-white flex items-center justify-center font-black text-sm shadow-sm group-hover:scale-105 transition">
-                    ◈
-                  </div>
-                  <span className="text-base font-bold tracking-tight text-[#1f2328] group-hover:text-[#1f883d] transition">
-                    Veridex
-                  </span>
+                  <VeridexLogo size="sm" theme="light" showWordmark className="group-hover:scale-[1.03] transition" />
                 </button>
                 <button
                   type="button"
