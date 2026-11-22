@@ -1,0 +1,399 @@
+import React, { useEffect, useState } from 'react';
+import type { DeveloperShowcaseProfile } from '../../utils/developerProfiles.ts';
+
+interface DeveloperAccordionShowcaseProps {
+  developers: DeveloperShowcaseProfile[];
+  selectedDeveloperId: string;
+  onSelectDeveloper: (dev: DeveloperShowcaseProfile) => void;
+  onOpenFullProfile: (dev: DeveloperShowcaseProfile) => void;
+}
+
+interface CardTheme {
+  bg: string;
+  text: string;
+  muted: string;
+  border: string;
+  badgeBg: string;
+  badgeText: string;
+  divider: string;
+  avatarBg: string;
+}
+
+// Curated palette inspired directly by the Guestbook expanding-tab showcase
+const CARD_THEMES: CardTheme[] = [
+  {
+    bg: 'bg-gradient-to-b from-[#2f3d56] to-[#1e2738]',
+    text: 'text-white',
+    muted: 'text-white/75',
+    border: 'border-white/15',
+    badgeBg: 'bg-white/15',
+    badgeText: 'text-white',
+    divider: 'border-white/15',
+    avatarBg: 'bg-[#0d1117] text-white',
+  },
+  {
+    bg: 'bg-gradient-to-b from-[#c2d482] to-[#9fb65c]',
+    text: 'text-[#141c0d]',
+    muted: 'text-[#1f2c14]/80',
+    border: 'border-[#141c0d]/15',
+    badgeBg: 'bg-[#141c0d]/10',
+    badgeText: 'text-[#141c0d]',
+    divider: 'border-[#141c0d]/15',
+    avatarBg: 'bg-[#141c0d] text-[#d9ec9c]',
+  },
+  {
+    bg: 'bg-gradient-to-b from-[#e8dcc8] to-[#d6c5a9]',
+    text: 'text-[#1f1a14]',
+    muted: 'text-[#3a3126]/80',
+    border: 'border-[#1f1a14]/15',
+    badgeBg: 'bg-[#1f1a14]/10',
+    badgeText: 'text-[#1f1a14]',
+    divider: 'border-[#1f1a14]/15',
+    avatarBg: 'bg-[#1f1a14] text-[#f3eadb]',
+  },
+  {
+    bg: 'bg-gradient-to-b from-[#5c7c73] to-[#3f5952]',
+    text: 'text-white',
+    muted: 'text-white/80',
+    border: 'border-white/15',
+    badgeBg: 'bg-white/15',
+    badgeText: 'text-white',
+    divider: 'border-white/15',
+    avatarBg: 'bg-[#172622] text-white',
+  },
+  {
+    bg: 'bg-gradient-to-b from-[#a85549] to-[#7c3930]',
+    text: 'text-white',
+    muted: 'text-white/80',
+    border: 'border-white/15',
+    badgeBg: 'bg-white/15',
+    badgeText: 'text-white',
+    divider: 'border-white/15',
+    avatarBg: 'bg-[#2c120e] text-white',
+  },
+  {
+    bg: 'bg-gradient-to-b from-[#55476e] to-[#392e4d]',
+    text: 'text-white',
+    muted: 'text-white/80',
+    border: 'border-white/15',
+    badgeBg: 'bg-white/15',
+    badgeText: 'text-white',
+    divider: 'border-white/15',
+    avatarBg: 'bg-[#1b1426] text-white',
+  },
+];
+
+export function DeveloperAccordionShowcase({
+  developers,
+  selectedDeveloperId,
+  onSelectDeveloper,
+  onOpenFullProfile,
+}: DeveloperAccordionShowcaseProps) {
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [isHovered, setIsHovered] = useState(false);
+
+  // Keep activeIndex in bounds when developer list changes
+  useEffect(() => {
+    if (activeIndex >= developers.length) {
+      setActiveIndex(0);
+    }
+  }, [developers.length, activeIndex]);
+
+  // Subtle auto-advance every 6s when idle (pauses on hover/touch, matching reference)
+  useEffect(() => {
+    if (isHovered || developers.length <= 1) return;
+    const timer = window.setInterval(() => {
+      setActiveIndex((prev) => (prev + 1) % developers.length);
+    }, 6000);
+    return () => window.clearInterval(timer);
+  }, [isHovered, developers.length]);
+
+  if (developers.length === 0) return null;
+
+  const totalStr = String(developers.length).padStart(2, '0');
+
+  return (
+    <div
+      className="w-full"
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
+      onTouchStart={() => setIsHovered(true)}
+    >
+      {/* ═══════════════════════════════════════════════════════════════════
+          DESKTOP / LAPTOP (md+): Horizontal Swelling Colored Tabs Accordion
+      ═══════════════════════════════════════════════════════════════════ */}
+      <div className="hidden md:flex items-stretch gap-2.5 h-[410px] w-full select-none">
+        {developers.map((dev, idx) => {
+          const isOpen = idx === activeIndex;
+          const isMatched = dev.userId === selectedDeveloperId;
+          const theme = CARD_THEMES[idx % CARD_THEMES.length];
+          const idxStr = String(idx + 1).padStart(2, '0');
+
+          return (
+            <div
+              key={dev.userId}
+              role="button"
+              tabIndex={0}
+              aria-expanded={isOpen}
+              onClick={() => {
+                if (isOpen) {
+                  onOpenFullProfile(dev);
+                } else {
+                  setActiveIndex(idx);
+                }
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  if (isOpen) onOpenFullProfile(dev);
+                  else setActiveIndex(idx);
+                }
+              }}
+              className={`relative rounded-[26px] border overflow-hidden cursor-pointer transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] shadow-lg ${theme.bg} ${theme.border} ${
+                isOpen ? 'flex-[5.2] min-w-0' : 'w-[68px] shrink-0 hover:brightness-110'
+              }`}
+            >
+              {/* COLLAPSED SLIM TAB CONTENT */}
+              {!isOpen ? (
+                <div className="h-full w-full py-5 px-2 flex flex-col items-center justify-between">
+                  <div className="flex flex-col items-center gap-2">
+                    <span className={`text-[10px] font-mono opacity-65 ${theme.text}`}>
+                      {idxStr}
+                    </span>
+                    <span
+                      className={`text-xs font-semibold tracking-wide whitespace-nowrap ${theme.text}`}
+                      style={{
+                        writingMode: 'vertical-rl',
+                        transform: 'rotate(180deg)',
+                      }}
+                    >
+                      {dev.name}
+                    </span>
+                  </div>
+
+                  {/* Avatar anchored cleanly at foot of tab */}
+                  <div
+                    className={`w-10 h-10 rounded-full font-bold text-xs flex items-center justify-center shadow-md ring-2 ring-white/25 transition-transform duration-300 ${theme.avatarBg}`}
+                    title={dev.name}
+                  >
+                    {dev.avatar}
+                  </div>
+                </div>
+              ) : (
+                /* EXPANDED FULL CARD CONTENT */
+                <div className="h-full w-full p-7 flex flex-col justify-between gap-4">
+                  {/* Top Bar: Emblem + Counter + Status */}
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5">
+                      <span className={`text-2xl leading-none font-serif opacity-75 ${theme.text}`}>
+                        ◈
+                      </span>
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase tracking-wider ${theme.badgeBg} ${theme.badgeText}`}
+                      >
+                        {dev.isRegisteredUser ? 'NEW MEMBER' : 'VETTED ENGINEER'} &middot; {dev.availability}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-2.5">
+                      <span className={`text-xs font-mono opacity-75 ${theme.text}`}>
+                        {idxStr} / {totalStr}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Center Story: Headline, Bio & Skills */}
+                  <div className="space-y-3.5 my-auto min-w-0">
+                    <h3
+                      className={`text-2xl lg:text-[26px] font-bold tracking-tight leading-snug line-clamp-2 ${theme.text}`}
+                    >
+                      {dev.headline || 'Full-Stack Software Engineer'}
+                    </h3>
+                    <p className={`text-sm leading-relaxed line-clamp-3 ${theme.muted}`}>
+                      {dev.bio ||
+                        'Verified developer on Veridex ready to ship milestone-protected software with full portfolio transparency.'}
+                    </p>
+
+                    {/* Skills + Project Count Pills */}
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                      <span
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold ${theme.badgeBg} ${theme.badgeText}`}
+                      >
+                        🚀 {dev.projects.length} {dev.projects.length === 1 ? 'Project' : 'Projects'}
+                      </span>
+                      {dev.skills.slice(0, 4).map((skill) => (
+                        <span
+                          key={skill}
+                          className={`px-2.5 py-1 rounded-full text-[11px] font-mono ${theme.badgeBg} ${theme.badgeText}`}
+                        >
+                          {skill}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Bottom Byline Bar (Avatar + Name + Rate on left, Full-Screen & Match CTAs on right) */}
+                  <div
+                    className={`pt-4 border-t ${theme.divider} flex items-center justify-between gap-3`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div
+                        className={`w-11 h-11 rounded-full font-bold text-xs flex items-center justify-center shadow-md ring-2 ring-white/25 shrink-0 ${theme.avatarBg}`}
+                      >
+                        {dev.avatar}
+                      </div>
+                      <div className="min-w-0">
+                        <div className={`text-sm font-bold truncate ${theme.text}`}>
+                          {dev.name}
+                        </div>
+                        <div className={`text-xs truncate ${theme.muted}`}>
+                          {dev.hourlyRate || 'Flexible Rate'}
+                          {dev.location ? ` · ${dev.location}` : ''}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onSelectDeveloper(dev);
+                        }}
+                        className={`px-3.5 py-2 rounded-full text-xs font-semibold transition cursor-pointer ${
+                          isMatched
+                            ? 'bg-[#c8f542] text-[#0b1f17] shadow-sm'
+                            : `${theme.badgeBg} ${theme.badgeText} hover:brightness-110`
+                        }`}
+                      >
+                        {isMatched ? '✓ Matched' : 'Select'}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onOpenFullProfile(dev);
+                        }}
+                        className="px-4 py-2 rounded-full bg-[#0d1117] hover:bg-[#1f2937] text-white text-xs font-semibold shadow-md transition cursor-pointer"
+                      >
+                        Full Profile &rarr;
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* ═══════════════════════════════════════════════════════════════════
+          MOBILE (< md): Vertical Stacked Colored Tab Accordion (Zero Overflow!)
+      ═══════════════════════════════════════════════════════════════════ */}
+      <div className="md:hidden flex flex-col gap-2.5 w-full">
+        {developers.map((dev, idx) => {
+          const isOpen = idx === activeIndex;
+          const isMatched = dev.userId === selectedDeveloperId;
+          const theme = CARD_THEMES[idx % CARD_THEMES.length];
+          const idxStr = String(idx + 1).padStart(2, '0');
+
+          return (
+            <div
+              key={dev.userId}
+              className={`rounded-2xl border overflow-hidden transition-all duration-300 shadow-md ${theme.bg} ${theme.border}`}
+            >
+              {/* Collapsed / Header Strip */}
+              <button
+                type="button"
+                onClick={() => setActiveIndex(idx)}
+                className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left cursor-pointer"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div
+                    className={`w-9 h-9 rounded-full font-bold text-xs flex items-center justify-center shadow-sm ring-2 ring-white/25 shrink-0 ${theme.avatarBg}`}
+                  >
+                    {dev.avatar}
+                  </div>
+                  <div className="min-w-0">
+                    <div className={`text-sm font-bold truncate ${theme.text}`}>{dev.name}</div>
+                    <div className={`text-[11px] truncate ${theme.muted}`}>
+                      {dev.hourlyRate || 'Flexible Rate'} &middot; {dev.projects.length}{' '}
+                      {dev.projects.length === 1 ? 'Project' : 'Projects'}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className={`text-[11px] font-mono opacity-75 ${theme.text}`}>
+                    {idxStr}/{totalStr}
+                  </span>
+                  <span
+                    className={`text-xs transition-transform duration-300 ${theme.text} ${
+                      isOpen ? 'rotate-180' : ''
+                    }`}
+                  >
+                    ▾
+                  </span>
+                </div>
+              </button>
+
+              {/* Expanded Mobile Card Details */}
+              {isOpen && (
+                <div className={`px-4 pb-4 pt-2 border-t ${theme.divider} space-y-3.5`}>
+                  <div className="space-y-1.5">
+                    <span
+                      className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold ${theme.badgeBg} ${theme.badgeText}`}
+                    >
+                      {dev.isRegisteredUser ? 'NEW MEMBER' : 'VETTED'} &middot; {dev.availability}
+                    </span>
+                    <h3 className={`text-lg font-bold leading-snug ${theme.text}`}>
+                      {dev.headline || 'Full-Stack Software Engineer'}
+                    </h3>
+                    <p className={`text-xs leading-relaxed ${theme.muted}`}>
+                      {dev.bio || 'Tap Full Profile to view complete details and past projects.'}
+                    </p>
+                  </div>
+
+                  {dev.skills.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {dev.skills.slice(0, 4).map((skill) => (
+                        <span
+                          key={skill}
+                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono ${theme.badgeBg} ${theme.badgeText}`}
+                        >
+                          {skill}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => onSelectDeveloper(dev)}
+                      className={`py-2.5 min-h-[42px] rounded-xl text-xs font-semibold transition cursor-pointer ${
+                        isMatched
+                          ? 'bg-[#c8f542] text-[#0b1f17]'
+                          : `${theme.badgeBg} ${theme.badgeText}`
+                      }`}
+                    >
+                      {isMatched ? '✓ Matched' : 'Select'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onOpenFullProfile(dev)}
+                      className="py-2.5 min-h-[42px] rounded-xl bg-[#0d1117] text-white text-xs font-semibold shadow-sm cursor-pointer"
+                    >
+                      Full Profile &rarr;
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

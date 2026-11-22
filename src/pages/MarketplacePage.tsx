@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from '../router/Router.tsx';
 import type { User, Contract } from '../types/domain.ts';
 import { DeveloperFullProfileModal } from '../components/marketplace/DeveloperFullProfileModal.tsx';
+import { DeveloperAccordionShowcase } from '../components/marketplace/DeveloperAccordionShowcase.tsx';
 import {
   getAllRegisteredDeveloperProfiles,
   type DeveloperShowcaseProfile,
@@ -701,91 +702,31 @@ export function MarketplacePage({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                {allShowcaseDevelopers.map((devProfile) => {
-                  const isSelected = selectedDeveloper.id === devProfile.userId;
-                  return (
-                    <div
-                      key={devProfile.userId}
-                      onClick={() => setFullScreenProfile(devProfile)}
-                      className={`p-6 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between space-y-4 ${
-                        isSelected
-                          ? 'border-[#0b1f17] bg-[#f8faf8] shadow-md ring-2 ring-[#0b1f17]'
-                          : 'border-[rgba(11,31,23,0.08)] bg-white hover:border-[#1f883d]/60 hover:shadow-sm'
-                      }`}
-                    >
-                      <div className="space-y-3">
-                        <div className="flex justify-between items-start gap-2">
-                          <div className="flex items-center gap-3 min-w-0">
-                            <div className="w-11 h-11 rounded-2xl bg-[#0b1f17] text-white font-bold flex items-center justify-center text-sm shrink-0">
-                              {devProfile.avatar}
-                            </div>
-                            <div className="min-w-0">
-                              <div className="font-bold text-sm text-[#0b1f17] truncate">
-                                {devProfile.name}
-                              </div>
-                              <div className="text-[11px] text-[#6b7f75] truncate">
-                                {devProfile.headline || 'Software Engineer'}
-                              </div>
-                            </div>
-                          </div>
-                          {devProfile.isRegisteredUser ? (
-                            <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 font-bold shrink-0">
-                              NEW
-                            </span>
-                          ) : (
-                            <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#c8f542] text-[#0b1f17] font-bold shrink-0">
-                              VETTED
-                            </span>
-                          )}
-                        </div>
-
-                        <p className="text-xs text-[#3d5248] leading-relaxed line-clamp-3">
-                          {devProfile.bio || 'Tap to view full developer details and portfolio projects.'}
-                        </p>
-
-                        {devProfile.skills.length > 0 && (
-                          <div className="flex flex-wrap gap-1.5">
-                            {devProfile.skills.slice(0, 4).map((skill) => (
-                              <span
-                                key={skill}
-                                className="px-2 py-0.5 rounded-md bg-[#f6f5f0] text-[10px] font-mono text-[#3d5248]"
-                              >
-                                {skill}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-
-                        <div className="flex items-center justify-between text-[11px] font-mono text-[#59636e] bg-[#f6f5f0] px-3 py-2 rounded-xl">
-                          <span>🚀 {devProfile.projects.length} Portfolio {devProfile.projects.length === 1 ? 'Project' : 'Projects'}</span>
-                          <span className="text-[#2f7a50] font-semibold">{devProfile.availability}</span>
-                        </div>
-                      </div>
-
-                      <div className="pt-3 border-t border-[rgba(11,31,23,0.06)] flex items-center justify-between gap-2">
-                        <span className="text-xs font-semibold text-[#0b1f17]">
-                          {devProfile.hourlyRate || 'Flexible Rate'}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setFullScreenProfile(devProfile);
-                          }}
-                          className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer ${
-                            isSelected
-                              ? 'bg-[#0b1f17] text-white'
-                              : 'bg-[#e9efe6] text-[#0b1f17] hover:bg-[#0b1f17] hover:text-white'
-                          }`}
-                        >
-                          {isSelected ? '✓ Selected · View Full' : 'View Full Profile →'}
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+              <DeveloperAccordionShowcase
+                developers={allShowcaseDevelopers}
+                selectedDeveloperId={selectedDeveloper.id}
+                onSelectDeveloper={(chosen) => {
+                  setSelectedDeveloper({
+                    id: chosen.userId,
+                    name: chosen.name,
+                    title: chosen.headline,
+                    avatar: chosen.avatar,
+                    proofScore: 98,
+                    completedMilestones: chosen.projects.length,
+                    testPassRate: 100,
+                    avgDeliveryDelayHours: 0,
+                    skills: chosen.skills,
+                    hourlyRateEquivalent: chosen.hourlyRate || 'Custom',
+                    bio: chosen.bio,
+                    verifiedBadges: ['Verified Profile'],
+                    githubUser:
+                      chosen.githubUrl.replace(/^https?:\/\/github\.com\//i, '') ||
+                      chosen.name.toLowerCase(),
+                    activeContracts: 0,
+                  });
+                }}
+                onOpenFullProfile={(devProfile) => setFullScreenProfile(devProfile)}
+              />
             </section>
 
             {/* Full-Screen Developer Portfolio Showcase Modal */}
