@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { AiDecisionInspectorModal } from '../components/dashboard/AiDecisionInspectorModal.tsx';
+import { TriAgentHoverList } from '../components/reviews/TriAgentHoverList.tsx';
 import type {
   MilestoneReviewDetails,
   PayPalTransactionRecord,
@@ -857,47 +858,19 @@ export function ReviewsPage({
                   </div>
                 </div>
 
-                {/* 3 Agents Staggered Cards */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                  <div className="p-4 rounded-2xl bg-[#f6f5f0] border border-[rgba(11,31,23,0.08)] space-y-1.5">
-                    <div className="text-[10px] font-mono uppercase tracking-wider text-[#6b7f75]">
-                      Agent 1 · Evidence
-                    </div>
-                    <div className="text-xs font-semibold text-[#0b1f17]">Evidence Agent</div>
-                    <div className="text-[11px] font-mono text-[#2f7a50] font-bold">
-                      {latestEval?.evidenceAnalysis.verifiedCount ?? 3}/{latestEval?.evidenceAnalysis.totalCount ?? 3} Verified
-                    </div>
-                    <p className="text-[10px] text-[#6b7f75] leading-tight">
-                      Verified commit SHA and PR merge telemetry against repository.
-                    </p>
-                  </div>
-
-                  <div className="p-4 rounded-2xl bg-[#f6f5f0] border border-[rgba(11,31,23,0.08)] space-y-1.5">
-                    <div className="text-[10px] font-mono uppercase tracking-wider text-[#6b7f75]">
-                      Agent 2 · Security
-                    </div>
-                    <div className="text-xs font-semibold text-[#0b1f17]">Risk Agent</div>
-                    <div className="text-[11px] font-mono text-[#2f7a50] font-bold">
-                      {latestEval?.riskAnalysis.overallRiskSeverity ?? 'NONE'}
-                    </div>
-                    <p className="text-[10px] text-[#6b7f75] leading-tight">
-                      Zero CVEs. Dependency tree sanitized against exploits.
-                    </p>
-                  </div>
-
-                  <div className="p-4 rounded-2xl bg-[#edf6f0] border border-[#a8d8b9] space-y-1.5">
-                    <div className="text-[10px] font-mono uppercase tracking-wider text-[#2f7a50]">
-                      Agent 3 · Arbitrator
-                    </div>
-                    <div className="text-xs font-semibold text-[#1c4b31]">Arbitrator Agent</div>
-                    <div className="text-[11px] font-mono text-[#2f7a50] font-bold">
-                      {latestEval?.arbitratorRecommendation.recommendedOutcome ?? 'PASS'}
-                    </div>
-                    <p className="text-[10px] text-[#3d5248] leading-tight">
-                      Contractual acceptance criteria verified.
-                    </p>
-                  </div>
-                </div>
+                {/* 3 Agents Editorial Hover List (Scrolltide Hover List UI) */}
+                <TriAgentHoverList
+                  verifiedCount={latestEval?.evidenceAnalysis.verifiedCount ?? 3}
+                  totalCount={latestEval?.evidenceAnalysis.totalCount ?? 3}
+                  coveragePct={latestSub?.ciReport.coveragePct ?? 91.5}
+                  commitSha={latestSub?.commitSha ?? '55615cf'}
+                  riskSeverity={latestEval?.riskAnalysis.overallRiskSeverity ?? 'NONE'}
+                  arbitratorOutcome={latestEval?.arbitratorRecommendation.recommendedOutcome ?? 'PASS'}
+                  onInspectReasoning={() => {
+                    setIsInspectorOpen(true);
+                    onOpenAiInspector();
+                  }}
+                />
 
                 {/* Acceptance Criteria Status Chips */}
                 <div className="p-4 rounded-2xl bg-white border border-[rgba(11,31,23,0.08)] space-y-2">
