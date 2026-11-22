@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { DeveloperShowcaseProfile } from '../../utils/developerProfiles.ts';
 
 interface DeveloperAccordionShowcaseProps {
@@ -83,6 +83,8 @@ const CARD_THEMES: CardTheme[] = [
   },
 ];
 
+const COLLAPSED_TAB_PX = 68;
+
 export function DeveloperAccordionShowcase({
   developers,
   selectedDeveloperId,
@@ -92,6 +94,10 @@ export function DeveloperAccordionShowcase({
   const [activeIndex, setActiveIndex] = useState(0);
   const [isHovered, setIsHovered] = useState(false);
 
+  // Anti-jitter refs: hover-intent debounce + transition lock prevents boundary oscillation
+  const hoverIntentTimerRef = useRef<number | null>(null);
+  const transitionLockUntilRef = useRef<number>(0);
+
   // Keep activeIndex in bounds when developer list changes
   useEffect(() => {
     if (activeIndex >= developers.length) {
@@ -99,7 +105,16 @@ export function DeveloperAccordionShowcase({
     }
   }, [developers.length, activeIndex]);
 
-  // Subtle auto-advance every 6s when idle (pauses on hover/touch, matching reference)
+  // Clean up any pending hover timer on unmount
+  useEffect(() => {
+    return () => {
+      if (hoverIntentTimerRef.current !== null) {
+        window.clearTimeout(hoverIntentTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Subtle auto-advance every 6s when idle (pauses on hover/touch)
   useEffect(() => {
     if (isHovered || developers.length <= 1) return;
     const timer = window.setInterval(() => {
@@ -107,6 +122,38 @@ export function DeveloperAccordionShowcase({
     }, 6000);
     return () => window.clearInterval(timer);
   }, [isHovered, developers.length]);
+
+  const cancelPendingHover = () => {
+    if (hoverIntentTimerRef.current !== null) {
+      window.clearTimeout(hoverIntentTimerRef.current);
+      hoverIntentTimerRef.current = null;
+    }
+  };
+
+  const activateWithLock = (idx: number) => {
+    cancelPendingHover();
+    if (idx === activeIndex) return;
+    transitionLockUntilRef.current = performance.now() + 380;
+    setActiveIndex(idx);
+  };
+
+  const handleTabHoverEnter = (idx: number) => {
+    if (idx === activeIndex) {
+      cancelPendingHover();
+      return;
+    }
+    cancelPendingHover();
+    const now = performance.now();
+    // If a slide transition is actively moving tabs under the pointer, ignore boundary bounce
+    const remainingLock = Math.max(0, transitionLockUntilRef.current - now);
+    const delayMs = remainingLock > 0 ? remainingLock + 40 : 85;
+
+    hoverIntentTimerRef.current = window.setTimeout(() => {
+      transitionLockUntilRef.current = performance.now() + 380;
+      setActiveIndex(idx);
+      hoverIntentTimerRef.current = null;
+    }, delayMs);
+  };
 
   if (developers.length === 0) return null;
 
@@ -116,13 +163,16 @@ export function DeveloperAccordionShowcase({
     <div
       className="w-full"
       onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
+      onMouseLeave={() => {
+        setIsHovered(false);
+        cancelPendingHover();
+      }}
       onTouchStart={() => setIsHovered(true)}
     >
       {/* ═══════════════════════════════════════════════════════════════════
-          DESKTOP / LAPTOP (md+): Horizontal Swelling Colored Tabs Accordion
+          DESKTOP / LAPTOP (md+): Zero-Jitter Swelling Colored Tabs Accordion
       ═══════════════════════════════════════════════════════════════════ */}
-      <div className="hidden md:flex items-stretch gap-2.5 h-[410px] w-full select-none">
+      <div className="hidden md:flex items-stretch gap-2.5 h-[410px] w-full select-none overflow-hidden">
         {developers.map((dev, idx) => {
           const isOpen = idx === activeIndex;
           const isMatched = dev.userId === selectedDeveloperId;
@@ -135,155 +185,163 @@ export function DeveloperAccordionShowcase({
               role="button"
               tabIndex={0}
               aria-expanded={isOpen}
-              onMouseEnter={() => setActiveIndex(idx)}
+              onMouseEnter={() => handleTabHoverEnter(idx)}
               onClick={() => {
                 if (isOpen) {
                   onOpenFullProfile(dev);
                 } else {
-                  setActiveIndex(idx);
+                  activateWithLock(idx);
                 }
               }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();
                   if (isOpen) onOpenFullProfile(dev);
-                  else setActiveIndex(idx);
+                  else activateWithLock(idx);
                 }
               }}
-              className={`relative rounded-[26px] border overflow-hidden cursor-pointer transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] shadow-lg ${theme.bg} ${theme.border} ${
-                isOpen ? 'flex-[5.2] min-w-0' : 'w-[68px] shrink-0 hover:brightness-110'
-              }`}
+              style={{
+                flexGrow: isOpen ? 1 : 0,
+                flexShrink: isOpen ? 1 : 0,
+                flexBasis: isOpen ? '0%' : `${COLLAPSED_TAB_PX}px`,
+                contain: 'layout paint',
+              }}
+              className={`relative rounded-[26px] border overflow-hidden cursor-pointer transition-[flex-grow,flex-basis] duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] shadow-lg will-change-[flex-grow,flex-basis] ${theme.bg} ${theme.border}`}
             >
-              {/* COLLAPSED SLIM TAB CONTENT */}
-              {!isOpen ? (
-                <div className="h-full w-full py-5 px-2 flex flex-col items-center justify-between">
-                  <div className="flex flex-col items-center gap-2">
-                    <span className={`text-[10px] font-mono opacity-65 ${theme.text}`}>
-                      {idxStr}
+              {/* COLLAPSED SLIM TAB LAYER (Always mounted; crossfades cleanly without reflow) */}
+              <div
+                aria-hidden={isOpen}
+                className={`absolute inset-0 w-[68px] py-5 px-2 flex flex-col items-center justify-between transition-opacity duration-200 ${
+                  isOpen ? 'opacity-0 pointer-events-none' : 'opacity-100'
+                }`}
+              >
+                <div className="flex flex-col items-center gap-2">
+                  <span className={`text-[10px] font-mono opacity-75 ${theme.text}`}>
+                    {idxStr}
+                  </span>
+                  <span
+                    className={`text-xs font-semibold tracking-wide whitespace-nowrap ${theme.text}`}
+                    style={{
+                      writingMode: 'vertical-rl',
+                      transform: 'rotate(180deg)',
+                    }}
+                  >
+                    {dev.name}
+                  </span>
+                </div>
+
+                <div
+                  className={`w-10 h-10 rounded-full font-bold text-xs flex items-center justify-center shadow-md ring-2 ring-white/25 ${theme.avatarBg}`}
+                  title={dev.name}
+                >
+                  {dev.avatar}
+                </div>
+              </div>
+
+              {/* EXPANDED FULL CARD LAYER (Fixed min-width prevents text reflow jiggle during expansion!) */}
+              <div
+                aria-hidden={!isOpen}
+                className={`h-full w-full min-w-[440px] lg:min-w-[520px] p-7 flex flex-col justify-between gap-4 transition-opacity duration-300 ${
+                  isOpen ? 'opacity-100 delay-100' : 'opacity-0 pointer-events-none'
+                }`}
+              >
+                {/* Top Bar: Emblem + Counter + Status */}
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <span className={`text-2xl leading-none font-serif opacity-80 ${theme.text}`}>
+                      ◈
                     </span>
                     <span
-                      className={`text-xs font-semibold tracking-wide whitespace-nowrap ${theme.text}`}
-                      style={{
-                        writingMode: 'vertical-rl',
-                        transform: 'rotate(180deg)',
-                      }}
+                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase tracking-wider whitespace-nowrap ${theme.badgeBg} ${theme.badgeText}`}
                     >
-                      {dev.name}
+                      {dev.isRegisteredUser ? 'NEW MEMBER' : 'VETTED ENGINEER'} &middot;{' '}
+                      {dev.availability}
                     </span>
                   </div>
 
-                  {/* Avatar anchored cleanly at foot of tab */}
-                  <div
-                    className={`w-10 h-10 rounded-full font-bold text-xs flex items-center justify-center shadow-md ring-2 ring-white/25 transition-transform duration-300 ${theme.avatarBg}`}
-                    title={dev.name}
-                  >
-                    {dev.avatar}
-                  </div>
+                  <span className={`text-xs font-mono opacity-80 shrink-0 ${theme.text}`}>
+                    {idxStr} / {totalStr}
+                  </span>
                 </div>
-              ) : (
-                /* EXPANDED FULL CARD CONTENT */
-                <div className="h-full w-full p-7 flex flex-col justify-between gap-4">
-                  {/* Top Bar: Emblem + Counter + Status */}
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2.5">
-                      <span className={`text-2xl leading-none font-serif opacity-75 ${theme.text}`}>
-                        ◈
-                      </span>
-                      <span
-                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase tracking-wider ${theme.badgeBg} ${theme.badgeText}`}
-                      >
-                        {dev.isRegisteredUser ? 'NEW MEMBER' : 'VETTED ENGINEER'} &middot; {dev.availability}
-                      </span>
-                    </div>
 
-                    <div className="flex items-center gap-2.5">
-                      <span className={`text-xs font-mono opacity-75 ${theme.text}`}>
-                        {idxStr} / {totalStr}
-                      </span>
-                    </div>
-                  </div>
+                {/* Center Story: Headline, Bio & Skills */}
+                <div className="space-y-3.5 my-auto min-w-0">
+                  <h3
+                    className={`text-2xl lg:text-[26px] font-bold tracking-tight leading-snug line-clamp-2 ${theme.text}`}
+                  >
+                    {dev.headline || 'Full-Stack Software Engineer'}
+                  </h3>
+                  <p className={`text-sm leading-relaxed line-clamp-3 ${theme.muted}`}>
+                    {dev.bio ||
+                      'Verified developer on Veridex ready to ship milestone-protected software with full portfolio transparency.'}
+                  </p>
 
-                  {/* Center Story: Headline, Bio & Skills */}
-                  <div className="space-y-3.5 my-auto min-w-0">
-                    <h3
-                      className={`text-2xl lg:text-[26px] font-bold tracking-tight leading-snug line-clamp-2 ${theme.text}`}
+                  {/* Skills + Project Count Pills */}
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                    <span
+                      className={`px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold ${theme.badgeBg} ${theme.badgeText}`}
                     >
-                      {dev.headline || 'Full-Stack Software Engineer'}
-                    </h3>
-                    <p className={`text-sm leading-relaxed line-clamp-3 ${theme.muted}`}>
-                      {dev.bio ||
-                        'Verified developer on Veridex ready to ship milestone-protected software with full portfolio transparency.'}
-                    </p>
-
-                    {/* Skills + Project Count Pills */}
-                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                      🚀 {dev.projects.length} {dev.projects.length === 1 ? 'Project' : 'Projects'}
+                    </span>
+                    {dev.skills.slice(0, 4).map((skill) => (
                       <span
-                        className={`px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold ${theme.badgeBg} ${theme.badgeText}`}
+                        key={skill}
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-mono ${theme.badgeBg} ${theme.badgeText}`}
                       >
-                        🚀 {dev.projects.length} {dev.projects.length === 1 ? 'Project' : 'Projects'}
+                        {skill}
                       </span>
-                      {dev.skills.slice(0, 4).map((skill) => (
-                        <span
-                          key={skill}
-                          className={`px-2.5 py-1 rounded-full text-[11px] font-mono ${theme.badgeBg} ${theme.badgeText}`}
-                        >
-                          {skill}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Bottom Byline Bar (Avatar + Name + Rate on left, Full-Screen & Match CTAs on right) */}
-                  <div
-                    className={`pt-4 border-t ${theme.divider} flex items-center justify-between gap-3`}
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div
-                        className={`w-11 h-11 rounded-full font-bold text-xs flex items-center justify-center shadow-md ring-2 ring-white/25 shrink-0 ${theme.avatarBg}`}
-                      >
-                        {dev.avatar}
-                      </div>
-                      <div className="min-w-0">
-                        <div className={`text-sm font-bold truncate ${theme.text}`}>
-                          {dev.name}
-                        </div>
-                        <div className={`text-xs truncate ${theme.muted}`}>
-                          {dev.hourlyRate || 'Flexible Rate'}
-                          {dev.location ? ` · ${dev.location}` : ''}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onSelectDeveloper(dev);
-                        }}
-                        className={`px-3.5 py-2 rounded-full text-xs font-semibold transition cursor-pointer ${
-                          isMatched
-                            ? 'bg-[#c8f542] text-[#0b1f17] shadow-sm'
-                            : `${theme.badgeBg} ${theme.badgeText} hover:brightness-110`
-                        }`}
-                      >
-                        {isMatched ? '✓ Matched' : 'Select'}
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onOpenFullProfile(dev);
-                        }}
-                        className="px-4 py-2 rounded-full bg-[#0d1117] hover:bg-[#1f2937] text-white text-xs font-semibold shadow-md transition cursor-pointer"
-                      >
-                        Full Profile &rarr;
-                      </button>
-                    </div>
+                    ))}
                   </div>
                 </div>
-              )}
+
+                {/* Bottom Byline Bar */}
+                <div
+                  className={`pt-4 border-t ${theme.divider} flex items-center justify-between gap-3`}
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div
+                      className={`w-11 h-11 rounded-full font-bold text-xs flex items-center justify-center shadow-md ring-2 ring-white/25 shrink-0 ${theme.avatarBg}`}
+                    >
+                      {dev.avatar}
+                    </div>
+                    <div className="min-w-0">
+                      <div className={`text-sm font-bold truncate ${theme.text}`}>{dev.name}</div>
+                      <div className={`text-xs truncate ${theme.muted}`}>
+                        {dev.hourlyRate || 'Flexible Rate'}
+                        {dev.location ? ` · ${dev.location}` : ''}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onSelectDeveloper(dev);
+                      }}
+                      className={`px-3.5 py-2 rounded-full text-xs font-semibold transition cursor-pointer ${
+                        isMatched
+                          ? 'bg-[#c8f542] text-[#0b1f17] shadow-sm'
+                          : `${theme.badgeBg} ${theme.badgeText} hover:brightness-110`
+                      }`}
+                    >
+                      {isMatched ? '✓ Matched' : 'Select'}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onOpenFullProfile(dev);
+                      }}
+                      className="px-4 py-2 rounded-full bg-[#0d1117] hover:bg-[#1f2937] text-white text-xs font-semibold shadow-md transition cursor-pointer"
+                    >
+                      Full Profile &rarr;
+                    </button>
+                  </div>
+                </div>
+              </div>
             </div>
           );
         })}
@@ -304,7 +362,6 @@ export function DeveloperAccordionShowcase({
               key={dev.userId}
               className={`rounded-2xl border overflow-hidden transition-all duration-300 shadow-md ${theme.bg} ${theme.border}`}
             >
-              {/* Collapsed / Header Strip */}
               <button
                 type="button"
                 onClick={() => setActiveIndex(idx)}
@@ -326,7 +383,7 @@ export function DeveloperAccordionShowcase({
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
-                  <span className={`text-[11px] font-mono opacity-75 ${theme.text}`}>
+                  <span className={`text-[11px] font-mono opacity-80 ${theme.text}`}>
                     {idxStr}/{totalStr}
                   </span>
                   <span
@@ -339,7 +396,6 @@ export function DeveloperAccordionShowcase({
                 </div>
               </button>
 
-              {/* Expanded Mobile Card Details */}
               {isOpen && (
                 <div className={`px-4 pb-4 pt-2 border-t ${theme.divider} space-y-3.5`}>
                   <div className="space-y-1.5">
