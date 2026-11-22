@@ -1,6 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from '../router/Router.tsx';
 import type { User, Contract } from '../types/domain.ts';
+import { DeveloperFullProfileModal } from '../components/marketplace/DeveloperFullProfileModal.tsx';
+import {
+  getAllRegisteredDeveloperProfiles,
+  type DeveloperShowcaseProfile,
+} from '../utils/developerProfiles.ts';
 
 interface DeveloperProfile {
   id: string;
@@ -186,6 +191,58 @@ export function MarketplacePage({
   // Workflow Stepper (1 to 6)
   const [activeStep, setActiveStep] = useState<number>(1);
   const [selectedDeveloper, setSelectedDeveloper] = useState<DeveloperProfile>(VETTED_DEVELOPERS[0]);
+  const [fullScreenProfile, setFullScreenProfile] = useState<DeveloperShowcaseProfile | null>(null);
+  const [registeredDevProfiles, setRegisteredDevProfiles] = useState<DeveloperShowcaseProfile[]>(() =>
+    getAllRegisteredDeveloperProfiles()
+  );
+
+  useEffect(() => {
+    setRegisteredDevProfiles(getAllRegisteredDeveloperProfiles());
+  }, [currentUser?.id, activePerspective]);
+
+  const toShowcaseProfile = (dev: DeveloperProfile): DeveloperShowcaseProfile => {
+    const saved = registeredDevProfiles.find((p) => p.userId === dev.id);
+    if (saved) return saved;
+    return {
+      userId: dev.id,
+      name: dev.name,
+      email: `${dev.githubUser}@veridex.example`,
+      avatar: dev.avatar,
+      headline: dev.title,
+      bio: dev.bio,
+      location: 'Remote · Global',
+      hourlyRate: dev.hourlyRateEquivalent,
+      yearsExperience: `${dev.completedMilestones} Verified Milestones`,
+      availability: 'Available Now',
+      githubUrl: `https://github.com/${dev.githubUser}`,
+      portfolioUrl: '',
+      skills: dev.skills,
+      projects: [
+        {
+          id: `seed_proj_${dev.id}`,
+          title:
+            dev.id === 'dev_01'
+              ? 'High-Assurance Payment Gateway & Auth Engine'
+              : dev.id === 'dev_02'
+              ? 'Enterprise Design System & Financial Ledger UI'
+              : 'Autonomous Multi-Agent Code Verification Pipeline',
+          description: dev.bio,
+          url: `https://github.com/${dev.githubUser}`,
+          techStack: dev.skills,
+        },
+      ],
+      isRegisteredUser: false,
+      updatedAt: new Date().toISOString(),
+    };
+  };
+
+  // Combine newly registered developers (with their added portfolios) + vetted sandbox developers
+  const allShowcaseDevelopers: DeveloperShowcaseProfile[] = [
+    ...registeredDevProfiles.filter(
+      (rp) => !VETTED_DEVELOPERS.some((vd) => vd.id === rp.userId)
+    ),
+    ...VETTED_DEVELOPERS.map(toShowcaseProfile),
+  ];
   const [selectedProject, setSelectedProject] = useState<ProjectOpportunity>(AVAILABLE_PROJECTS[0]);
   const [contractCreationLoading, setContractCreationLoading] = useState(false);
   const [createdContractSuccess, setCreatedContractSuccess] = useState<string | null>(null);
@@ -631,76 +688,98 @@ export function MarketplacePage({
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[rgba(11,31,23,0.06)] pb-4">
                 <div>
                   <h2 className="text-lg sm:text-xl font-bold text-[#0b1f17]">
-                    Layer 2: Marketplace, Matching &amp; Developer Discovery
+                    Layer 2: Developer Directory &amp; Full Portfolios
                   </h2>
                   <p className="text-xs sm:text-sm text-[#3d5248]">
-                    Developers ranked by verifiable GitHub commits, CI test pass rates, and clean security records.
+                    Tap any developer to open their full-screen profile, bio, skills, and past showcase projects.
                   </p>
                 </div>
                 <div className="text-right">
                   <span className="text-[11px] font-mono px-3 py-1 rounded-full bg-[#f6f5f0] text-[#0b1f17] font-semibold border border-[rgba(11,31,23,0.08)]">
-                    3 Verified Engineers Available
+                    {allShowcaseDevelopers.length} Developers Available
                   </span>
                 </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                {VETTED_DEVELOPERS.map((dev) => {
-                  const isSelected = selectedDeveloper.id === dev.id;
+                {allShowcaseDevelopers.map((devProfile) => {
+                  const isSelected = selectedDeveloper.id === devProfile.userId;
                   return (
                     <div
-                      key={dev.id}
-                      onClick={() => setSelectedDeveloper(dev)}
+                      key={devProfile.userId}
+                      onClick={() => setFullScreenProfile(devProfile)}
                       className={`p-6 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between space-y-4 ${
                         isSelected
                           ? 'border-[#0b1f17] bg-[#f8faf8] shadow-md ring-2 ring-[#0b1f17]'
-                          : 'border-[rgba(11,31,23,0.08)] bg-white hover:border-[rgba(11,31,23,0.2)]'
+                          : 'border-[rgba(11,31,23,0.08)] bg-white hover:border-[#1f883d]/60 hover:shadow-sm'
                       }`}
                     >
                       <div className="space-y-3">
-                        <div className="flex justify-between items-start">
-                          <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-2xl bg-[#0b1f17] text-white font-bold flex items-center justify-center text-sm">
-                              {dev.avatar}
+                        <div className="flex justify-between items-start gap-2">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-11 h-11 rounded-2xl bg-[#0b1f17] text-white font-bold flex items-center justify-center text-sm shrink-0">
+                              {devProfile.avatar}
                             </div>
-                            <div>
-                              <div className="font-bold text-sm text-[#0b1f17]">{dev.name}</div>
-                              <div className="text-[11px] text-[#6b7f75]">@{dev.githubUser}</div>
+                            <div className="min-w-0">
+                              <div className="font-bold text-sm text-[#0b1f17] truncate">
+                                {devProfile.name}
+                              </div>
+                              <div className="text-[11px] text-[#6b7f75] truncate">
+                                {devProfile.headline || 'Software Engineer'}
+                              </div>
                             </div>
                           </div>
-                          <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-[#c8f542] text-[#0b1f17] font-bold">
-                            {dev.proofScore}/100
-                          </span>
+                          {devProfile.isRegisteredUser ? (
+                            <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 font-bold shrink-0">
+                              NEW
+                            </span>
+                          ) : (
+                            <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#c8f542] text-[#0b1f17] font-bold shrink-0">
+                              VETTED
+                            </span>
+                          )}
                         </div>
 
-                        <p className="text-xs text-[#3d5248] leading-relaxed">{dev.bio}</p>
+                        <p className="text-xs text-[#3d5248] leading-relaxed line-clamp-3">
+                          {devProfile.bio || 'Tap to view full developer details and portfolio projects.'}
+                        </p>
 
-                        <div className="grid grid-cols-3 gap-2 p-2 rounded-xl bg-[#f6f5f0] text-center text-[10px] font-mono">
-                          <div>
-                            <div className="font-bold text-[#0b1f17]">{dev.completedMilestones}</div>
-                            <div className="text-[#6b7f75]">Passports</div>
+                        {devProfile.skills.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5">
+                            {devProfile.skills.slice(0, 4).map((skill) => (
+                              <span
+                                key={skill}
+                                className="px-2 py-0.5 rounded-md bg-[#f6f5f0] text-[10px] font-mono text-[#3d5248]"
+                              >
+                                {skill}
+                              </span>
+                            ))}
                           </div>
-                          <div>
-                            <div className="font-bold text-[#2f7a50]">{dev.testPassRate}%</div>
-                            <div className="text-[#6b7f75]">Test Pass</div>
-                          </div>
-                          <div>
-                            <div className="font-bold text-[#0b1f17]">{dev.avgDeliveryDelayHours}h</div>
-                            <div className="text-[#6b7f75]">Delay</div>
-                          </div>
+                        )}
+
+                        <div className="flex items-center justify-between text-[11px] font-mono text-[#59636e] bg-[#f6f5f0] px-3 py-2 rounded-xl">
+                          <span>🚀 {devProfile.projects.length} Portfolio {devProfile.projects.length === 1 ? 'Project' : 'Projects'}</span>
+                          <span className="text-[#2f7a50] font-semibold">{devProfile.availability}</span>
                         </div>
                       </div>
 
-                      <div className="pt-3 border-t border-[rgba(11,31,23,0.06)] flex items-center justify-between">
-                        <span className="text-xs font-semibold text-[#0b1f17]">{dev.hourlyRateEquivalent}</span>
+                      <div className="pt-3 border-t border-[rgba(11,31,23,0.06)] flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-[#0b1f17]">
+                          {devProfile.hourlyRate || 'Flexible Rate'}
+                        </span>
                         <button
-                          className={`px-4 py-1.5 rounded-full text-xs font-semibold transition ${
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setFullScreenProfile(devProfile);
+                          }}
+                          className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer ${
                             isSelected
                               ? 'bg-[#0b1f17] text-white'
-                              : 'border border-[rgba(11,31,23,0.12)] text-[#0b1f17] hover:bg-[#f6f5f0]'
+                              : 'bg-[#e9efe6] text-[#0b1f17] hover:bg-[#0b1f17] hover:text-white'
                           }`}
                         >
-                          {isSelected ? '✓ Matched' : 'Select'}
+                          {isSelected ? '✓ Selected · View Full' : 'View Full Profile →'}
                         </button>
                       </div>
                     </div>
@@ -708,6 +787,30 @@ export function MarketplacePage({
                 })}
               </div>
             </section>
+
+            {/* Full-Screen Developer Portfolio Showcase Modal */}
+            <DeveloperFullProfileModal
+              profile={fullScreenProfile}
+              onClose={() => setFullScreenProfile(null)}
+              onSelectToHire={(chosen) => {
+                setSelectedDeveloper({
+                  id: chosen.userId,
+                  name: chosen.name,
+                  title: chosen.headline,
+                  avatar: chosen.avatar,
+                  proofScore: 98,
+                  completedMilestones: chosen.projects.length,
+                  testPassRate: 100,
+                  avgDeliveryDelayHours: 0,
+                  skills: chosen.skills,
+                  hourlyRateEquivalent: chosen.hourlyRate || 'Custom',
+                  bio: chosen.bio,
+                  verifiedBadges: ['Verified Profile'],
+                  githubUser: chosen.githubUrl.replace(/^https?:\/\/github\.com\//i, '') || chosen.name.toLowerCase(),
+                  activeContracts: 0,
+                });
+              }}
+            />
 
             {/* LAYER 3, 4 & 5: PROJECT GOVERNANCE, ESCROW LOCK & DISBURSEMENT */}
             <section className="bg-white rounded-3xl p-6 sm:p-8 border border-[rgba(11,31,23,0.08)] shadow-sm space-y-6">

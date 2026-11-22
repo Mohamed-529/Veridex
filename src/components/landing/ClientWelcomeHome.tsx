@@ -29,9 +29,9 @@ export function ClientWelcomeHome({
   const activeContract =
     contracts.find((c) => c.id === selectedContractId) ?? contracts[0] ?? null;
 
-  const projectTitle = activeContract?.title ?? 'Tea Shop Web Application & Payments';
-  const totalBudget = activeContract?.totalBudgetCents ?? 550000;
-  const milestoneCount = activeContract?.milestones?.length ?? 2;
+  const projectTitle = activeContract?.title ?? '';
+  const totalBudget = activeContract?.totalBudgetCents ?? 0;
+  const milestoneCount = activeContract?.milestones?.length ?? 0;
 
   // Interactive visual toggle inside the unique Live App Preview card
   const [previewTab, setPreviewTab] = useState<'PREVIEW' | 'CHECKLIST'>('PREVIEW');
@@ -47,10 +47,12 @@ export function ClientWelcomeHome({
               <span>Your Money Is Always Protected</span>
             </div>
             <h1 className="text-2xl sm:text-4xl font-bold tracking-tight text-[#0b1f17] leading-tight">
-              Welcome back, {firstName} 👋
+              Welcome, {firstName} 👋
             </h1>
             <p className="text-sm sm:text-base text-[#3d5248] leading-relaxed">
-              Watch your app come to life step by step. You don&apos;t need to know anything about coding &mdash; we check the work for you, and you only pay when you&apos;re happy.
+              {activeContract
+                ? "Watch your app come to life step by step. You don't need to know anything about coding — we check the work for you, and you only pay when you're happy."
+                : "You don't have any active projects yet. Start your first project or browse developer portfolios to find the right builder for your idea."}
             </p>
           </div>
 
@@ -65,16 +67,45 @@ export function ClientWelcomeHome({
             </button>
             <button
               type="button"
-              onClick={() => navigate('/reviews')}
+              onClick={() => navigate(activeContract ? '/reviews' : '/marketplace')}
               className="px-6 py-3.5 min-h-[48px] rounded-2xl bg-[#f6f8fa] hover:bg-[#e9efe6] border border-[#0b1f17]/10 text-[#0b1f17] text-sm font-semibold transition flex items-center justify-center gap-2 cursor-pointer"
             >
-              <span>Review &amp; Pay Developer &rarr;</span>
+              <span>{activeContract ? 'Review & Pay Developer →' : 'Browse Developers & Portfolios →'}</span>
             </button>
           </div>
         </div>
       </section>
 
-      {/* 2. UNIQUE INTERACTIVE "LIVE APP DELIVERY TRACKER" (Visual-First, Consumer-Grade) */}
+      {/* 2. ACTIVE PROJECT TRACKER OR CLEAN EMPTY STATE (ZERO FAKE SAMPLE DATA FOR NEW CLIENTS) */}
+      {!activeContract ? (
+        <section className="rounded-3xl bg-white border border-dashed border-[#d0d7de] p-8 sm:p-10 text-center space-y-4">
+          <div className="w-16 h-16 rounded-2xl bg-[#e9efe6] text-3xl flex items-center justify-center mx-auto">
+            🚀
+          </div>
+          <div className="space-y-1.5 max-w-md mx-auto">
+            <h2 className="text-xl font-bold text-[#0b1f17]">No Active Projects Yet</h2>
+            <p className="text-sm text-[#59636e] leading-relaxed">
+              Your workspace is fresh and empty. Explore developer portfolios in full screen to see their past projects, or create your first project right now.
+            </p>
+          </div>
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() => navigate('/marketplace')}
+              className="w-full sm:w-auto px-6 py-3 min-h-[46px] rounded-xl bg-[#0b1f17] hover:bg-[#1a382c] text-white text-sm font-semibold transition cursor-pointer"
+            >
+              Browse Developers &amp; Portfolios &rarr;
+            </button>
+            <button
+              type="button"
+              onClick={onOpenCreateProject}
+              className="w-full sm:w-auto px-6 py-3 min-h-[46px] rounded-xl bg-[#f6f8fa] hover:bg-[#e9efe6] border border-[#d0d7de] text-[#0b1f17] text-sm font-semibold transition cursor-pointer"
+            >
+              ＋ Create First Project
+            </button>
+          </div>
+        </section>
+      ) : (
       <section className="rounded-3xl bg-white border border-[#0b1f17]/10 shadow-[0_14px_40px_-14px_rgba(11,31,23,0.10)] overflow-hidden">
         <div className="grid grid-cols-1 lg:grid-cols-12">
           {/* LEFT VISUAL STAGE: Interactive Illustrated App & Safety Preview */}
@@ -253,6 +284,7 @@ export function ClientWelcomeHome({
           </div>
         </div>
       </section>
+      )}
 
       {/* 3. VISUAL 3-CARD PICTURE STORY (Zero Jargon — Easy Visuals for Non-Technical Clients) */}
       <section className="space-y-4">

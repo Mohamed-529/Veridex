@@ -110,6 +110,7 @@ function buildDefaultReviewDetails(milestoneId = 'ms_seed_01', contractId = 'con
 import { RouterProvider, usePathname, useNavigate } from './router/Router.tsx';
 import { FullScreenLoginPage } from './components/auth/FullScreenLoginPage.tsx';
 import { PublicLandingPage } from './components/landing/PublicLandingPage.tsx';
+import { isDemoSandboxUser } from './utils/developerProfiles.ts';
 
 // Lazy-load heavy authenticated workspace modules (Bryntum Gantt, AG Grid, etc.)
 // so the initial Landing & Auth pages load instantaneously (<150 KB).
@@ -1144,6 +1145,15 @@ function AppContent() {
     }
   };
 
+  // Scope contracts strictly to the active user:
+  // Demo sandbox users (Elena / Marcus) see seed demo contracts; newly registered users start completely empty.
+  const scopedContracts =
+    currentUser && !isDemoSandboxUser(currentUser)
+      ? contracts.filter(
+          (c) => c.clientId === currentUser.id || c.developerId === currentUser.id
+        )
+      : contracts;
+
   // 4. Multi-Page Route Dispatcher
   const renderActivePage = () => {
     switch (currentPath) {
@@ -1151,9 +1161,9 @@ function AppContent() {
         return (
           <DashboardPage
             currentUser={currentUser}
-            ledgerRows={ledgerRows}
-            scheduleData={scheduleData}
-            contracts={contracts}
+            ledgerRows={currentUser && !isDemoSandboxUser(currentUser) ? [] : ledgerRows}
+            scheduleData={currentUser && !isDemoSandboxUser(currentUser) ? null : scheduleData}
+            contracts={scopedContracts}
             selectedContractId={selectedContractId}
             onSelectContract={(cId) => {
               setSelectedContractId(cId);
@@ -1291,10 +1301,10 @@ function AppContent() {
           <MarketplacePage
             token={token}
             currentUser={currentUser}
-            contracts={contracts}
+            contracts={scopedContracts}
             onSelectContract={(cId) => {
               setSelectedContractId(cId);
-              const targetContract = contracts.find((c) => c.id === cId);
+              const targetContract = scopedContracts.find((c) => c.id === cId);
               const firstMs = targetContract?.milestones?.[0]?.id || selectedMilestoneId;
               setSelectedMilestoneId(firstMs);
               void refreshAllData(token, firstMs, cId);
@@ -1314,11 +1324,11 @@ function AppContent() {
           return (
             <DeveloperWelcomeHome
               currentUser={currentUser}
-              contracts={contracts}
+              contracts={scopedContracts}
               selectedContractId={selectedContractId}
               onSelectContract={(cId) => {
                 setSelectedContractId(cId);
-                const targetContract = contracts.find((c) => c.id === cId);
+                const targetContract = scopedContracts.find((c) => c.id === cId);
                 const firstMs = targetContract?.milestones?.[0]?.id || selectedMilestoneId;
                 setSelectedMilestoneId(firstMs);
                 void refreshAllData(token, firstMs, cId);
@@ -1329,7 +1339,7 @@ function AppContent() {
         return (
           <ClientWelcomeHome
             currentUser={currentUser}
-            contracts={contracts}
+            contracts={scopedContracts}
             selectedContractId={selectedContractId}
             onOpenCreateProject={() => setShowCreateProject(true)}
           />
@@ -1368,10 +1378,13 @@ function AppContent() {
           navigate('/');
           setStatusBanner({
             type: 'success',
-            message:
-              newUser.role === 'DEVELOPER'
-                ? `Welcome back, ${newUser.name.split(' ')[0]}! You have an active client project request.`
-                : `Welcome back, ${newUser.name.split(' ')[0]}! Your project tracker is ready.`,
+            message: !isDemoSandboxUser(newUser)
+              ? newUser.role === 'DEVELOPER'
+                ? `Welcome, ${newUser.name.split(' ')[0]}! Complete your portfolio to start receiving client project requests.`
+                : `Welcome, ${newUser.name.split(' ')[0]}! Browse developer portfolios or start your first project.`
+              : newUser.role === 'DEVELOPER'
+              ? `Welcome back, ${newUser.name.split(' ')[0]}! You have an active client project request.`
+              : `Welcome back, ${newUser.name.split(' ')[0]}! Your project tracker is ready.`,
           });
           void refreshAllData(newToken, selectedMilestoneId, selectedContractId);
         }}

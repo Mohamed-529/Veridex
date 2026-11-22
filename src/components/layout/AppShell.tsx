@@ -14,6 +14,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Link, usePathname, useNavigate } from '../../router/Router.tsx';
 import type { User } from '../../types/domain.ts';
 import { SiteFooter } from './SiteFooter.tsx';
+import { getInitials, isDemoSandboxUser } from '../../utils/developerProfiles.ts';
 
 interface AppShellProps {
   currentUser: User | null;
@@ -93,8 +94,20 @@ export function AppShell({
     },
   ];
 
-  const currentPersonaData =
-    personas.find((p) => p.id === currentUser?.id) ?? personas[0];
+  const isCustomRegisteredUser = Boolean(currentUser && !isDemoSandboxUser(currentUser));
+
+  const currentPersonaData = currentUser
+    ? {
+        id: currentUser.id,
+        name: currentUser.name,
+        role: currentUser.role,
+        org: isCustomRegisteredUser
+          ? `Registered ${currentUser.role === 'DEVELOPER' ? 'Developer' : 'Client'}`
+          : personas.find((p) => p.id === currentUser.id)?.org ?? currentUser.email,
+        avatar: getInitials(currentUser.name),
+        color: currentUser.role === 'DEVELOPER' ? 'bg-blue-600' : 'bg-emerald-600',
+      }
+    : personas[0];
 
   const handleActionClick = () => {
     if (role === 'CLIENT') {
@@ -229,7 +242,26 @@ export function AppShell({
                 {personaMenuOpen && (
                   <div className="absolute right-0 mt-2 w-64 max-w-[calc(100vw-24px)] bg-white rounded-3xl shadow-xl border border-[rgba(11,31,23,0.1)] p-2 z-50 animate-fadeIn">
                     <div className="px-3 py-2 text-[10px] font-mono uppercase tracking-wider text-[#6b7f75] border-b border-[rgba(11,31,23,0.06)] mb-1">
-                      Switch Role Persona
+                      Active Account
+                    </div>
+                    {isCustomRegisteredUser && (
+                      <div className="w-full flex items-center gap-3 px-3 py-2 rounded-2xl bg-[#e9efe6] text-[#0b1f17] font-semibold mb-1.5">
+                        <div
+                          className={`w-7 h-7 rounded-full text-white text-xs font-bold flex items-center justify-center shrink-0 ${currentPersonaData.color}`}
+                        >
+                          {currentPersonaData.avatar}
+                        </div>
+                        <div className="flex-1 truncate">
+                          <div className="text-xs truncate">{currentPersonaData.name}</div>
+                          <div className="text-[10px] text-[#2f7a50] font-normal truncate">
+                            {currentPersonaData.org}
+                          </div>
+                        </div>
+                        <span className="text-xs text-[#2f7a50] font-bold">✓</span>
+                      </div>
+                    )}
+                    <div className="px-3 py-1.5 text-[10px] font-mono uppercase tracking-wider text-[#6b7f75]">
+                      Switch Sandbox Persona
                     </div>
                     {personas.map((p) => {
                       const isSelected = p.id === currentUser?.id;
