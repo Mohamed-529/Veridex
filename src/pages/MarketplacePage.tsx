@@ -108,6 +108,54 @@ const VETTED_DEVELOPERS: DeveloperProfile[] = [
     githubUser: 'liamvance-ui',
     activeContracts: 0,
   },
+  {
+    id: 'dev_04',
+    name: 'Karthik Subramanian',
+    title: 'Principal Mobile & React Native Architect',
+    avatar: 'KS',
+    proofScore: 99,
+    completedMilestones: 16,
+    testPassRate: 99.6,
+    avgDeliveryDelayHours: 0,
+    skills: ['React Native', 'Expo', 'TypeScript', 'Node.js', 'PayPal SDK'],
+    hourlyRateEquivalent: '$90/hr',
+    bio: 'Builds production travel, flight booking, and real-time mobile apps with buttery 60fps UI and rock-solid payment flows.',
+    verifiedBadges: ['Chennai, India', '100% On-Time', 'Mobile Specialist'],
+    githubUser: 'karthik-subramanian',
+    activeContracts: 0,
+  },
+  {
+    id: 'dev_05',
+    name: 'Ananya Natarajan',
+    title: 'AI & FinTech Systems Engineer',
+    avatar: 'AN',
+    proofScore: 97,
+    completedMilestones: 12,
+    testPassRate: 98.9,
+    avgDeliveryDelayHours: 1,
+    skills: ['Python', 'TypeScript', 'Gemini AI', 'PostgreSQL', 'Security Audits'],
+    hourlyRateEquivalent: '$105/hr',
+    bio: 'Specializes in multi-agent AI workflows, automated code verification pipelines, and compliant payment settlement backends.',
+    verifiedBadges: ['Madurai / Bengaluru', 'AI Verification Lead', '0 Critical CVEs'],
+    githubUser: 'ananya-natarajan',
+    activeContracts: 0,
+  },
+  {
+    id: 'dev_06',
+    name: 'Praveen Rajendran',
+    title: 'Full-Stack Cloud & Security Engineer',
+    avatar: 'PR',
+    proofScore: 95,
+    completedMilestones: 10,
+    testPassRate: 98.2,
+    avgDeliveryDelayHours: 2,
+    skills: ['React', 'Next.js', 'Node.js', 'SQLite', 'Docker'],
+    hourlyRateEquivalent: '$88/hr',
+    bio: 'Delivers fast, clean full-stack web platforms and secure APIs with thorough automated test suites and zero-downtime deploys.',
+    verifiedBadges: ['Coimbatore, India', 'Cloud Native', 'Full-Stack Verified'],
+    githubUser: 'praveen-rajendran',
+    activeContracts: 0,
+  },
 ];
 
 const AVAILABLE_PROJECTS: ProjectOpportunity[] = [
@@ -211,7 +259,14 @@ export function MarketplacePage({
       avatar: dev.avatar,
       headline: dev.title,
       bio: dev.bio,
-      location: 'Remote · Global',
+      location:
+        dev.id === 'dev_04'
+          ? 'Chennai, Tamil Nadu'
+          : dev.id === 'dev_05'
+          ? 'Madurai · Bengaluru'
+          : dev.id === 'dev_06'
+          ? 'Coimbatore, Tamil Nadu'
+          : 'Remote · Global',
       hourlyRate: dev.hourlyRateEquivalent,
       yearsExperience: `${dev.completedMilestones} Verified Milestones`,
       availability: 'Available Now',
@@ -226,7 +281,13 @@ export function MarketplacePage({
               ? 'High-Assurance Payment Gateway & Auth Engine'
               : dev.id === 'dev_02'
               ? 'Enterprise Design System & Financial Ledger UI'
-              : 'Autonomous Multi-Agent Code Verification Pipeline',
+              : dev.id === 'dev_03'
+              ? 'Autonomous Multi-Agent Code Verification Pipeline'
+              : dev.id === 'dev_04'
+              ? 'Morfikos Flight Booking & Seat Selection Mobile App'
+              : dev.id === 'dev_05'
+              ? 'Tri-Agent AI Contract Auditor & Risk Engine'
+              : 'Zero-Trust SaaS Commerce & Escrow Platform',
           description: dev.bio,
           url: `https://github.com/${dev.githubUser}`,
           techStack: dev.skills,

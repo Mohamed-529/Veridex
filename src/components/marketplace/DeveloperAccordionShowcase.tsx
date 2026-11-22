@@ -19,67 +19,67 @@ interface CardTheme {
   avatarBg: string;
 }
 
-// Curated palette inspired directly by the Guestbook expanding-tab showcase
+// Strong, bold, high-contrast card palette so every developer tab pops cleanly
 const CARD_THEMES: CardTheme[] = [
   {
-    bg: 'bg-gradient-to-b from-[#2f3d56] to-[#1e2738]',
+    bg: 'bg-gradient-to-b from-[#1d4ed8] to-[#1e3a8a]',
     text: 'text-white',
-    muted: 'text-white/75',
-    border: 'border-white/15',
-    badgeBg: 'bg-white/15',
+    muted: 'text-blue-100/90',
+    border: 'border-blue-300/25',
+    badgeBg: 'bg-white/20',
     badgeText: 'text-white',
-    divider: 'border-white/15',
-    avatarBg: 'bg-[#0d1117] text-white',
+    divider: 'border-white/20',
+    avatarBg: 'bg-[#0f172a] text-white',
   },
   {
-    bg: 'bg-gradient-to-b from-[#c2d482] to-[#9fb65c]',
-    text: 'text-[#141c0d]',
-    muted: 'text-[#1f2c14]/80',
-    border: 'border-[#141c0d]/15',
-    badgeBg: 'bg-[#141c0d]/10',
-    badgeText: 'text-[#141c0d]',
-    divider: 'border-[#141c0d]/15',
-    avatarBg: 'bg-[#141c0d] text-[#d9ec9c]',
-  },
-  {
-    bg: 'bg-gradient-to-b from-[#e8dcc8] to-[#d6c5a9]',
-    text: 'text-[#1f1a14]',
-    muted: 'text-[#3a3126]/80',
-    border: 'border-[#1f1a14]/15',
-    badgeBg: 'bg-[#1f1a14]/10',
-    badgeText: 'text-[#1f1a14]',
-    divider: 'border-[#1f1a14]/15',
-    avatarBg: 'bg-[#1f1a14] text-[#f3eadb]',
-  },
-  {
-    bg: 'bg-gradient-to-b from-[#5c7c73] to-[#3f5952]',
+    bg: 'bg-gradient-to-b from-[#047857] to-[#064e3b]',
     text: 'text-white',
-    muted: 'text-white/80',
-    border: 'border-white/15',
-    badgeBg: 'bg-white/15',
+    muted: 'text-emerald-100/90',
+    border: 'border-emerald-300/25',
+    badgeBg: 'bg-white/20',
     badgeText: 'text-white',
-    divider: 'border-white/15',
-    avatarBg: 'bg-[#172622] text-white',
+    divider: 'border-white/20',
+    avatarBg: 'bg-[#022c22] text-emerald-200',
   },
   {
-    bg: 'bg-gradient-to-b from-[#a85549] to-[#7c3930]',
+    bg: 'bg-gradient-to-b from-[#6d28d9] to-[#4c1d95]',
     text: 'text-white',
-    muted: 'text-white/80',
-    border: 'border-white/15',
-    badgeBg: 'bg-white/15',
+    muted: 'text-violet-100/90',
+    border: 'border-violet-300/25',
+    badgeBg: 'bg-white/20',
     badgeText: 'text-white',
-    divider: 'border-white/15',
-    avatarBg: 'bg-[#2c120e] text-white',
+    divider: 'border-white/20',
+    avatarBg: 'bg-[#2e1065] text-violet-100',
   },
   {
-    bg: 'bg-gradient-to-b from-[#55476e] to-[#392e4d]',
+    bg: 'bg-gradient-to-b from-[#be123c] to-[#881337]',
     text: 'text-white',
-    muted: 'text-white/80',
-    border: 'border-white/15',
-    badgeBg: 'bg-white/15',
+    muted: 'text-rose-100/90',
+    border: 'border-rose-300/25',
+    badgeBg: 'bg-white/20',
     badgeText: 'text-white',
-    divider: 'border-white/15',
-    avatarBg: 'bg-[#1b1426] text-white',
+    divider: 'border-white/20',
+    avatarBg: 'bg-[#4c0519] text-rose-100',
+  },
+  {
+    bg: 'bg-gradient-to-b from-[#b45309] to-[#78350f]',
+    text: 'text-white',
+    muted: 'text-amber-100/90',
+    border: 'border-amber-300/25',
+    badgeBg: 'bg-white/20',
+    badgeText: 'text-white',
+    divider: 'border-white/20',
+    avatarBg: 'bg-[#451a03] text-amber-100',
+  },
+  {
+    bg: 'bg-gradient-to-b from-[#0f766e] to-[#115e59]',
+    text: 'text-white',
+    muted: 'text-teal-100/90',
+    border: 'border-teal-300/25',
+    badgeBg: 'bg-white/20',
+    badgeText: 'text-white',
+    divider: 'border-white/20',
+    avatarBg: 'bg-[#042f2e] text-teal-100',
   },
 ];
 
@@ -135,6 +135,7 @@ export function DeveloperAccordionShowcase({
               role="button"
               tabIndex={0}
               aria-expanded={isOpen}
+              onMouseEnter={() => setActiveIndex(idx)}
               onClick={() => {
                 if (isOpen) {
                   onOpenFullProfile(dev);
