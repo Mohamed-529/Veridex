@@ -111,3 +111,104 @@
 .animate-veridex-receipt {
   animation: veridex-receipt-print 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
+
+/* 4-Direction Sequential Flying Veridex Eagle Loader:
+   1. Right -> Left (0-25%)
+   2. Top -> Bottom (25-50%)
+   3. Left -> Right (50-75%)
+   4. Bottom -> Top (75-100%) */
+@keyframes veridex-eagle-4way {
+  0% {
+    transform: translate(72px, 0px) scaleX(-1) rotate(-6deg);
+    opacity: 0;
+  }
+  4% {
+    opacity: 1;
+  }
+  21% {
+    transform: translate(-72px, 0px) scaleX(-1) rotate(-6deg);
+    opacity: 1;
+  }
+  24% {
+    transform: translate(-84px, 0px) scaleX(-1);
+    opacity: 0;
+  }
+  26% {
+    transform: translate(0px, -60px) rotate(90deg);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  46% {
+    transform: translate(0px, 60px) rotate(90deg);
+    opacity: 1;
+  }
+  49% {
+    transform: translate(0px, 72px) rotate(90deg);
+    opacity: 0;
+  }
+  51% {
+    transform: translate(-72px, 0px) scaleX(1) rotate(6deg);
+    opacity: 0;
+  }
+  55% {
+    opacity: 1;
+  }
+  71% {
+    transform: translate(72px, 0px) scaleX(1) rotate(6deg);
+    opacity: 1;
+  }
+  74% {
+    transform: translate(84px, 0px) scaleX(1);
+    opacity: 0;
+  }
+  76% {
+    transform: translate(0px, 60px) rotate(-90deg);
+    opacity: 0;
+  }
+  80% {
+    opacity: 1;
+  }
+  96% {
+    transform: translate(0px, -60px) rotate(-90deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(0px, -72px) rotate(-90deg);
+    opacity: 0;
+  }
+}
+
+/* Continuous gentle soaring flight for Wrong-Route Lost Sky page */
+@keyframes veridex-eagle-soar {
+  0% {
+    transform: translateX(-110px) translateY(8px) rotate(-6deg);
+  }
+  25% {
+    transform: translateX(-20px) translateY(-14px) rotate(4deg);
+  }
+  50% {
+    transform: translateX(110px) translateY(6px) rotate(-4deg);
+  }
+  52% {
+    transform: translateX(110px) translateY(6px) scaleX(-1) rotate(-4deg);
+  }
+  75% {
+    transform: translateX(10px) translateY(-12px) scaleX(-1) rotate(4deg);
+  }
+  98% {
+    transform: translateX(-110px) translateY(8px) scaleX(-1) rotate(-6deg);
+  }
+  100% {
+    transform: translateX(-110px) translateY(8px) scaleX(1) rotate(-6deg);
+  }
+}
+
+.animate-eagle-4way {
+  animation: veridex-eagle-4way 3.2s linear infinite;
+}
+
+.animate-eagle-soar {
+  animation: veridex-eagle-soar 7s ease-in-out infinite;
+}

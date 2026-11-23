@@ -107,10 +107,54 @@ function buildDefaultReviewDetails(milestoneId = 'ms_seed_01', contractId = 'con
   };
 }
 
-import { RouterProvider, usePathname, useNavigate } from './router/Router.tsx';
+import { RouterProvider, usePathname, useNavigate, VALID_APP_ROUTES } from './router/Router.tsx';
 import { FullScreenLoginPage } from './components/auth/FullScreenLoginPage.tsx';
 import { PublicLandingPage } from './components/landing/PublicLandingPage.tsx';
+import { EagleOrbitLoader } from './components/brand/EagleOrbitLoader.tsx';
+import { EagleLostRoutePage } from './components/brand/EagleLostRoutePage.tsx';
 import { isDemoSandboxUser } from './utils/developerProfiles.ts';
+
+const SESSION_STORAGE_KEY = 'veridex_active_session_v1';
+
+interface PersistedSessionState {
+  token: string;
+  user: User;
+  selectedContractId: string;
+  selectedMilestoneId: string;
+}
+
+function readPersistedSession(): PersistedSessionState | null {
+  try {
+    if (typeof window === 'undefined') return null;
+    const raw = window.localStorage.getItem(SESSION_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<PersistedSessionState>;
+    if (parsed && typeof parsed.token === 'string' && parsed.token && parsed.user?.id) {
+      return {
+        token: parsed.token,
+        user: parsed.user,
+        selectedContractId: parsed.selectedContractId || 'contract_seed_01',
+        selectedMilestoneId: parsed.selectedMilestoneId || 'ms_seed_01',
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function savePersistedSession(state: PersistedSessionState | null): void {
+  try {
+    if (typeof window === 'undefined') return;
+    if (!state) {
+      window.localStorage.removeItem(SESSION_STORAGE_KEY);
+      return;
+    }
+    window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
 
 // Lazy-load heavy authenticated workspace modules (Bryntum Gantt, AG Grid, etc.)
 // so the initial Landing & Auth pages load instantaneously (<150 KB).
@@ -171,29 +215,52 @@ const MarketplacePage = lazy(() =>
 );
 
 function WorkspaceLoader() {
-  return (
-    <div className="min-h-[60vh] w-full flex flex-col items-center justify-center gap-3 text-[#59636e]">
-      <div className="w-7 h-7 rounded-full border-2 border-[#d0d7de] border-t-[#1f883d] animate-spin" />
-      <span className="text-xs font-mono">Loading workspace module...</span>
-    </div>
-  );
+  return <EagleOrbitLoader label="Loading Veridex page..." />;
 }
 
 function AppContent() {
   const currentPath = usePathname();
   const navigate = useNavigate();
 
+  // Hydrate persisted session synchronously so browser Refresh NEVER logs out
+  const initialSession = readPersistedSession();
+
   // Authentication & Session
-  const [token, setToken] = useState<string>('');
-  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [token, setToken] = useState<string>(() => initialSession?.token ?? '');
+  const [currentUser, setCurrentUser] = useState<User | null>(() => initialSession?.user ?? null);
   const [unauthView, setUnauthView] = useState<'LANDING' | 'AUTH'>('LANDING');
   const [authInitialMode, setAuthInitialMode] = useState<'CREATE_ACCOUNT' | 'SIGN_IN'>('CREATE_ACCOUNT');
   const [authPrefillEmail, setAuthPrefillEmail] = useState<string>('');
 
   // Active Contract & Milestone Scope
   const [contracts, setContracts] = useState<Contract[]>([]);
-  const [selectedContractId, setSelectedContractId] = useState<string>('contract_seed_01');
-  const [selectedMilestoneId, setSelectedMilestoneId] = useState<string>('ms_seed_01');
+  const [selectedContractId, setSelectedContractId] = useState<string>(
+    () => initialSession?.selectedContractId ?? 'contract_seed_01'
+  );
+  const [selectedMilestoneId, setSelectedMilestoneId] = useState<string>(
+    () => initialSession?.selectedMilestoneId ?? 'ms_seed_01'
+  );
+
+  // Persist active session & contract/milestone scope on every change
+  useEffect(() => {
+    if (token && currentUser) {
+      savePersistedSession({
+        token,
+        user: currentUser,
+        selectedContractId,
+        selectedMilestoneId,
+      });
+    }
+  }, [token, currentUser, selectedContractId, selectedMilestoneId]);
+
+  // Show the 4-direction flying Veridex Eagle briefly during page loads
+  const [isPageTransitioning, setIsPageTransitioning] = useState(false);
+  useEffect(() => {
+    if (!currentUser || !token) return;
+    setIsPageTransitioning(true);
+    const t = window.setTimeout(() => setIsPageTransitioning(false), 500);
+    return () => window.clearTimeout(t);
+  }, [currentPath, currentUser?.id, token]);
 
   // Domain Telemetry & Workbench Data
   const [scheduleData, setScheduleData] = useState<ContractScheduleResponse | null>(null);
@@ -1374,7 +1441,6 @@ function AppContent() {
 
       case '/':
       case '/onboarding':
-      default:
         if (currentUser?.role === 'DEVELOPER') {
           return (
             <DeveloperWelcomeHome
@@ -1399,8 +1465,31 @@ function AppContent() {
             onOpenCreateProject={() => setShowCreateProject(true)}
           />
         );
+
+      default:
+        return (
+          <EagleLostRoutePage
+            invalidPath={currentPath}
+            isAuthenticated={Boolean(currentUser && token)}
+            onNavigate={navigate}
+          />
+        );
     }
   };
+
+  // GATEWAY: Unknown/wrong URL route shows our flying Veridex Eagle page (never a boring 404!)
+  if (!VALID_APP_ROUTES.has(currentPath) && (!currentUser || !token)) {
+    return (
+      <EagleLostRoutePage
+        invalidPath={currentPath}
+        isAuthenticated={false}
+        onNavigate={(target) => {
+          setUnauthView('LANDING');
+          navigate(target);
+        }}
+      />
+    );
+  }
 
   // GATEWAY: Public Hero Landing Page (1-scroll + 30s auto-play video) opens first.
   // Clicking Sign in / Sign up transitions into the GitHub-style Split-Screen Auth Portal.
@@ -1458,14 +1547,20 @@ function AppContent() {
         onOpenSearch={() => setShowSearch(true)}
         onOpenCreateProject={() => setShowCreateProject(true)}
         onSignOut={() => {
+          savePersistedSession(null);
           setToken('');
           setCurrentUser(null);
           setStatusBanner(null);
           setUnauthView('LANDING');
+          navigate('/');
         }}
       >
         <Suspense fallback={<WorkspaceLoader />}>
-          {renderActivePage()}
+          {isPageTransitioning ? (
+            <EagleOrbitLoader label="Loading page..." compact />
+          ) : (
+            renderActivePage()
+          )}
         </Suspense>
 
         {/* Interactive Contextual Walkthrough Modal with 7 Invariants */}

@@ -4,6 +4,7 @@ export type AppRoute =
   | '/'
   | '/onboarding'
   | '/dashboard'
+  | '/marketplace'
   | '/intelligence'
   | '/ledger'
   | '/timeline'
@@ -13,6 +14,41 @@ export type AppRoute =
   | '/settings'
   | '/developers'
   | '/docs';
+
+export const VALID_APP_ROUTES: ReadonlySet<string> = new Set<string>([
+  '/',
+  '/onboarding',
+  '/dashboard',
+  '/marketplace',
+  '/intelligence',
+  '/ledger',
+  '/timeline',
+  '/reviews',
+  '/trust',
+  '/disputes',
+  '/settings',
+  '/developers',
+  '/docs',
+]);
+
+function normalizePath(raw: string): string {
+  const cleaned = (raw || '/').split('?')[0].trim();
+  if (!cleaned || cleaned === '#' || cleaned === '#/') return '/';
+  const withoutHash = cleaned.startsWith('#') ? cleaned.slice(1) : cleaned;
+  const withSlash = withoutHash.startsWith('/') ? withoutHash : `/${withoutHash}`;
+  return withSlash.length > 1 && withSlash.endsWith('/') ? withSlash.slice(0, -1) : withSlash;
+}
+
+function readCurrentRoute(): string {
+  if (typeof window === 'undefined') return '/';
+  if (window.location.hash && window.location.hash.length > 1) {
+    return normalizePath(window.location.hash);
+  }
+  if (window.location.pathname && window.location.pathname !== '/') {
+    return normalizePath(window.location.pathname);
+  }
+  return '/';
+}
 
 interface RouterContextType {
   currentPath: string;
@@ -43,29 +79,39 @@ interface RouterProviderProps {
 }
 
 export function RouterProvider({ children }: RouterProviderProps) {
-  const [currentPath, setCurrentPath] = useState<string>(() => {
-    if (typeof window !== 'undefined') {
-      return window.location.pathname || '/';
-    }
-    return '/';
-  });
+  const [currentPath, setCurrentPath] = useState<string>(() => readCurrentRoute());
 
-  const navigate = useCallback((to: string) => {
-    if (typeof window !== 'undefined') {
-      if (window.location.pathname !== to) {
-        window.history.pushState({}, '', to);
-        setCurrentPath(to);
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      }
+  // Normalize any non-root pathname into hash form on static hosts so F5 Refresh never 404s
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (window.location.pathname !== '/' && !window.location.hash) {
+      const target = normalizePath(window.location.pathname);
+      window.history.replaceState({}, '', `/#${target}`);
+      setCurrentPath(target);
     }
   }, []);
 
+  const navigate = useCallback((to: string) => {
+    if (typeof window === 'undefined') return;
+    const target = normalizePath(to);
+    const nextHash = target === '/' ? '#/' : `#${target}`;
+    if (window.location.hash !== nextHash) {
+      window.location.hash = nextHash;
+    }
+    setCurrentPath(target);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
   useEffect(() => {
-    const handlePopState = () => {
-      setCurrentPath(window.location.pathname || '/');
+    const syncRoute = () => {
+      setCurrentPath(readCurrentRoute());
     };
-    window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
+    window.addEventListener('hashchange', syncRoute);
+    window.addEventListener('popstate', syncRoute);
+    return () => {
+      window.removeEventListener('hashchange', syncRoute);
+      window.removeEventListener('popstate', syncRoute);
+    };
   }, []);
 
   return (
@@ -84,17 +130,18 @@ interface LinkProps extends React.AnchorHTMLAttributes<HTMLAnchorElement> {
 
 export function Link({ to, children, className = '', activeClassName = '', ...props }: LinkProps) {
   const { currentPath, navigate } = useRouter();
-  const isActive = currentPath === to;
+  const normalizedTo = normalizePath(to);
+  const isActive = currentPath === normalizedTo;
 
   const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
     e.preventDefault();
-    navigate(to);
+    navigate(normalizedTo);
   };
 
   const combinedClass = `${className} ${isActive ? activeClassName : ''}`.trim();
 
   return (
-    <a href={to} onClick={handleClick} className={combinedClass} {...props}>
+    <a href={`#${normalizedTo}`} onClick={handleClick} className={combinedClass} {...props}>
       {children}
     </a>
   );
