@@ -8,6 +8,7 @@ import {
   type DeveloperPortfolioProject,
   type DeveloperShowcaseProfile,
 } from '../../utils/developerProfiles.ts';
+import { getContractPartyNames } from '../../utils/localWorkflowStore.ts';
 
 interface DeveloperWelcomeHomeProps {
   currentUser: User | null;
@@ -64,6 +65,9 @@ export function DeveloperWelcomeHome({
     assignedContracts.find((c) => c.id === selectedContractId) ?? assignedContracts[0] ?? null;
 
   const contractId = activeContract?.id ?? '';
+  const partyNames = contractId ? getContractPartyNames(contractId) : null;
+  const clientDisplayName = partyNames?.clientName ?? 'Elena Vance';
+  const clientInitials = getInitials(clientDisplayName);
   const contractMilestones = activeContract?.milestones ?? [];
   const milestoneCount = contractMilestones.length > 0 ? contractMilestones.length : 1;
   const nextMilestoneCents =
@@ -276,12 +280,12 @@ export function DeveloperWelcomeHome({
             <div className="px-6 py-4 bg-[#F8FAFC] border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-full bg-[#0F172A] text-white font-semibold text-xs flex items-center justify-center shrink-0">
-                  EV
+                  {clientInitials}
                 </div>
                 <div>
                   <div className="text-xs font-medium text-[#64748B]">Client Counterparty</div>
                   <div className="text-sm font-semibold text-[#0F172A]">
-                    Elena Vance &middot; <span className="text-[#475569] font-normal">Verified Client</span>
+                    {clientDisplayName} &middot; <span className="text-[#475569] font-normal">Verified Client</span>
                   </div>
                 </div>
               </div>

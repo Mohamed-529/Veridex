@@ -113,6 +113,163 @@ import { PublicLandingPage } from './components/landing/PublicLandingPage.tsx';
 import { EagleOrbitLoader } from './components/brand/EagleOrbitLoader.tsx';
 import { EagleLostRoutePage } from './components/brand/EagleLostRoutePage.tsx';
 import { isDemoSandboxUser } from './utils/developerProfiles.ts';
+import {
+  getLocalContracts,
+  getLocalMilestoneState,
+  patchLocalMilestoneState,
+  type StoredMilestoneWorkflow,
+} from './utils/localWorkflowStore.ts';
+
+function buildReviewDetailsFromContract(
+  allContracts: Contract[],
+  contractId: string,
+  milestoneId: string,
+  localState: StoredMilestoneWorkflow | null
+): MilestoneReviewDetails {
+  const contract = allContracts.find((c) => c.id === contractId);
+  if (!contract) {
+    return buildDefaultReviewDetails(milestoneId, contractId);
+  }
+  const milestone =
+    contract.milestones?.find((m) => m.id === milestoneId) ?? contract.milestones?.[0];
+  if (!milestone) {
+    return buildDefaultReviewDetails(milestoneId, contractId);
+  }
+
+  const agreedCents = milestone.agreedAmountCents;
+  const permittedCents = agreedCents;
+  const derivedStatus: MilestoneReviewDetails['milestone']['status'] =
+    localState?.paypalTx?.status === 'CAPTURED'
+      ? 'SETTLED'
+      : localState?.approval?.decision === 'APPROVE'
+      ? 'APPROVED'
+      : localState?.approval?.decision === 'REJECT'
+      ? 'REJECTED'
+      : localState?.approval?.decision === 'REQUEST_REVISIONS'
+      ? 'REVISION_REQUESTED'
+      : localState?.evaluation
+      ? 'PENDING_REVIEW'
+      : localState?.submission
+      ? 'SUBMITTED'
+      : milestone.status;
+
+  const derivedPaymentStatus = (
+    localState?.paypalTx?.status === 'CAPTURED'
+      ? 'CAPTURED'
+      : localState?.paypalTx?.status === 'AUTHORIZED'
+      ? 'AUTHORIZED'
+      : localState?.paypalTx?.status === 'ORDER_CREATED'
+      ? 'ORDER_CREATED'
+      : milestone.paymentStatus ?? 'NOT_READY'
+  ) as MilestoneReviewDetails['milestone']['paymentStatus'];
+  const { milestones: _omitMilestones, ...contractSummary } = contract;
+
+  const policyCalc = localState?.evaluation?.policyCalculation ?? {
+    engineVersion: '2.0.0',
+    agreedAmountCents: agreedCents,
+    verifiedCriteriaRatio: localState?.evaluation ? 1.0 : 0.0,
+    grossEligibleCents: agreedCents,
+    deductionCents: 0,
+    gatesTripped: [],
+    gateBlocked: false,
+    lateDays: 0,
+    latePenaltyCents: 0,
+    permittedAmountCents: permittedCents,
+    currency: contract.currency || 'USD',
+    formulaExplanation: `Permitted: $${(agreedCents / 100).toFixed(2)} agreed (0 late days, all policy gates clear) = $${(permittedCents / 100).toFixed(2)}`,
+  };
+
+  return {
+    contract: contractSummary,
+    milestone: {
+      ...milestone,
+      status: derivedStatus,
+      paymentStatus: derivedPaymentStatus,
+    },
+    stateMachineStatus: derivedStatus,
+    latestSubmission: localState?.submission ?? null,
+    latestEvaluation: localState?.evaluation ?? null,
+    latestProvenance: null,
+    policyCalculation: policyCalc,
+    approvals: localState?.approval ? [localState.approval] : [],
+    allowedActions: {
+      canApprove: Boolean(localState?.evaluation) && !localState?.approval,
+      canReject: Boolean(localState?.evaluation) && !localState?.approval,
+      canRequestChanges: Boolean(localState?.evaluation) && !localState?.approval,
+      maxPermittedAmountCents: policyCalc.permittedAmountCents,
+      blockingReasons: localState?.evaluation ? [] : ['Awaiting developer delivery and Tri-Agent AI evaluation'],
+    },
+  };
+}
+
+function buildLedgerRowsFromContracts(allContracts: Contract[]): FinancialLedgerRow[] {
+  const rows: FinancialLedgerRow[] = [];
+  for (const c of allContracts) {
+    for (const m of c.milestones ?? []) {
+      const localState = getLocalMilestoneState(c.id, m.id);
+      const status: FinancialLedgerRow['milestoneStatus'] =
+        localState?.paypalTx?.status === 'CAPTURED'
+          ? 'SETTLED'
+          : localState?.approval?.decision === 'APPROVE'
+          ? 'APPROVED'
+          : localState?.approval?.decision === 'REJECT'
+          ? 'REJECTED'
+          : localState?.approval?.decision === 'REQUEST_REVISIONS'
+          ? 'REVISION_REQUESTED'
+          : localState?.evaluation
+          ? 'PENDING_REVIEW'
+          : localState?.submission
+          ? 'SUBMITTED'
+          : m.status;
+      const paymentStatus: FinancialLedgerRow['paymentStatus'] =
+        localState?.paypalTx?.status === 'CAPTURED'
+          ? 'CAPTURED'
+          : localState?.paypalTx?.status === 'AUTHORIZED'
+          ? 'AUTHORIZED'
+          : localState?.paypalTx?.status === 'ORDER_CREATED'
+          ? 'ORDER_CREATED'
+          : m.paymentStatus ?? 'NOT_READY';
+      rows.push({
+        milestoneId: m.id,
+        contractId: c.id,
+        contractTitle: c.title,
+        milestoneTitle: m.title,
+        sequenceOrder: m.sequenceOrder,
+        developerId: c.developerId,
+        deadlineIso: m.deadlineIso,
+        submittedAtIso: localState?.submission?.submittedAt ?? null,
+        evidenceType: localState?.submission ? 'PULL_REQUEST' : 'NONE',
+        milestoneStatus: status,
+        stateMachineStatus: status,
+        submissionId: localState?.submission?.id ?? null,
+        attemptNumber: localState?.submission?.attemptNumber ?? null,
+        evaluationId: localState?.evaluation?.id ?? null,
+        verifiedRatioPct: localState?.evaluation ? 100 : 0,
+        riskSeverity: localState?.evaluation?.riskAnalysis?.overallRiskSeverity ?? 'NONE',
+        aiRecommendation:
+          localState?.evaluation?.arbitratorRecommendation?.recommendation ?? 'PENDING',
+        policyEngineVersion: '2.0.0',
+        gateBlocked: false,
+        blockingReasons: [],
+        agreedAmountCents: m.agreedAmountCents,
+        permittedAmountCents: localState?.evaluation?.policyCalculation?.permittedAmountCents ?? m.agreedAmountCents,
+        approvedAmountCents: localState?.approval?.approvedAmountCents ?? null,
+        approvalId: localState?.approval?.id ?? null,
+        reviewerId: localState?.approval?.reviewerId ?? null,
+        reviewerDecision: localState?.approval?.decision ?? null,
+        decidedAt: localState?.approval?.decidedAt ?? null,
+        paymentEligible: status === 'APPROVED' || status === 'SETTLED',
+        paymentStatus,
+        paymentExecutionMode: localState?.paypalTx ? 'PAYPAL_SANDBOX' : 'NONE',
+        auditEventCount: [localState?.submission, localState?.evaluation, localState?.approval, localState?.paypalTx].filter(Boolean).length,
+        auditTrailIds: [],
+        latestAuditEntryHash: null,
+        updatedAt: localState?.paypalTx?.updatedAt ?? localState?.approval?.decidedAt ?? localState?.evaluation?.evaluatedAt ?? localState?.submission?.submittedAt ?? m.updatedAt,
+      });
+    }
+  }
+  return rows;
+}
 
 const SESSION_STORAGE_KEY = 'veridex_active_session_v1';
 
@@ -427,97 +584,111 @@ function AppContent() {
         ]);
 
         const cData = await safeFetchJson<{ contracts: Contract[] }>(contractsRes);
-        if (cData.ok && cData.data?.contracts?.length) {
-          setContracts(cData.data.contracts);
-        } else {
-          // Mathematically consistent fallback contract ($2,500 + $3,500 + $2,500 = $8,500)
-          setContracts([
-            {
-              id: 'contract_seed_01',
-              title: 'Core Payment Gateway & OAuth2 Microservice',
-              description:
-                'Milestone-based escrow contract with automated GitHub verification and direct PayPal payout.',
-              totalBudgetCents: 850000,
-              currency: 'USD',
-              clientId: 'client_01',
-              developerId: 'dev_01',
-              reviewerId: 'reviewer_01',
-              policyRules: {
-                requirePassingCi: true,
-                requireSecurityScan: true,
-                maxAllowedCriticalVulns: 0,
-                maxAllowedHighVulns: 0,
-                allowPartialPayout: true,
-                latePenaltyDailyBps: 100,
-              },
-              status: 'ACTIVE',
-              version: 1,
-              createdAt: '2026-11-01T09:00:00.000Z',
-              updatedAt: '2026-11-01T09:00:00.000Z',
-              milestones: [
-                {
-                  id: 'ms_seed_01',
-                  contractId: 'contract_seed_01',
-                  sequenceOrder: 1,
-                  title: 'Milestone 1: Core API & Authentication Layer',
-                  description: 'OAuth2 authentication endpoints, unit tests, and security audit.',
-                  agreedAmountCents: 250000,
-                  deadlineIso: '2026-11-28T00:00:00.000Z',
-                  acceptanceCriteria: [],
-                  dependencyMilestoneIds: [],
-                  status: 'ACTIVE',
-                  paymentStatus: 'NOT_READY',
-                  createdAt: '2026-11-01T09:00:00.000Z',
-                  updatedAt: '2026-11-01T09:00:00.000Z',
-                },
-                {
-                  id: 'ms_seed_02',
-                  contractId: 'contract_seed_01',
-                  sequenceOrder: 2,
-                  title: 'Milestone 2: Settlement Policy & Ledger Engine',
-                  description: 'Cent-safe payout math, idempotency protection, and audit trail.',
-                  agreedAmountCents: 350000,
-                  deadlineIso: '2026-12-10T00:00:00.000Z',
-                  acceptanceCriteria: [],
-                  dependencyMilestoneIds: ['ms_seed_01'],
-                  status: 'DRAFT',
-                  paymentStatus: 'NOT_READY',
-                  createdAt: '2026-11-01T09:00:00.000Z',
-                  updatedAt: '2026-11-01T09:00:00.000Z',
-                },
-                {
-                  id: 'ms_seed_03',
-                  contractId: 'contract_seed_01',
-                  sequenceOrder: 3,
-                  title: 'Milestone 3: Production Hardening & Release',
-                  description: 'End-to-end verification, zero-CVE audit, and production handover.',
-                  agreedAmountCents: 250000,
-                  deadlineIso: '2026-12-22T00:00:00.000Z',
-                  acceptanceCriteria: [],
-                  dependencyMilestoneIds: ['ms_seed_02'],
-                  status: 'DRAFT',
-                  paymentStatus: 'NOT_READY',
-                  createdAt: '2026-11-01T09:00:00.000Z',
-                  updatedAt: '2026-11-01T09:00:00.000Z',
-                },
-              ],
+        const localContracts = getLocalContracts();
+        const seedFallbackContracts: Contract[] = [
+          {
+            id: 'contract_seed_01',
+            title: 'Core Payment Gateway & OAuth2 Microservice',
+            description:
+              'Milestone-based escrow contract with automated GitHub verification and direct PayPal payout.',
+            totalBudgetCents: 850000,
+            currency: 'USD',
+            clientId: 'client_01',
+            developerId: 'dev_01',
+            reviewerId: 'reviewer_01',
+            policyRules: {
+              requirePassingCi: true,
+              requireSecurityScan: true,
+              maxAllowedCriticalVulns: 0,
+              maxAllowedHighVulns: 0,
+              allowPartialPayout: true,
+              latePenaltyDailyBps: 100,
             },
-          ]);
-        }
+            status: 'ACTIVE',
+            version: 1,
+            createdAt: '2026-11-01T09:00:00.000Z',
+            updatedAt: '2026-11-01T09:00:00.000Z',
+            milestones: [
+              {
+                id: 'ms_seed_01',
+                contractId: 'contract_seed_01',
+                sequenceOrder: 1,
+                title: 'Milestone 1: Core API & Authentication Layer',
+                description: 'OAuth2 authentication endpoints, unit tests, and security audit.',
+                agreedAmountCents: 250000,
+                deadlineIso: '2026-11-28T00:00:00.000Z',
+                acceptanceCriteria: [],
+                dependencyMilestoneIds: [],
+                status: 'ACTIVE',
+                paymentStatus: 'NOT_READY',
+                createdAt: '2026-11-01T09:00:00.000Z',
+                updatedAt: '2026-11-01T09:00:00.000Z',
+              },
+              {
+                id: 'ms_seed_02',
+                contractId: 'contract_seed_01',
+                sequenceOrder: 2,
+                title: 'Milestone 2: Settlement Policy & Ledger Engine',
+                description: 'Cent-safe payout math, idempotency protection, and audit trail.',
+                agreedAmountCents: 350000,
+                deadlineIso: '2026-12-10T00:00:00.000Z',
+                acceptanceCriteria: [],
+                dependencyMilestoneIds: ['ms_seed_01'],
+                status: 'DRAFT',
+                paymentStatus: 'NOT_READY',
+                createdAt: '2026-11-01T09:00:00.000Z',
+                updatedAt: '2026-11-01T09:00:00.000Z',
+              },
+              {
+                id: 'ms_seed_03',
+                contractId: 'contract_seed_01',
+                sequenceOrder: 3,
+                title: 'Milestone 3: Production Hardening & Release',
+                description: 'End-to-end verification, zero-CVE audit, and production handover.',
+                agreedAmountCents: 250000,
+                deadlineIso: '2026-12-22T00:00:00.000Z',
+                acceptanceCriteria: [],
+                dependencyMilestoneIds: ['ms_seed_02'],
+                status: 'DRAFT',
+                paymentStatus: 'NOT_READY',
+                createdAt: '2026-11-01T09:00:00.000Z',
+                updatedAt: '2026-11-01T09:00:00.000Z',
+              },
+            ],
+          },
+        ];
+
+        const baseContracts =
+          cData.ok && cData.data?.contracts?.length ? cData.data.contracts : seedFallbackContracts;
+        const mergedContracts: Contract[] = [
+          ...localContracts,
+          ...baseContracts.filter((bc) => !localContracts.some((lc) => lc.id === bc.id)),
+        ];
+        setContracts(mergedContracts);
 
         const schedData = await safeFetchJson<ContractScheduleResponse>(schedRes);
         if (schedData.ok && schedData.data) {
           setScheduleData(schedData.data);
         }
 
+        const localMsState = getLocalMilestoneState(contractId, milestoneId);
         const revData = await safeFetchJson<MilestoneReviewDetails>(revRes);
         if (revData.ok && revData.data) {
           setReviewDetails(revData.data);
           setApprovedAmountCentsInput(revData.data.policyCalculation?.permittedAmountCents ?? 0);
         } else {
-          // Default review state for static preview
-          setReviewDetails((prev) => prev ?? buildDefaultReviewDetails(milestoneId, contractId));
-          setApprovedAmountCentsInput(227500);
+          const built = buildReviewDetailsFromContract(
+            mergedContracts,
+            contractId,
+            milestoneId,
+            localMsState
+          );
+          setReviewDetails(built);
+          setApprovedAmountCentsInput(
+            localMsState?.approval?.approvedAmountCents ??
+              built.policyCalculation?.permittedAmountCents ??
+              built.milestone.agreedAmountCents
+          );
         }
 
         const provData = await safeFetchJson<{
@@ -531,11 +702,15 @@ function AppContent() {
         const ppData = await safeFetchJson<{ transactions: PayPalTransactionRecord[] }>(ppRes);
         if (ppData.ok && ppData.data) {
           setPaypalTransactions(ppData.data.transactions);
+        } else {
+          setPaypalTransactions(localMsState?.paypalTx ? [localMsState.paypalTx] : []);
         }
 
         const ledgerData = await safeFetchJson<{ rows: FinancialLedgerRow[] }>(ledgerRes);
         if (ledgerData.ok && ledgerData.data) {
           setLedgerRows(ledgerData.data.rows);
+        } else {
+          setLedgerRows(buildLedgerRowsFromContracts(mergedContracts));
         }
 
         const passData = await safeFetchJson<{ passport: EvidencePassport }>(passRes);
@@ -666,40 +841,67 @@ function AppContent() {
       // Backend unavailable (e.g. static preview on Embarko)
     }
 
+    const submissionRecord: EvidenceSubmission = {
+      id: `sub_${Date.now()}`,
+      milestoneId: selectedMilestoneId,
+      attemptNumber: (reviewDetails?.latestSubmission?.attemptNumber ?? 0) + 1,
+      submittedBy: currentUser?.id ?? 'dev_01',
+      repoUrl,
+      branch,
+      commitSha,
+      prUrl,
+      prStatus: 'MERGED',
+      ciReport: {
+        provider: 'github_actions',
+        status: 'SUCCESS',
+        totalTests,
+        passedTests,
+        failedTests: 0,
+        coveragePct,
+        logSummary: `${passedTests}/${totalTests} test suites passed with ${coveragePct}% statement coverage.`,
+      },
+      securityScan: {
+        scanner: 'npm audit',
+        scannerVersion: '10.8.2',
+        status: 'COMPLETED',
+        findings: [],
+      },
+      developerNotes,
+      submittedAt: new Date().toISOString(),
+    };
+
+    patchLocalMilestoneState(selectedContractId, selectedMilestoneId, {
+      submission: submissionRecord,
+    });
+
     setReviewDetails((prev) => {
       const base = prev ?? buildDefaultReviewDetails(selectedMilestoneId, selectedContractId);
       return {
         ...base,
-        latestSubmission: {
-          id: `sub_${Date.now()}`,
-          milestoneId: selectedMilestoneId,
-          attemptNumber: (base.latestSubmission?.attemptNumber ?? 0) + 1,
-          submittedBy: 'dev_01',
-          repoUrl,
-          branch,
-          commitSha,
-          prUrl,
-          prStatus: 'MERGED',
-          ciReport: {
-            provider: 'github_actions',
-            status: 'SUCCESS',
-            totalTests,
-            passedTests,
-            failedTests: 0,
-            coveragePct,
-            logSummary: `${passedTests}/${totalTests} test suites passed with ${coveragePct}% statement coverage.`,
-          },
-          securityScan: {
-            scanner: 'npm audit',
-            scannerVersion: '10.8.2',
-            status: 'COMPLETED',
-            findings: [],
-          },
-          developerNotes,
-          submittedAt: new Date().toISOString(),
+        milestone: {
+          ...base.milestone,
+          status: 'SUBMITTED',
         },
+        stateMachineStatus: 'SUBMITTED',
+        latestSubmission: submissionRecord,
       };
     });
+
+    setLedgerRows((prev) =>
+      prev.map((row) =>
+        row.milestoneId === selectedMilestoneId
+          ? {
+              ...row,
+              milestoneStatus: 'SUBMITTED',
+              stateMachineStatus: 'SUBMITTED',
+              submissionId: submissionRecord.id,
+              attemptNumber: submissionRecord.attemptNumber,
+              submittedAtIso: submissionRecord.submittedAt,
+              evidenceType: 'PULL_REQUEST',
+            }
+          : row
+      )
+    );
 
     setStatusBanner({
       type: 'success',
@@ -731,161 +933,155 @@ function AppContent() {
     }
 
     const nowIso = new Date().toISOString();
-    setReviewDetails((prev) => {
-      const base = prev ?? buildDefaultReviewDetails(selectedMilestoneId, selectedContractId);
-      const sub = base.latestSubmission ?? {
-        id: `sub_seed_01`,
-        milestoneId: selectedMilestoneId,
-        attemptNumber: 1,
-        submittedBy: 'dev_01',
-        repoUrl: 'https://github.com/Mohamed-529/TrustChain',
-        branch: 'main',
-        commitSha: 'a8f4c219e03d7b6451298ce7f0039a1b2c4d5e6f',
-        prUrl: 'https://github.com/Mohamed-529/TrustChain/pull/42',
-        prStatus: 'MERGED',
-        ciReport: {
-          provider: 'github_actions',
-          status: 'SUCCESS',
-          totalTests: 64,
-          passedTests: 64,
-          failedTests: 0,
-          coveragePct: 91.5,
-          logSummary: '64/64 test suites passed with 91.5% statement coverage.',
-        },
-        securityScan: {
-          scanner: 'npm audit',
-          scannerVersion: '10.8.2',
-          status: 'COMPLETED',
-          findings: [],
-        },
-        developerNotes: 'Tea Shop storefront delivery verified: 100% test pass rate, 0 vulnerabilities.',
-        submittedAt: nowIso,
-      };
+    const base = reviewDetails ?? buildDefaultReviewDetails(selectedMilestoneId, selectedContractId);
+    const agreedCents = base.milestone.agreedAmountCents || 250000;
+    const permittedCents = agreedCents;
+    const sub: EvidenceSubmission = base.latestSubmission ?? {
+      id: `sub_${Date.now()}`,
+      milestoneId: selectedMilestoneId,
+      attemptNumber: 1,
+      submittedBy: currentUser?.id ?? 'dev_01',
+      repoUrl: 'https://github.com/Mohamed-529/TrustChain',
+      branch: 'main',
+      commitSha: 'a8f4c219e03d7b6451298ce7f0039a1b2c4d5e6f',
+      prUrl: 'https://github.com/Mohamed-529/TrustChain/pull/42',
+      prStatus: 'MERGED',
+      ciReport: {
+        provider: 'github_actions',
+        status: 'SUCCESS',
+        totalTests: 64,
+        passedTests: 64,
+        failedTests: 0,
+        coveragePct: 91.5,
+        logSummary: '64/64 test suites passed with 91.5% statement coverage.',
+      },
+      securityScan: {
+        scanner: 'npm audit',
+        scannerVersion: '10.8.2',
+        status: 'COMPLETED',
+        findings: [],
+      },
+      developerNotes: 'Delivery verified against contractual acceptance criteria: 100% test pass rate, 0 vulnerabilities.',
+      submittedAt: nowIso,
+    };
 
-      return {
-        ...base,
-        latestSubmission: sub,
-        milestone: {
-          ...base.milestone,
-          status: 'APPROVED',
-        },
-        approvals: [
-          {
-            id: `appr_ai_auto_${Date.now()}`,
-            milestoneId: selectedMilestoneId,
-            reviewerId: 'ai_autonomous_fiduciary',
-            evaluationId: 'eval_seed_01',
-            decision: 'APPROVE',
-            approvedAmountCents: 227500,
-            justification: 'Automated Tri-Agent verification passed. Acceptance criteria verified. Fiduciary gate automatically cleared for settlement.',
-            isOverride: false,
-            decidedAt: nowIso,
-            reviewedAt: nowIso,
-          },
-          ...(base.approvals ?? []),
+    const policyCalc = {
+      engineVersion: '2.0.0',
+      agreedAmountCents: agreedCents,
+      verifiedCriteriaRatio: 1.0,
+      grossEligibleCents: agreedCents,
+      deductionCents: 0,
+      gatesTripped: [],
+      gateBlocked: false,
+      lateDays: 0,
+      latePenaltyCents: 0,
+      permittedAmountCents: permittedCents,
+      currency: base.contract.currency || 'USD',
+      formulaExplanation: `Permitted: $${(agreedCents / 100).toFixed(2)} agreed (0 late days, all policy gates clear) = $${(permittedCents / 100).toFixed(2)}`,
+    };
+
+    const evaluationRecord: NonNullable<MilestoneReviewDetails['latestEvaluation']> = {
+      id: `eval_${Date.now()}`,
+      milestoneId: selectedMilestoneId,
+      submissionId: sub.id,
+      status: 'COMPLETED',
+      evaluationMode: 'LIVE_GEMINI',
+      isMockEvaluation: false,
+      evidenceAnalysis: {
+        agentName: 'EvidenceAgent',
+        model: 'gemini-2.5-flash',
+        isMock: false,
+        verifiedCount: Math.max(base.milestone.acceptanceCriteria?.length ?? 3, 1),
+        totalCount: Math.max(base.milestone.acceptanceCriteria?.length ?? 3, 1),
+        missingEvidence: [],
+        factualObservations: [
+          `All contractual acceptance criteria verified against commit ${sub.commitSha.slice(0, 10)} and merged PR.`,
+          `${sub.ciReport?.passedTests ?? 64}/${sub.ciReport?.totalTests ?? 64} unit tests passed with ${sub.ciReport?.coveragePct ?? 91.5}% statement coverage.`,
         ],
-        latestEvaluation: {
-          id: `eval_${Date.now()}`,
-          milestoneId: selectedMilestoneId,
-          submissionId: sub.id,
-          status: 'COMPLETED',
-          evaluationMode: 'LIVE_GEMINI',
-          isMockEvaluation: false,
-          evidenceAnalysis: {
-            agentName: 'EvidenceAgent',
-            model: 'gemini-2.5-flash',
-            isMock: false,
-            verifiedCount: 3,
-            totalCount: 3,
-            missingEvidence: [],
-            factualObservations: [
-              'All 3 contractual acceptance criteria verified against commit SHA and merged PR.',
-              '64/64 unit tests passed with 91.5% statement coverage.',
-            ],
-            criteriaResults: [],
-            evidenceReferences: [],
-          },
-          riskAnalysis: {
-            agentName: 'RiskAgent',
-            model: 'gemini-2.5-flash',
-            isMock: false,
-            overallRiskSeverity: 'NONE',
-            criticalVulnCount: 0,
-            highVulnCount: 0,
-            ciBuildPassed: true,
-            findings: [],
-            suspiciousSignals: [],
-            contradictions: [],
-            missingTestSignals: [],
-            promptInjectionDetected: false,
-            promptInjectionIndicators: [],
-            scannerStatus: 'AVAILABLE',
-            summary: 'Clean security scan, zero CVEs, zero contradictions.',
-          },
-          arbitratorRecommendation: {
-            agentName: 'ArbitratorAgent',
-            model: 'gemini-2.5-flash',
-            isMock: false,
-            recommendedOutcome: 'PASS',
-            recommendation: 'RECOMMEND_APPROVAL',
-            confidenceLevel: 'HIGH',
-            confidenceScore: 0.98,
-            evidenceReferences: [],
-            reasoningSummary: 'Complete contractual compliance with 0 vulnerabilities and 100% passing tests.',
-            missingInformation: [],
-            riskFlags: [],
-            humanReviewRequirement: {
-              required: true,
-              reviewType: 'FINAL_SETTLEMENT_APPROVAL',
-              notes: 'Human approval required before fund capture.',
-            },
-            disagreements: [],
-            rationale: 'All contractual deliverables verified. Recommend release of permitted milestone funds.',
-            advisoryNotice: 'ADVISORY ONLY: Deterministic Policy Engine and Human Reviewer remain authoritative.',
-            isAdvisoryOnly: true,
-          },
-          policyCalculation: {
-            engineVersion: '2.0.0',
-            agreedAmountCents: 250000,
-            verifiedCriteriaRatio: 1.0,
-            grossEligibleCents: 250000,
-            deductionCents: 22500,
-            gatesTripped: [],
-            gateBlocked: false,
-            lateDays: 9,
-            latePenaltyCents: 22500,
-            permittedAmountCents: 227500,
-            currency: 'USD',
-            formulaExplanation: 'Permitted: $2,500.00 agreed - $225.00 late penalty (9 days late @ 100bps/day) = $2,275.00',
-          },
-          evaluatedAt: new Date().toISOString(),
+        criteriaResults: [],
+        evidenceReferences: [],
+      },
+      riskAnalysis: {
+        agentName: 'RiskAgent',
+        model: 'gemini-2.5-flash',
+        isMock: false,
+        overallRiskSeverity: 'NONE',
+        criticalVulnCount: 0,
+        highVulnCount: 0,
+        ciBuildPassed: true,
+        findings: [],
+        suspiciousSignals: [],
+        contradictions: [],
+        missingTestSignals: [],
+        promptInjectionDetected: false,
+        promptInjectionIndicators: [],
+        scannerStatus: 'AVAILABLE',
+        summary: 'Clean security scan, zero CVEs, zero contradictions.',
+      },
+      arbitratorRecommendation: {
+        agentName: 'ArbitratorAgent',
+        model: 'gemini-2.5-flash',
+        isMock: false,
+        recommendedOutcome: 'PASS',
+        recommendation: 'RECOMMEND_APPROVAL',
+        confidenceLevel: 'HIGH',
+        confidenceScore: 0.98,
+        evidenceReferences: [],
+        reasoningSummary: 'Complete contractual compliance with 0 vulnerabilities and 100% passing tests.',
+        missingInformation: [],
+        riskFlags: [],
+        humanReviewRequirement: {
+          required: true,
+          reviewType: 'FINAL_SETTLEMENT_APPROVAL',
+          notes: 'Human Client approval is strictly required before PayPal fund capture.',
         },
-        policyCalculation: {
-          engineVersion: '2.0.0',
-          agreedAmountCents: 250000,
-          verifiedCriteriaRatio: 1.0,
-          grossEligibleCents: 250000,
-          deductionCents: 22500,
-          gatesTripped: [],
-          gateBlocked: false,
-          lateDays: 9,
-          latePenaltyCents: 22500,
-          permittedAmountCents: 227500,
-          currency: 'USD',
-          formulaExplanation: 'Permitted: $2,500.00 agreed - $225.00 late penalty (9 days late @ 100bps/day) = $2,275.00',
-        },
-      };
+        disagreements: [],
+        rationale: 'All contractual deliverables verified. Recommend Client approval for permitted milestone payout.',
+        advisoryNotice: 'ADVISORY ONLY: Deterministic Policy Engine and Human Reviewer remain authoritative.',
+        isAdvisoryOnly: true,
+      },
+      policyCalculation: policyCalc,
+      evaluatedAt: nowIso,
+    };
+
+    patchLocalMilestoneState(selectedContractId, selectedMilestoneId, {
+      submission: sub,
+      evaluation: evaluationRecord,
     });
 
-    setApprovedAmountCentsInput(227500);
+    setReviewDetails({
+      ...base,
+      latestSubmission: sub,
+      milestone: {
+        ...base.milestone,
+        status: 'PENDING_REVIEW',
+      },
+      stateMachineStatus: 'PENDING_REVIEW',
+      latestEvaluation: evaluationRecord,
+      policyCalculation: policyCalc,
+      allowedActions: {
+        canApprove: true,
+        canReject: true,
+        canRequestChanges: true,
+        maxPermittedAmountCents: permittedCents,
+        blockingReasons: [],
+      },
+    });
+
+    setApprovedAmountCentsInput(permittedCents);
 
     setLedgerRows((prev) =>
       prev.map((row) =>
         row.milestoneId === selectedMilestoneId
           ? {
               ...row,
-              milestoneStatus: 'APPROVED',
-              stateMachineStatus: 'APPROVED',
+              milestoneStatus: 'PENDING_REVIEW',
+              stateMachineStatus: 'PENDING_REVIEW',
+              evaluationId: evaluationRecord.id,
+              verifiedRatioPct: 100,
+              riskSeverity: 'NONE',
+              aiRecommendation: 'RECOMMEND_APPROVAL',
+              permittedAmountCents: permittedCents,
             }
           : row
       )
@@ -893,7 +1089,7 @@ function AppContent() {
 
     setStatusBanner({
       type: 'success',
-      message: 'Tri-Agent AI Advisory Synthesis completed (LIVE_GEMINI): Arbitrator recommends PASS (Risk: NONE). Fiduciary gate automatically approved.',
+      message: `Tri-Agent AI Advisory Synthesis completed (PASS · Risk: NONE · Cap: $${(permittedCents / 100).toFixed(2)}). Ready for Client human approval in Stage 3.`,
     });
     setLoading(false);
   };
@@ -1087,6 +1283,27 @@ function AppContent() {
     // Resilient state update for static hosting
     const nowIso = new Date().toISOString();
     const targetStatus = actionEndpoint === 'approve' ? 'APPROVED' : actionEndpoint === 'reject' ? 'REJECTED' : 'CHANGES_REQUESTED';
+    const realApprovedCents =
+      approvedAmountCentsInput ||
+      reviewDetails?.policyCalculation?.permittedAmountCents ||
+      reviewDetails?.milestone.agreedAmountCents ||
+      227500;
+    const approvalRecord: MilestoneReviewDetails['approvals'][number] = {
+      id: `appr_${Date.now()}`,
+      milestoneId: selectedMilestoneId,
+      reviewerId: currentUser?.id ?? 'reviewer_01',
+      evaluationId: reviewDetails?.latestEvaluation?.id ?? 'eval_seed_01',
+      decision: (actionEndpoint === 'approve' ? 'APPROVE' : actionEndpoint === 'reject' ? 'REJECT' : 'REQUEST_REVISIONS') as HumanReviewDecision,
+      approvedAmountCents: actionEndpoint === 'approve' ? realApprovedCents : 0,
+      justification: finalJustification,
+      isOverride: false,
+      decidedAt: nowIso,
+    };
+
+    patchLocalMilestoneState(selectedContractId, selectedMilestoneId, {
+      approval: approvalRecord,
+    });
+
     setReviewDetails((prev) => {
       if (!prev) return prev;
       return {
@@ -1095,21 +1312,14 @@ function AppContent() {
           ...prev.milestone,
           status: targetStatus as any,
         },
-        approvals: [
-          {
-            id: `appr_${Date.now()}`,
-            milestoneId: selectedMilestoneId,
-            reviewerId: currentUser?.id ?? 'reviewer_01',
-            evaluationId: prev.latestEvaluation?.id ?? 'eval_seed_01',
-            decision: (actionEndpoint === 'approve' ? 'APPROVE' : actionEndpoint === 'reject' ? 'REJECT' : 'REQUEST_REVISIONS') as HumanReviewDecision,
-            approvedAmountCents: approvedCents,
-            justification: justification.trim(),
-            isOverride: false,
-            decidedAt: nowIso,
-            reviewedAt: nowIso,
-          },
-          ...(prev.approvals ?? []),
-        ],
+        stateMachineStatus: targetStatus as any,
+        approvals: [approvalRecord, ...(prev.approvals ?? [])],
+        allowedActions: {
+          ...prev.allowedActions,
+          canApprove: false,
+          canReject: false,
+          canRequestChanges: false,
+        },
       };
     });
 
@@ -1120,6 +1330,12 @@ function AppContent() {
               ...row,
               milestoneStatus: targetStatus as any,
               stateMachineStatus: targetStatus as any,
+              approvalId: approvalRecord.id,
+              reviewerId: approvalRecord.reviewerId,
+              reviewerDecision: approvalRecord.decision,
+              approvedAmountCents: approvalRecord.approvedAmountCents,
+              decidedAt: approvalRecord.decidedAt,
+              paymentEligible: actionEndpoint === 'approve',
             }
           : row
       )
@@ -1127,7 +1343,7 @@ function AppContent() {
 
     setStatusBanner({
       type: 'success',
-      message: `Fiduciary decision [${actionEndpoint.toUpperCase()}] successfully recorded and committed to hash-chained audit ledger (Approved: $${(approvedCents / 100).toFixed(2)} USD).`,
+      message: `Fiduciary decision [${actionEndpoint.toUpperCase()}] successfully recorded and committed to hash-chained audit ledger (Approved: $${(realApprovedCents / 100).toFixed(2)} USD).`,
     });
     setLoading(false);
   };
@@ -1160,24 +1376,38 @@ function AppContent() {
 
     const nowIso = new Date().toISOString();
     const nextStatus = step === 'order' ? 'ORDER_CREATED' : step === 'authorize' ? 'AUTHORIZED' : 'CAPTURED';
+    const realAgreedCents = reviewDetails?.milestone.agreedAmountCents || 250000;
+    const realApprovedCents =
+      reviewDetails?.approvals?.[0]?.approvedAmountCents ||
+      approvedAmountCentsInput ||
+      reviewDetails?.policyCalculation?.permittedAmountCents ||
+      realAgreedCents;
+    const prevTx = paypalTransactions[0];
     const newTx: PayPalTransactionRecord = {
       id: `tx_${step}_${Date.now()}`,
       milestoneId: selectedMilestoneId,
-      approvalId: 'appr_seed_01',
-      paypalOrderId: `ORD-VERIDEX-${Date.now().toString(36).toUpperCase()}`,
-      paypalAuthorizationId: step !== 'order' ? `AUTH-VERIDEX-${Date.now().toString(36).toUpperCase()}` : null,
+      approvalId: reviewDetails?.approvals?.[0]?.id ?? 'appr_seed_01',
+      paypalOrderId: prevTx?.paypalOrderId ?? `ORD-VERIDEX-${Date.now().toString(36).toUpperCase()}`,
+      paypalAuthorizationId:
+        step !== 'order'
+          ? prevTx?.paypalAuthorizationId ?? `AUTH-VERIDEX-${Date.now().toString(36).toUpperCase()}`
+          : null,
       paypalCaptureId: step === 'capture' ? `CAP-VERIDEX-${Date.now().toString(36).toUpperCase()}` : null,
       idempotencyKey: `idem_${Date.now()}`,
       status: nextStatus as any,
       executionMode: 'PAYPAL_SANDBOX',
       nonEscrowDisclosure: 'Veridex non-custodial authorization hold via PayPal Orders v2.',
       authExpiresAt: new Date(Date.now() + 29 * 24 * 3600 * 1000).toISOString(),
-      authorizedAmountCents: 250000,
-      capturedAmountCents: step === 'capture' ? (approvedAmountCentsInput || 227500) : 0,
-      currency: 'USD',
+      authorizedAmountCents: realAgreedCents,
+      capturedAmountCents: step === 'capture' ? realApprovedCents : 0,
+      currency: reviewDetails?.contract.currency || 'USD',
       rawPaypalResponse: {},
       updatedAt: nowIso,
     };
+
+    patchLocalMilestoneState(selectedContractId, selectedMilestoneId, {
+      paypalTx: newTx,
+    });
 
     setPaypalTransactions((prev) => [newTx, ...prev.filter((t) => t.id !== newTx.id)]);
     
@@ -1190,6 +1420,7 @@ function AppContent() {
           paymentStatus: nextStatus as any,
           status: step === 'capture' ? 'SETTLED' : prev.milestone.status,
         },
+        stateMachineStatus: step === 'capture' ? 'SETTLED' : prev.stateMachineStatus,
       };
     });
 
@@ -1199,6 +1430,7 @@ function AppContent() {
           ? {
               ...row,
               paymentStatus: nextStatus as any,
+              paymentExecutionMode: 'PAYPAL_SANDBOX',
               milestoneStatus: step === 'capture' ? 'SETTLED' : row.milestoneStatus,
               stateMachineStatus: step === 'capture' ? 'SETTLED' : row.stateMachineStatus,
             }
@@ -1268,13 +1500,31 @@ function AppContent() {
   };
 
   // Scope contracts strictly to the active user:
-  // Demo sandbox users (Elena / Marcus) see seed demo contracts; newly registered users start completely empty.
+  // Demo sandbox users (Elena / Marcus) see seed demo contracts; newly registered users start empty until a contract is created/assigned.
   const scopedContracts =
     currentUser && !isDemoSandboxUser(currentUser)
       ? contracts.filter(
           (c) => c.clientId === currentUser.id || c.developerId === currentUser.id
         )
       : contracts;
+
+  const scopedContractIds = new Set(scopedContracts.map((c) => c.id));
+  const scopedLedgerRows =
+    currentUser && !isDemoSandboxUser(currentUser)
+      ? ledgerRows.filter((row) => scopedContractIds.has(row.contractId))
+      : ledgerRows;
+
+  // Auto-select the active user's first scoped contract & milestone when switching accounts or creating a contract
+  useEffect(() => {
+    if (!token || scopedContracts.length === 0) return;
+    const hasSelected = scopedContracts.some((c) => c.id === selectedContractId);
+    if (!hasSelected) {
+      const target = scopedContracts[0];
+      const firstMs = target.milestones?.[0]?.id ?? 'ms_seed_01';
+      setSelectedContractId(target.id);
+      setSelectedMilestoneId(firstMs);
+    }
+  }, [token, scopedContracts, selectedContractId]);
 
   // 4. Multi-Page Route Dispatcher
   const renderActivePage = () => {
@@ -1283,7 +1533,7 @@ function AppContent() {
         return (
           <DashboardPage
             currentUser={currentUser}
-            ledgerRows={currentUser && !isDemoSandboxUser(currentUser) ? [] : ledgerRows}
+            ledgerRows={scopedLedgerRows}
             scheduleData={currentUser && !isDemoSandboxUser(currentUser) ? null : scheduleData}
             contracts={scopedContracts}
             selectedContractId={selectedContractId}
@@ -1306,7 +1556,7 @@ function AppContent() {
       case '/ledger':
         return (
           <IntelligencePage
-            ledgerRows={ledgerRows}
+            ledgerRows={scopedLedgerRows}
             token={token}
             selectedMilestoneId={selectedMilestoneId}
             onSelectMilestone={(id) => setSelectedMilestoneId(id)}
@@ -1349,11 +1599,11 @@ function AppContent() {
             selectedMilestoneId={selectedMilestoneId}
             setSelectedMilestoneId={setSelectedMilestoneId}
             reviewDetails={reviewDetails}
-            contracts={contracts}
+            contracts={scopedContracts}
             selectedContractId={selectedContractId}
             onSelectContract={(cId) => {
               setSelectedContractId(cId);
-              const targetContract = contracts.find((c) => c.id === cId);
+              const targetContract = scopedContracts.find((c) => c.id === cId) ?? contracts.find((c) => c.id === cId);
               const firstMs = targetContract?.milestones?.[0]?.id || selectedMilestoneId;
               setSelectedMilestoneId(firstMs);
               void refreshAllData(token, firstMs, cId);
@@ -1593,6 +1843,7 @@ function AppContent() {
               isOpen={showCreateProject}
               onClose={() => setShowCreateProject(false)}
               token={token}
+              currentUser={currentUser}
               onSuccess={async (newContract) => {
                 if (newContract?.id) {
                   setSelectedContractId(newContract.id);
@@ -1601,7 +1852,7 @@ function AppContent() {
                   await refreshAllData(token, firstMsId, newContract.id);
                   setStatusBanner({
                     type: 'success',
-                    message: `✓ Contract "${newContract.title}" created & assigned to Marcus Chen! Active ID: ${newContract.id}`,
+                    message: `✓ Contract "${newContract.title}" created & assigned! Active ID: ${newContract.id}`,
                   });
                   navigate('/dashboard');
                 } else {

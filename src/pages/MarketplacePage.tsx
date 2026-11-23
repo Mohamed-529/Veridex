@@ -7,6 +7,7 @@ import {
   getAllRegisteredDeveloperProfiles,
   type DeveloperShowcaseProfile,
 } from '../utils/developerProfiles.ts';
+import { saveLocalContract } from '../utils/localWorkflowStore.ts';
 
 interface DeveloperProfile {
   id: string;
@@ -497,18 +498,122 @@ export function MarketplacePage({
         body: JSON.stringify(payload),
       });
 
+      const localId = `contract_market_${Date.now().toString(36)}`;
+      const nowIso = now.toISOString();
+      const buildLocalContract = (id: string): Contract => ({
+        id,
+        title: spec.title,
+        description: spec.summary,
+        totalBudgetCents: spec.estimatedTotalUsd * 100,
+        currency: 'USD',
+        clientId: currentUser?.id ?? 'client_01',
+        developerId: selectedDeveloper.id,
+        reviewerId: currentUser?.id ?? 'client_01',
+        policyRules: payload.policyRules,
+        status: 'ACTIVE',
+        version: 1,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+        milestones: spec.milestones.map((m, idx) => ({
+          id: `${id}_ms_${idx + 1}`,
+          contractId: id,
+          sequenceOrder: m.sequenceOrder,
+          title: m.title,
+          description: m.description,
+          agreedAmountCents: m.agreedAmountUsd * 100,
+          deadlineIso: new Date(now.getTime() + (idx + 1) * 12 * 24 * 60 * 60 * 1000).toISOString(),
+          acceptanceCriteria: m.acceptanceCriteria.map((ac) => ({
+            id: ac.id,
+            title: ac.title,
+            description: ac.title,
+            requiredProofType: ac.requiredProofType,
+          })),
+          dependencyMilestoneIds: idx > 0 ? [`${id}_ms_${idx}`] : [],
+          status: idx === 0 ? 'ACTIVE' : 'DRAFT',
+          paymentStatus: 'NOT_READY',
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        })),
+      });
+
       if (res.ok) {
         const data = await res.json();
-        setCreatedContractSuccess(data.contract?.id || 'contract_created');
+        const createdContract: Contract = data.contract?.id ? data.contract : buildLocalContract(localId);
+        saveLocalContract(
+          createdContract,
+          currentUser?.name ?? 'Client',
+          selectedDeveloper.name
+        );
+        setCreatedContractSuccess(createdContract.id);
         setActiveStep(4);
+        if (onSelectContract) onSelectContract(createdContract.id);
         if (onRefreshData) onRefreshData();
       } else {
-        setCreatedContractSuccess('contract_market_' + Date.now().toString(36));
+        const createdContract = buildLocalContract(localId);
+        saveLocalContract(
+          createdContract,
+          currentUser?.name ?? 'Client',
+          selectedDeveloper.name
+        );
+        setCreatedContractSuccess(createdContract.id);
         setActiveStep(4);
+        if (onSelectContract) onSelectContract(createdContract.id);
+        if (onRefreshData) onRefreshData();
       }
     } catch {
-      setCreatedContractSuccess('contract_market_' + Date.now().toString(36));
+      const localId = `contract_market_${Date.now().toString(36)}`;
+      const nowIso = new Date().toISOString();
+      const createdContract: Contract = {
+        id: localId,
+        title: spec.title,
+        description: spec.summary,
+        totalBudgetCents: spec.estimatedTotalUsd * 100,
+        currency: 'USD',
+        clientId: currentUser?.id ?? 'client_01',
+        developerId: selectedDeveloper.id,
+        reviewerId: currentUser?.id ?? 'client_01',
+        policyRules: {
+          requirePassingCi: true,
+          requireSecurityScan: true,
+          maxAllowedCriticalVulns: 0,
+          maxAllowedHighVulns: 0,
+          allowPartialPayout: true,
+          latePenaltyDailyBps: 100,
+        },
+        status: 'ACTIVE',
+        version: 1,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+        milestones: spec.milestones.map((m, idx) => ({
+          id: `${localId}_ms_${idx + 1}`,
+          contractId: localId,
+          sequenceOrder: m.sequenceOrder,
+          title: m.title,
+          description: m.description,
+          agreedAmountCents: m.agreedAmountUsd * 100,
+          deadlineIso: new Date(Date.now() + (idx + 1) * 12 * 24 * 60 * 60 * 1000).toISOString(),
+          acceptanceCriteria: m.acceptanceCriteria.map((ac) => ({
+            id: ac.id,
+            title: ac.title,
+            description: ac.title,
+            requiredProofType: ac.requiredProofType,
+          })),
+          dependencyMilestoneIds: idx > 0 ? [`${localId}_ms_${idx}`] : [],
+          status: idx === 0 ? 'ACTIVE' : 'DRAFT',
+          paymentStatus: 'NOT_READY',
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        })),
+      };
+      saveLocalContract(
+        createdContract,
+        currentUser?.name ?? 'Client',
+        selectedDeveloper.name
+      );
+      setCreatedContractSuccess(createdContract.id);
       setActiveStep(4);
+      if (onSelectContract) onSelectContract(createdContract.id);
+      if (onRefreshData) onRefreshData();
     } finally {
       setContractCreationLoading(false);
     }

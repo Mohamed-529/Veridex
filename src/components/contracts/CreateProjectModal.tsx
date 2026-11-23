@@ -1,5 +1,38 @@
-import React, { useState, useRef } from 'react';
-import type { RequiredProofType } from '../../types/domain.ts';
+import React, { useState, useRef, useMemo } from 'react';
+import type { Contract, RequiredProofType, User } from '../../types/domain.ts';
+import { getAllRegisteredDeveloperProfiles } from '../../utils/developerProfiles.ts';
+import { saveLocalContract } from '../../utils/localWorkflowStore.ts';
+
+const BUILTIN_DEVELOPERS = [
+  {
+    id: 'dev_01',
+    name: 'Marcus Chen',
+    title: 'Senior Systems & Security Engineer',
+    badge: 'SLSA Level 2 · 98 Proof Score',
+    avatar: 'MC',
+  },
+  {
+    id: 'dev_tn_01',
+    name: 'Karthik Subramanian',
+    title: 'Principal Full-Stack & Fintech Architect',
+    badge: '99 Proof Score',
+    avatar: 'KS',
+  },
+  {
+    id: 'dev_tn_02',
+    name: 'Ananya Natarajan',
+    title: 'AI Systems & Verification Lead',
+    badge: '97 Proof Score',
+    avatar: 'AN',
+  },
+  {
+    id: 'dev_tn_03',
+    name: 'Praveen Rajendran',
+    title: 'Cloud Security & Payments Engineer',
+    badge: '96 Proof Score',
+    avatar: 'PR',
+  },
+];
 
 interface MilestoneDraft {
   sequenceOrder: number;
@@ -19,32 +52,9 @@ interface CreateProjectModalProps {
   isOpen: boolean;
   onClose: () => void;
   token: string;
+  currentUser?: User | null;
   onSuccess: (newContract?: any) => Promise<void> | void;
 }
-
-const AVAILABLE_DEVELOPERS = [
-  {
-    id: 'dev_01',
-    name: 'Marcus Chen',
-    title: 'Senior Systems & Security Engineer',
-    badge: 'SLSA Level 2 · 98 Proof Score',
-    avatar: 'MC',
-  },
-  {
-    id: 'dev_02',
-    name: 'Aisha Patel',
-    title: 'Distributed Cloud & AI Architect',
-    badge: '95 Proof Score',
-    avatar: 'AP',
-  },
-  {
-    id: 'dev_03',
-    name: 'Liam Vance',
-    title: 'Full-Stack & Mobile Engineer',
-    badge: '92 Proof Score',
-    avatar: 'LV',
-  },
-];
 
 type IntakeTab = 'AI_QUICK_SPEC' | 'UPLOAD_FILE' | 'MANUAL_SPEC';
 
@@ -52,13 +62,30 @@ export function CreateProjectModal({
   isOpen,
   onClose,
   token,
+  currentUser,
   onSuccess,
 }: CreateProjectModalProps) {
+  const availableDevelopers = useMemo(() => {
+    const registered = getAllRegisteredDeveloperProfiles().map((p) => ({
+      id: p.userId,
+      name: p.name,
+      title: p.headline || 'Verified Software Engineer',
+      badge: `New Dev · ${p.availability}`,
+      avatar: p.avatar || p.name.slice(0, 2).toUpperCase(),
+    }));
+    return [
+      ...registered,
+      ...BUILTIN_DEVELOPERS.filter((b) => !registered.some((r) => r.id === b.id)),
+    ];
+  }, [isOpen]);
+
   // Intake Navigation Tab
   const [activeTab, setActiveTab] = useState<IntakeTab>('AI_QUICK_SPEC');
 
   // Assigned Developer Selection
-  const [selectedDeveloperId, setSelectedDeveloperId] = useState('dev_01');
+  const [selectedDeveloperId, setSelectedDeveloperId] = useState(
+    () => availableDevelopers[0]?.id ?? 'dev_01'
+  );
 
   // Tab 1: AI Quick Spec Input
   const [promptInput, setPromptInput] = useState('');
@@ -410,6 +437,42 @@ export function CreateProjectModal({
       })),
     };
 
+    const chosenDev = availableDevelopers.find((d) => d.id === selectedDeveloperId);
+    const clientName = currentUser?.name || 'Client';
+    const developerName = chosenDev?.name || 'Assigned Developer';
+    const nowIso = new Date().toISOString();
+    const localContractId = `ctr_${Date.now()}`;
+    const localContractFallback: Contract = {
+      id: localContractId,
+      title: payload.title,
+      description: payload.description,
+      totalBudgetCents: payload.totalBudgetCents,
+      currency: 'USD',
+      clientId: currentUser?.id ?? 'client_01',
+      developerId: selectedDeveloperId,
+      reviewerId: 'reviewer_01',
+      policyRules: payload.policyRules,
+      status: 'ACTIVE',
+      version: 1,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+      milestones: payload.milestones.map((m, idx) => ({
+        id: `ms_${Date.now()}_${idx + 1}`,
+        contractId: localContractId,
+        sequenceOrder: m.sequenceOrder,
+        title: m.title,
+        description: m.description,
+        agreedAmountCents: m.agreedAmountCents,
+        deadlineIso: m.deadlineIso,
+        acceptanceCriteria: m.acceptanceCriteria,
+        dependencyMilestoneIds: idx === 0 ? [] : [`ms_${Date.now()}_${idx}`],
+        status: idx === 0 ? 'ACTIVE' : 'DRAFT',
+        paymentStatus: 'NOT_READY',
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      })),
+    };
+
     try {
       const res = await fetch('/api/v1/contracts', {
         method: 'POST',
@@ -420,40 +483,45 @@ export function CreateProjectModal({
         body: JSON.stringify(payload),
       });
 
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error?.message ?? 'Failed to create contract');
-      }
+      const rawText = await res.text();
+      const data = rawText ? JSON.parse(rawText) : null;
+      if (res.ok && data?.contract) {
+        const createdContract = data.contract;
 
-      const createdContract = data.contract;
-
-      // Automatically activate contract so milestones are immediately actionable
-      if (createdContract?.id) {
-        try {
-          const activateRes = await fetch(`/api/v1/contracts/${createdContract.id}/activate`, {
-            method: 'POST',
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-          });
-          if (activateRes.ok) {
-            const actData = await activateRes.json();
-            if (actData.contract) {
-              createdContract.status = 'ACTIVE';
+        // Automatically activate contract so milestones are immediately actionable
+        if (createdContract?.id) {
+          try {
+            const activateRes = await fetch(`/api/v1/contracts/${createdContract.id}/activate`, {
+              method: 'POST',
+              headers: {
+                Authorization: `Bearer ${token}`,
+              },
+            });
+            if (activateRes.ok) {
+              const actData = await activateRes.json();
+              if (actData.contract) {
+                createdContract.status = 'ACTIVE';
+              }
             }
+          } catch {
+            // Non-blocking activation
           }
-        } catch {
-          // Non-blocking activation
         }
-      }
 
-      await onSuccess(createdContract);
-      onClose();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error creating contract');
-    } finally {
-      setLoading(false);
+        saveLocalContract(createdContract, clientName, developerName);
+        await onSuccess(createdContract);
+        onClose();
+        return;
+      }
+    } catch {
+      // Backend unavailable (e.g. static preview on Embarko)
     }
+
+    // Static-host fallback: persist contract locally for cross-account Client <-> Developer flow
+    saveLocalContract(localContractFallback, clientName, developerName);
+    await onSuccess(localContractFallback);
+    onClose();
+    setLoading(false);
   };
 
   return (
@@ -724,7 +792,7 @@ export function CreateProjectModal({
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              {AVAILABLE_DEVELOPERS.map((dev) => (
+              {availableDevelopers.map((dev) => (
                 <button
                   type="button"
                   key={dev.id}

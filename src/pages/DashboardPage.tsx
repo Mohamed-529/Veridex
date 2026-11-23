@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from '../router/Router.tsx';
 import { IntelligenceControlRoomDashboard } from '../components/dashboard/IntelligenceControlRoomDashboard.tsx';
 import type { FinancialLedgerRow, ContractScheduleResponse, User, Contract } from '../types/domain.ts';
+import { getContractPartyNames } from '../utils/localWorkflowStore.ts';
 
 interface DashboardPageProps {
   currentUser: User | null;
@@ -37,6 +38,9 @@ export function DashboardPage({
 
   const activeContract =
     contracts.find((c) => c.id === selectedContractId) ?? contracts[0] ?? null;
+  const partyNames = activeContract ? getContractPartyNames(activeContract.id) : null;
+  const contractorDisplayName = partyNames?.developerName ?? 'Marcus Chen';
+  const clientDisplayName = partyNames?.clientName ?? 'Elena Vance';
 
   const handleReset = async () => {
     setResetting(true);
@@ -173,9 +177,9 @@ export function DashboardPage({
               </strong>
             </span>
             <span>•</span>
-            <span>Contractor: <span className="text-[#0b1f17] font-semibold">Marcus Chen</span></span>
+            <span>Contractor: <span className="text-[#0b1f17] font-semibold">{contractorDisplayName}</span></span>
             <span>•</span>
-            <span>Client Fiduciary: <span className="text-[#0b1f17] font-semibold">Elena Vance</span></span>
+            <span>Client Fiduciary: <span className="text-[#0b1f17] font-semibold">{clientDisplayName}</span></span>
           </div>
         </div>
 
