@@ -71,7 +71,11 @@ export function ClientStepPath() {
                 key={step.num}
                 type="button"
                 onClick={() => setSelectedStep(step.num)}
-                onMouseEnter={() => setSelectedStep(step.num)}
+                onMouseEnter={() => {
+                  if (typeof window !== 'undefined' && window.matchMedia('(hover: hover)').matches) {
+                    setSelectedStep(step.num);
+                  }
+                }}
                 className="flex flex-col items-center gap-1.5 group cursor-pointer focus:outline-none"
               >
                 <span

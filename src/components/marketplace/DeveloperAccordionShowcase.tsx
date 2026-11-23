@@ -348,108 +348,157 @@ export function DeveloperAccordionShowcase({
       </div>
 
       {/* ═══════════════════════════════════════════════════════════════════
-          MOBILE (< md): Vertical Stacked Colored Tab Accordion (Zero Overflow!)
+          MOBILE (< md): Smooth Animated Colored Accordion (iOS Safari Native Feel!)
       ═══════════════════════════════════════════════════════════════════ */}
-      <div className="md:hidden flex flex-col gap-2.5 w-full">
-        {developers.map((dev, idx) => {
-          const isOpen = idx === activeIndex;
-          const isMatched = dev.userId === selectedDeveloperId;
-          const theme = CARD_THEMES[idx % CARD_THEMES.length];
-          const idxStr = String(idx + 1).padStart(2, '0');
-
-          return (
-            <div
-              key={dev.userId}
-              className={`rounded-2xl border overflow-hidden transition-all duration-300 shadow-md ${theme.bg} ${theme.border}`}
-            >
+      <div className="md:hidden flex flex-col gap-3 w-full">
+        {/* Quick-Tap Developer Avatar Rail (mirrors laptop tabs on iPhone) */}
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 touch-pan-x">
+          {developers.map((dev, idx) => {
+            const isOpen = idx === activeIndex;
+            const theme = CARD_THEMES[idx % CARD_THEMES.length];
+            return (
               <button
+                key={`pill-${dev.userId}`}
                 type="button"
                 onClick={() => setActiveIndex(idx)}
-                className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left cursor-pointer"
+                className={`shrink-0 flex items-center gap-2 px-3 py-1.5 min-h-[40px] rounded-full border text-xs font-semibold transition-all duration-300 cursor-pointer ${
+                  isOpen
+                    ? `${theme.bg} ${theme.text} ${theme.border} shadow-md scale-[1.03]`
+                    : 'bg-white text-[#475569] border-[#E2E8F0]'
+                }`}
               >
-                <div className="flex items-center gap-3 min-w-0">
-                  <div
-                    className={`w-9 h-9 rounded-full font-bold text-xs flex items-center justify-center shadow-sm ring-2 ring-white/25 shrink-0 ${theme.avatarBg}`}
-                  >
-                    {dev.avatar}
-                  </div>
-                  <div className="min-w-0">
-                    <div className={`text-sm font-bold truncate ${theme.text}`}>{dev.name}</div>
-                    <div className={`text-[11px] truncate ${theme.muted}`}>
-                      {dev.hourlyRate || 'Flexible Rate'} &middot; {dev.projects.length}{' '}
-                      {dev.projects.length === 1 ? 'Project' : 'Projects'}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2 shrink-0">
-                  <span className={`text-[11px] font-mono opacity-80 ${theme.text}`}>
-                    {idxStr}/{totalStr}
-                  </span>
-                  <span
-                    className={`text-xs transition-transform duration-300 ${theme.text} ${
-                      isOpen ? 'rotate-180' : ''
-                    }`}
-                  >
-                    ▾
-                  </span>
-                </div>
+                <span
+                  className={`w-6 h-6 rounded-full text-[10px] font-bold flex items-center justify-center ${
+                    isOpen ? theme.avatarBg : 'bg-[#F1F5F9] text-[#0F172A]'
+                  }`}
+                >
+                  {dev.avatar}
+                </span>
+                <span className="whitespace-nowrap">{dev.name.split(' ')[0]}</span>
               </button>
+            );
+          })}
+        </div>
 
-              {isOpen && (
-                <div className={`px-4 pb-4 pt-2 border-t ${theme.divider} space-y-3.5`}>
-                  <div className="space-y-1.5">
-                    <span
-                      className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold ${theme.badgeBg} ${theme.badgeText}`}
-                    >
-                      {dev.isRegisteredUser ? 'NEW MEMBER' : 'VETTED'} &middot; {dev.availability}
-                    </span>
-                    <h3 className={`text-lg font-bold leading-snug ${theme.text}`}>
-                      {dev.headline || 'Full-Stack Software Engineer'}
-                    </h3>
-                    <p className={`text-xs leading-relaxed ${theme.muted}`}>
-                      {dev.bio || 'Tap Full Profile to view complete details and past projects.'}
-                    </p>
-                  </div>
+        {/* Smoothly Expanding Colored Cards (CSS Grid-Row Transition + iOS Clip Fix) */}
+        <div className="flex flex-col gap-2.5 w-full">
+          {developers.map((dev, idx) => {
+            const isOpen = idx === activeIndex;
+            const isMatched = dev.userId === selectedDeveloperId;
+            const theme = CARD_THEMES[idx % CARD_THEMES.length];
+            const idxStr = String(idx + 1).padStart(2, '0');
 
-                  {dev.skills.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5">
-                      {dev.skills.slice(0, 4).map((skill) => (
-                        <span
-                          key={skill}
-                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono ${theme.badgeBg} ${theme.badgeText}`}
-                        >
-                          {skill}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-
-                  <div className="grid grid-cols-2 gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => onSelectDeveloper(dev)}
-                      className={`py-2.5 min-h-[42px] rounded-xl text-xs font-semibold transition cursor-pointer ${
-                        isMatched
-                          ? 'bg-[#c8f542] text-[#0b1f17]'
-                          : `${theme.badgeBg} ${theme.badgeText}`
+            return (
+              <div
+                key={dev.userId}
+                className={`ios-clip-fix rounded-[22px] border overflow-hidden transition-all duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] shadow-md ${theme.bg} ${theme.border} ${
+                  isOpen ? 'shadow-lg' : 'opacity-95'
+                }`}
+              >
+                <button
+                  type="button"
+                  aria-expanded={isOpen}
+                  onClick={() => setActiveIndex(idx)}
+                  className="w-full px-4 py-3.5 min-h-[60px] flex items-center justify-between gap-3 text-left cursor-pointer active:opacity-90 transition"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div
+                      className={`w-10 h-10 rounded-full font-bold text-xs flex items-center justify-center shadow-sm ring-2 ring-white/25 shrink-0 transition-transform duration-300 ${theme.avatarBg} ${
+                        isOpen ? 'scale-105' : 'scale-100'
                       }`}
                     >
-                      {isMatched ? '✓ Matched' : 'Select'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onOpenFullProfile(dev)}
-                      className="py-2.5 min-h-[42px] rounded-xl bg-[#0d1117] text-white text-xs font-semibold shadow-sm cursor-pointer"
+                      {dev.avatar}
+                    </div>
+                    <div className="min-w-0">
+                      <div className={`text-sm font-bold truncate ${theme.text}`}>{dev.name}</div>
+                      <div className={`text-[11px] truncate ${theme.muted}`}>
+                        {dev.hourlyRate || 'Flexible Rate'} &middot; {dev.projects.length}{' '}
+                        {dev.projects.length === 1 ? 'Project' : 'Projects'}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className={`text-[11px] font-mono opacity-85 ${theme.text}`}>
+                      {idxStr}/{totalStr}
+                    </span>
+                    <span
+                      className={`w-7 h-7 rounded-full bg-white/15 flex items-center justify-center text-xs transition-transform duration-300 ${theme.text} ${
+                        isOpen ? 'rotate-180' : 'rotate-0'
+                      }`}
                     >
-                      Full Profile &rarr;
-                    </button>
+                      ▾
+                    </span>
+                  </div>
+                </button>
+
+                {/* Always-Mounted Animated Expandable Container (Zero Snap on iOS Safari!) */}
+                <div
+                  className={`grid transition-all duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                    isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+                  }`}
+                >
+                  <div className="overflow-hidden">
+                    <div
+                      className={`px-4 pb-4 pt-3 border-t ${theme.divider} space-y-3.5 transition-transform duration-400 ${
+                        isOpen ? 'translate-y-0' : '-translate-y-2'
+                      }`}
+                    >
+                      <div className="space-y-1.5">
+                        <span
+                          className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold ${theme.badgeBg} ${theme.badgeText}`}
+                        >
+                          {dev.isRegisteredUser ? 'NEW MEMBER' : 'VETTED'} &middot;{' '}
+                          {dev.availability}
+                        </span>
+                        <h3 className={`text-lg font-bold leading-snug ${theme.text}`}>
+                          {dev.headline || 'Full-Stack Software Engineer'}
+                        </h3>
+                        <p className={`text-xs leading-relaxed ${theme.muted}`}>
+                          {dev.bio || 'Tap Full Profile to view complete details and past projects.'}
+                        </p>
+                      </div>
+
+                      {dev.skills.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {dev.skills.slice(0, 4).map((skill) => (
+                            <span
+                              key={skill}
+                              className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono ${theme.badgeBg} ${theme.badgeText}`}
+                            >
+                              {skill}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
+                      <div className="grid grid-cols-2 gap-2.5 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => onSelectDeveloper(dev)}
+                          className={`py-2.5 min-h-[44px] rounded-xl text-xs font-semibold transition active:scale-[0.98] cursor-pointer ${
+                            isMatched
+                              ? 'bg-[#c8f542] text-[#0b1f17] shadow-sm'
+                              : `${theme.badgeBg} ${theme.badgeText}`
+                          }`}
+                        >
+                          {isMatched ? '✓ Matched' : 'Select'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onOpenFullProfile(dev)}
+                          className="py-2.5 min-h-[44px] rounded-xl bg-[#0d1117] text-white text-xs font-semibold shadow-sm active:scale-[0.98] transition cursor-pointer"
+                        >
+                          Full Profile &rarr;
+                        </button>
+                      </div>
+                    </div>
                   </div>
                 </div>
-              )}
-            </div>
-          );
-        })}
+              </div>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

@@ -77,7 +77,11 @@ export function TriAgentHoverList({
             role="button"
             tabIndex={0}
             aria-expanded={isActive}
-            onMouseEnter={() => setActiveIdx(idx)}
+            onMouseEnter={() => {
+              if (typeof window !== 'undefined' && window.matchMedia('(hover: hover)').matches) {
+                setActiveIdx(idx);
+              }
+            }}
             onClick={() => {
               if (isActive) {
                 onInspectReasoning();

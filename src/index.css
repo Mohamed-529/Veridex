@@ -83,33 +83,64 @@
   }
 }
 
-/* Lightweight GPU-accelerated animations (zero JS overhead) */
+/* iOS Safari & Apple Mobile compositing helpers (prevents border-radius clip & animation flicker) */
+.ios-clip-fix {
+  isolation: isolate;
+  -webkit-mask-image: -webkit-radial-gradient(white, black);
+  transform: translate3d(0, 0, 0);
+  -webkit-transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+/* Lightweight GPU-accelerated animations (zero JS overhead, iOS Safari hardened) */
 @keyframes veridex-glow-spin {
   0% {
-    transform: rotate(0deg);
+    transform: rotate(0deg) translateZ(0);
   }
   100% {
-    transform: rotate(360deg);
+    transform: rotate(360deg) translateZ(0);
   }
 }
 
 @keyframes veridex-receipt-print {
   0% {
-    transform: translateY(-28px);
+    transform: translate3d(0, -24px, 0);
     opacity: 0;
   }
   100% {
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0);
     opacity: 1;
   }
 }
 
 .animate-veridex-glow {
   animation: veridex-glow-spin 3.8s linear infinite;
+  will-change: transform;
 }
 
 .animate-veridex-receipt {
   animation: veridex-receipt-print 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+/* Responsive Eagle Flight distances (fits 375px iPhone cleanly + wide on laptop) */
+:root {
+  --eagle-x: 92px;
+  --eagle-x-out: 112px;
+  --eagle-y: 72px;
+  --eagle-y-out: 90px;
+  --eagle-soar-x: 110px;
+}
+
+@media (min-width: 640px) {
+  :root {
+    --eagle-x: 145px;
+    --eagle-x-out: 170px;
+    --eagle-y: 105px;
+    --eagle-y-out: 125px;
+    --eagle-soar-x: 220px;
+  }
 }
 
 /* 4-Direction Sequential Flying Veridex Eagle Loader:
@@ -119,96 +150,98 @@
    4. Bottom -> Top (75-100%) */
 @keyframes veridex-eagle-4way {
   0% {
-    transform: translate(140px, 0px) scaleX(-1) rotate(-6deg);
+    transform: translate3d(var(--eagle-x), 0px, 0) scaleX(-1) rotate(-6deg);
     opacity: 0;
   }
   5% {
     opacity: 1;
   }
   20% {
-    transform: translate(-140px, 0px) scaleX(-1) rotate(-6deg);
+    transform: translate3d(calc(var(--eagle-x) * -1), 0px, 0) scaleX(-1) rotate(-6deg);
     opacity: 1;
   }
   24% {
-    transform: translate(-165px, 0px) scaleX(-1);
+    transform: translate3d(calc(var(--eagle-x-out) * -1), 0px, 0) scaleX(-1);
     opacity: 0;
   }
   26% {
-    transform: translate(0px, -105px) rotate(90deg);
+    transform: translate3d(0px, calc(var(--eagle-y) * -1), 0) rotate(90deg);
     opacity: 0;
   }
   30% {
     opacity: 1;
   }
   45% {
-    transform: translate(0px, 105px) rotate(90deg);
+    transform: translate3d(0px, var(--eagle-y), 0) rotate(90deg);
     opacity: 1;
   }
   49% {
-    transform: translate(0px, 125px) rotate(90deg);
+    transform: translate3d(0px, var(--eagle-y-out), 0) rotate(90deg);
     opacity: 0;
   }
   51% {
-    transform: translate(-140px, 0px) scaleX(1) rotate(6deg);
+    transform: translate3d(calc(var(--eagle-x) * -1), 0px, 0) scaleX(1) rotate(6deg);
     opacity: 0;
   }
   55% {
     opacity: 1;
   }
   70% {
-    transform: translate(140px, 0px) scaleX(1) rotate(6deg);
+    transform: translate3d(var(--eagle-x), 0px, 0) scaleX(1) rotate(6deg);
     opacity: 1;
   }
   74% {
-    transform: translate(165px, 0px) scaleX(1);
+    transform: translate3d(var(--eagle-x-out), 0px, 0) scaleX(1);
     opacity: 0;
   }
   76% {
-    transform: translate(0px, 105px) rotate(-90deg);
+    transform: translate3d(0px, var(--eagle-y), 0) rotate(-90deg);
     opacity: 0;
   }
   80% {
     opacity: 1;
   }
   95% {
-    transform: translate(0px, -105px) rotate(-90deg);
+    transform: translate3d(0px, calc(var(--eagle-y) * -1), 0) rotate(-90deg);
     opacity: 1;
   }
   100% {
-    transform: translate(0px, -125px) rotate(-90deg);
+    transform: translate3d(0px, calc(var(--eagle-y-out) * -1), 0) rotate(-90deg);
     opacity: 0;
   }
 }
 
-/* Continuous wide full-screen soaring flight for Wrong-Route page */
+/* Continuous responsive soaring flight for Wrong-Route page */
 @keyframes veridex-eagle-soar {
   0% {
-    transform: translateX(-220px) translateY(10px) rotate(-6deg);
+    transform: translate3d(calc(var(--eagle-soar-x) * -1), 10px, 0) rotate(-6deg);
   }
   25% {
-    transform: translateX(-40px) translateY(-18px) rotate(4deg);
+    transform: translate3d(-20px, -16px, 0) rotate(4deg);
   }
   50% {
-    transform: translateX(220px) translateY(8px) rotate(-4deg);
+    transform: translate3d(var(--eagle-soar-x), 8px, 0) rotate(-4deg);
   }
   52% {
-    transform: translateX(220px) translateY(8px) scaleX(-1) rotate(-4deg);
+    transform: translate3d(var(--eagle-soar-x), 8px, 0) scaleX(-1) rotate(-4deg);
   }
   75% {
-    transform: translateX(30px) translateY(-16px) scaleX(-1) rotate(4deg);
+    transform: translate3d(20px, -14px, 0) scaleX(-1) rotate(4deg);
   }
   98% {
-    transform: translateX(-220px) translateY(10px) scaleX(-1) rotate(-6deg);
+    transform: translate3d(calc(var(--eagle-soar-x) * -1), 10px, 0) scaleX(-1) rotate(-6deg);
   }
   100% {
-    transform: translateX(-220px) translateY(10px) scaleX(1) rotate(-6deg);
+    transform: translate3d(calc(var(--eagle-soar-x) * -1), 10px, 0) scaleX(1) rotate(-6deg);
   }
 }
 
 .animate-eagle-4way {
   animation: veridex-eagle-4way 2.4s linear infinite;
+  will-change: transform, opacity;
 }
 
 .animate-eagle-soar {
   animation: veridex-eagle-soar 8s ease-in-out infinite;
+  will-change: transform;
 }

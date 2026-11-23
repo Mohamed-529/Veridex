@@ -31,7 +31,7 @@ export function GlowRingButton({
   return (
     <button
       disabled={disabled}
-      className={`group relative inline-flex items-center justify-center rounded-xl p-[2px] overflow-hidden shadow-md transition-transform active:scale-[0.98] disabled:opacity-55 disabled:pointer-events-none cursor-pointer ${
+      className={`ios-clip-fix group relative inline-flex items-center justify-center rounded-xl p-[2px] overflow-hidden shadow-md transition-transform active:scale-[0.98] disabled:opacity-55 disabled:pointer-events-none cursor-pointer ${
         fullWidth ? 'w-full' : ''
       } ${className}`}
       {...rest}
