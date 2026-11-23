@@ -8,7 +8,7 @@ interface EagleLostRoutePageProps {
 }
 
 /**
- * Innovative Veridex Flying Eagle Wrong-Endpoint Page (replaces boring 404s).
+ * Full-Bleed Borderless Veridex Flying Eagle Wrong-Endpoint Page (Zero Card Box).
  */
 export function EagleLostRoutePage({
   invalidPath,
@@ -16,89 +16,83 @@ export function EagleLostRoutePage({
   onNavigate,
 }: EagleLostRoutePageProps) {
   return (
-    <div className="min-h-[75vh] w-full flex items-center justify-center px-4 py-12 bg-[#F8FAFC] font-sans">
-      <div className="w-full max-w-xl rounded-3xl bg-white border border-[#E2E8F0] shadow-[0_12px_40px_-16px_rgba(15,23,42,0.12)] overflow-hidden text-center">
-        {/* Animated Sky Flight Banner */}
-        <div className="relative h-44 bg-gradient-to-b from-[#0b1f17] via-[#123326] to-[#1a4735] flex items-center justify-center overflow-hidden px-6">
-          {/* Subtle sky stars / trail dots */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 opacity-45"
-            style={{
-              backgroundImage:
-                'radial-gradient(1.5px 1.5px at 18% 28%, rgba(255,255,255,0.7) 50%, transparent 100%), radial-gradient(1px 1px at 74% 22%, rgba(200,245,66,0.7) 50%, transparent 100%), radial-gradient(1.5px 1.5px at 52% 72%, rgba(255,255,255,0.5) 50%, transparent 100%), radial-gradient(1px 1px at 86% 68%, rgba(255,255,255,0.6) 50%, transparent 100%)',
-            }}
-          />
+    <div className="fixed inset-0 z-[90] overflow-y-auto bg-[#F8FAFC] flex flex-col font-sans">
+      {/* Full-Width Open Sky Flight Stage (No Box, No Borders) */}
+      <div className="relative w-full h-[38vh] min-h-[240px] sm:min-h-[300px] bg-gradient-to-b from-[#0b1f17] via-[#123326] to-[#1a4735] flex items-center justify-center overflow-hidden px-6">
+        {/* Subtle sky starfield */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 opacity-50"
+          style={{
+            backgroundImage:
+              'radial-gradient(1.5px 1.5px at 14% 28%, rgba(255,255,255,0.75) 50%, transparent 100%), radial-gradient(1.5px 1.5px at 78% 22%, rgba(200,245,66,0.75) 50%, transparent 100%), radial-gradient(1.5px 1.5px at 48% 72%, rgba(255,255,255,0.55) 50%, transparent 100%), radial-gradient(1px 1px at 88% 68%, rgba(255,255,255,0.65) 50%, transparent 100%), radial-gradient(1.5px 1.5px at 30% 60%, rgba(52,211,153,0.65) 50%, transparent 100%)',
+          }}
+        />
 
-          {/* Horizontal flight path guide */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-10 top-1/2 h-px border-t border-dashed border-white/20"
-          />
+        {/* Open Horizon Flight Line */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-1/2 h-px border-t border-dashed border-white/15"
+        />
 
-          {/* Continuously Soaring Veridex Eagle */}
-          <div className="relative z-10 animate-eagle-soar">
-            <VeridexLogo size="lg" theme="dark" />
-          </div>
-
-          <span className="absolute bottom-3 right-4 px-2.5 py-0.5 rounded-full bg-white/10 border border-white/15 text-[10px] font-mono text-[#c8f542]">
-            ROUTE CHECK
-          </span>
+        {/* Large Continuously Soaring Veridex Eagle */}
+        <div className="relative z-10 animate-eagle-soar">
+          <VeridexLogo size="lg" theme="dark" className="scale-[1.7] sm:scale-[2.2]" />
         </div>
+      </div>
 
-        {/* Friendly Plain-English Guidance */}
-        <div className="p-7 sm:p-9 space-y-5">
-          <div className="space-y-2">
-            <span className="inline-block px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-mono font-semibold">
-              Off-Course Endpoint
-            </span>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#0F172A]">
-              I think you&apos;re in the wrong place!
-            </h1>
-            <p className="text-sm text-[#475569] leading-relaxed max-w-md mx-auto">
-              Our Veridex eagle scouted the skies and couldn&apos;t find{' '}
-              <code className="px-1.5 py-0.5 rounded bg-[#F1F5F9] border border-[#E2E8F0] text-[#0F172A] text-xs font-mono">
-                {invalidPath}
-              </code>
-              . Please check the endpoint URL or fly right back to a valid page below.
-            </p>
-          </div>
+      {/* Open Borderless Content Area (No Box!) */}
+      <div className="flex-1 w-full max-w-3xl mx-auto px-6 py-12 sm:py-16 flex flex-col items-center justify-center text-center space-y-6">
+        <span className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-mono font-semibold">
+          Off-Course Endpoint
+        </span>
 
-          <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
-            <button
-              type="button"
-              onClick={() => onNavigate('/')}
-              className="px-5 py-2.5 min-h-[44px] rounded-xl bg-[#059669] hover:bg-[#047857] text-white text-sm font-semibold shadow-xs transition cursor-pointer"
-            >
-              Fly Back Home &rarr;
-            </button>
+        <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-[#0F172A] leading-tight">
+          I think you&apos;re in the wrong place!
+        </h1>
 
-            {isAuthenticated && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('/dashboard')}
-                  className="px-4 py-2.5 min-h-[44px] rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#E2E8F0] text-[#0F172A] text-xs font-semibold transition cursor-pointer"
-                >
-                  Contracts Dashboard
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('/marketplace')}
-                  className="px-4 py-2.5 min-h-[44px] rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#E2E8F0] text-[#0F172A] text-xs font-semibold transition cursor-pointer"
-                >
-                  Developer Directory
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('/reviews')}
-                  className="px-4 py-2.5 min-h-[44px] rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#E2E8F0] text-[#0F172A] text-xs font-semibold transition cursor-pointer"
-                >
-                  Escrow &amp; Payouts
-                </button>
-              </>
-            )}
-          </div>
+        <p className="text-sm sm:text-base text-[#475569] leading-relaxed max-w-xl">
+          Our Veridex eagle scouted the skies and couldn&apos;t find{' '}
+          <code className="px-2 py-0.5 rounded-md bg-white border border-[#E2E8F0] text-[#0F172A] text-xs sm:text-sm font-mono font-semibold">
+            {invalidPath}
+          </code>
+          . Please check the endpoint URL or fly right back to a verified Veridex destination below.
+        </p>
+
+        <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+          <button
+            type="button"
+            onClick={() => onNavigate('/')}
+            className="px-6 py-3 min-h-[46px] rounded-xl bg-[#059669] hover:bg-[#047857] text-white text-sm font-semibold shadow-sm transition cursor-pointer"
+          >
+            Fly Back Home &rarr;
+          </button>
+
+          {isAuthenticated && (
+            <>
+              <button
+                type="button"
+                onClick={() => onNavigate('/dashboard')}
+                className="px-5 py-3 min-h-[46px] rounded-xl bg-white hover:bg-[#F1F5F9] border border-[#E2E8F0] text-[#0F172A] text-sm font-semibold transition cursor-pointer"
+              >
+                Contracts Dashboard
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('/marketplace')}
+                className="px-5 py-3 min-h-[46px] rounded-xl bg-white hover:bg-[#F1F5F9] border border-[#E2E8F0] text-[#0F172A] text-sm font-semibold transition cursor-pointer"
+              >
+                Developer Directory
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('/reviews')}
+                className="px-5 py-3 min-h-[46px] rounded-xl bg-white hover:bg-[#F1F5F9] border border-[#E2E8F0] text-[#0F172A] text-sm font-semibold transition cursor-pointer"
+              >
+                Escrow &amp; Payouts
+              </button>
+            </>
+          )}
         </div>
       </div>
     </div>

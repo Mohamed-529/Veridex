@@ -3,48 +3,49 @@ import { VeridexLogo } from './VeridexLogo.tsx';
 
 interface EagleOrbitLoaderProps {
   label?: string;
-  compact?: boolean;
 }
 
 /**
- * Veridex 4-Direction Flying Eagle Loader
- * Flies sequentially one-by-one:
+ * Full-Screen Veridex 4-Direction Flying Eagle Loader
+ * Covers the viewport cleanly (no footer peeking underneath) and renders a large,
+ * unmistakable Veridex Eagle flying sequentially:
  *   1. Right -> Left
  *   2. Top -> Bottom
  *   3. Left -> Right
  *   4. Bottom -> Top
  */
 export function EagleOrbitLoader({
-  label = 'Loading Veridex workspace...',
-  compact = false,
+  label = 'Loading Veridex...',
 }: EagleOrbitLoaderProps) {
   return (
     <div
-      className={`w-full flex flex-col items-center justify-center gap-4 select-none ${
-        compact ? 'min-h-[40vh] py-10' : 'min-h-[65vh] py-16'
-      }`}
+      role="status"
+      aria-live="polite"
+      className="fixed inset-0 z-[100] bg-[#F8FAFC] flex flex-col items-center justify-center gap-6 select-none px-4"
     >
-      {/* Flight Stage */}
-      <div className="relative w-48 h-40 rounded-3xl bg-white border border-[#E2E8F0] shadow-[0_1px_3px_rgba(15,23,42,0.05)] flex items-center justify-center overflow-hidden">
-        {/* Subtle crosshair flight guides */}
+      {/* Large Open Borderless Flight Arena */}
+      <div className="relative w-[320px] h-[250px] sm:w-[460px] sm:h-[310px] flex items-center justify-center overflow-hidden">
+        {/* Subtle atmospheric flight cross-lines */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-6 top-1/2 h-px bg-gradient-to-r from-transparent via-[#059669]/25 to-transparent"
+          className="pointer-events-none absolute inset-x-4 top-1/2 h-px bg-gradient-to-r from-transparent via-[#059669]/30 to-transparent"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-5 left-1/2 w-px bg-gradient-to-b from-transparent via-[#059669]/25 to-transparent"
+          className="pointer-events-none absolute inset-y-4 left-1/2 w-px bg-gradient-to-b from-transparent via-[#059669]/30 to-transparent"
         />
 
-        {/* Animated 4-Direction Flying Veridex Eagle */}
+        {/* Large 4-Direction Flying Veridex Eagle */}
         <div className="animate-eagle-4way">
-          <VeridexLogo size="lg" theme="light" />
+          <VeridexLogo size="lg" theme="light" className="scale-[1.7] sm:scale-[2.1]" />
         </div>
       </div>
 
-      <div className="text-center space-y-1">
-        <div className="text-xs font-semibold text-[#0F172A] tracking-tight">{label}</div>
-        <div className="text-[10px] font-mono text-[#64748B] uppercase tracking-widest">
+      <div className="text-center space-y-1.5">
+        <div className="text-sm sm:text-base font-semibold text-[#0F172A] tracking-tight">
+          {label}
+        </div>
+        <div className="text-[11px] font-mono text-[#64748B] uppercase tracking-[0.2em]">
           Veridex Autonomous Engine
         </div>
       </div>

@@ -253,12 +253,12 @@ function AppContent() {
     }
   }, [token, currentUser, selectedContractId, selectedMilestoneId]);
 
-  // Show the 4-direction flying Veridex Eagle briefly during page loads
+  // Show the full-screen 4-direction flying Veridex Eagle briefly during page loads
   const [isPageTransitioning, setIsPageTransitioning] = useState(false);
   useEffect(() => {
     if (!currentUser || !token) return;
     setIsPageTransitioning(true);
-    const t = window.setTimeout(() => setIsPageTransitioning(false), 500);
+    const t = window.setTimeout(() => setIsPageTransitioning(false), 1100);
     return () => window.clearTimeout(t);
   }, [currentPath, currentUser?.id, token]);
 
@@ -1557,7 +1557,7 @@ function AppContent() {
       >
         <Suspense fallback={<WorkspaceLoader />}>
           {isPageTransitioning ? (
-            <EagleOrbitLoader label="Loading page..." compact />
+            <EagleOrbitLoader label="Loading Veridex page..." />
           ) : (
             renderActivePage()
           )}
