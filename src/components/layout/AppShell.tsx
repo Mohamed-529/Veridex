@@ -218,39 +218,43 @@ export function AppShell({
                         <span className="text-xs text-[#2f7a50] font-bold">✓</span>
                       </div>
                     )}
-                    <div className="px-3 py-1.5 text-[10px] font-mono uppercase tracking-wider text-[#6b7f75]">
-                      Switch Sandbox Persona
-                    </div>
-                    {personas.map((p) => {
-                      const isSelected = p.id === currentUser?.id;
-                      return (
-                        <button
-                          key={p.id}
-                          onClick={() => {
-                            void onSwitchPersona(p.id);
-                            setPersonaMenuOpen(false);
-                          }}
-                          className={`w-full flex items-center gap-3 px-3 py-2 rounded-2xl text-left transition ${
-                            isSelected
-                              ? 'bg-[#e9efe6] text-[#0b1f17] font-semibold'
-                              : 'hover:bg-[#f6f5f0] text-[#3d5248]'
-                          }`}
-                        >
-                          <div
-                            className={`w-7 h-7 rounded-full text-white text-xs font-bold flex items-center justify-center shrink-0 ${p.color}`}
-                          >
-                            {p.avatar}
-                          </div>
-                          <div className="flex-1 truncate">
-                            <div className="text-xs">{p.name}</div>
-                            <div className="text-[10px] text-[#6b7f75]">{p.org}</div>
-                          </div>
-                          {isSelected && (
-                            <span className="text-xs text-[#2f7a50] font-bold">✓</span>
-                          )}
-                        </button>
-                      );
-                    })}
+                    {!isCustomRegisteredUser && (
+                      <>
+                        <div className="px-3 py-1.5 text-[10px] font-mono uppercase tracking-wider text-[#6b7f75]">
+                          Switch Sandbox Persona
+                        </div>
+                        {personas.map((p) => {
+                          const isSelected = p.id === currentUser?.id;
+                          return (
+                            <button
+                              key={p.id}
+                              onClick={() => {
+                                void onSwitchPersona(p.id);
+                                setPersonaMenuOpen(false);
+                              }}
+                              className={`w-full flex items-center gap-3 px-3 py-2 rounded-2xl text-left transition ${
+                                isSelected
+                                  ? 'bg-[#e9efe6] text-[#0b1f17] font-semibold'
+                                  : 'hover:bg-[#f6f5f0] text-[#3d5248]'
+                              }`}
+                            >
+                              <div
+                                className={`w-7 h-7 rounded-full text-white text-xs font-bold flex items-center justify-center shrink-0 ${p.color}`}
+                              >
+                                {p.avatar}
+                              </div>
+                              <div className="flex-1 truncate">
+                                <div className="text-xs">{p.name}</div>
+                                <div className="text-[10px] text-[#6b7f75]">{p.org}</div>
+                              </div>
+                              {isSelected && (
+                                <span className="text-xs text-[#2f7a50] font-bold">✓</span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </>
+                    )}
                     <div className="pt-1 mt-1 border-t border-[#E2E8F0] space-y-0.5">
                       <button
                         onClick={() => {

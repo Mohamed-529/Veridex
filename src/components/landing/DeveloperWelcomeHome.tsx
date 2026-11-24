@@ -104,6 +104,7 @@ export function DeveloperWelcomeHome({
   const [newProjUrl, setNewProjUrl] = useState('');
   const [newProjTech, setNewProjTech] = useState('');
   const [profileSavedNotice, setProfileSavedNotice] = useState<string | null>(null);
+  const [profileErrorNotice, setProfileErrorNotice] = useState<string | null>(null);
   const [showProfileEditor, setShowProfileEditor] = useState(assignedContracts.length === 0);
 
   useEffect(() => {
@@ -172,11 +173,48 @@ export function DeveloperWelcomeHome({
     );
   };
 
+  const validatePortfolioInputs = (): string | null => {
+    const cleanHead = headline.trim();
+    if (cleanHead.length < 5 || cleanHead.split(/\s+/).filter((w) => /[a-zA-Z]{2,}/.test(w)).length < 2) {
+      return 'Please enter a valid Professional Headline of at least 2 words (e.g., "Full-Stack & AI Systems Engineer").';
+    }
+    const parsedSkills = skillsInput
+      .split(',')
+      .map((s) => s.trim())
+      .filter((s) => s.length >= 2 && /[a-zA-Z]/.test(s));
+    if (parsedSkills.length === 0) {
+      return 'Please enter at least one valid technical skill (e.g., "React, TypeScript, Python").';
+    }
+    if (hourlyRate.trim()) {
+      const rateNum = Number(hourlyRate.replace(/[^0-9.-]/g, ''));
+      if (!Number.isFinite(rateNum) || rateNum <= 0 || rateNum > 10000) {
+        return 'Hourly Rate must be a valid positive amount (e.g., "$55/hr").';
+      }
+    }
+    if (githubUrl.trim() && !/^https?:\/\/(www\.)?github\.com\/[A-Za-z0-9_.-]+\/?$/i.test(githubUrl.trim())) {
+      return 'GitHub Profile URL must be a valid GitHub profile link (e.g., "https://github.com/your-username").';
+    }
+    if (portfolioUrl.trim() && !/^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(portfolioUrl.trim())) {
+      return 'Portfolio Website URL must start with https:// or http://.';
+    }
+    return null;
+  };
+
   const handleAddProject = () => {
-    if (!newProjTitle.trim()) return;
+    setProfileErrorNotice(null);
+    setProfileSavedNotice(null);
+    const cleanTitle = newProjTitle.trim();
+    if (cleanTitle.length < 3 || !/[a-zA-Z]{2,}/.test(cleanTitle)) {
+      setProfileErrorNotice('Project Title must be at least 3 characters with valid words (e.g., "TrustChain AI Escrow").');
+      return;
+    }
+    if (newProjUrl.trim() && !/^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(newProjUrl.trim())) {
+      setProfileErrorNotice('Project GitHub / Live Demo URL must be a valid https:// or http:// link.');
+      return;
+    }
     const item: DeveloperPortfolioProject = {
       id: `proj_${Date.now().toString(36)}`,
-      title: newProjTitle.trim(),
+      title: cleanTitle,
       description: newProjDesc.trim() || 'Production software project built and deployed.',
       url: newProjUrl.trim(),
       techStack: newProjTech
@@ -191,7 +229,7 @@ export function DeveloperWelcomeHome({
     setNewProjUrl('');
     setNewProjTech('');
 
-    if (currentUser) {
+    if (currentUser && !validatePortfolioInputs()) {
       persistProfile(updatedProjects);
     }
   };
@@ -199,13 +237,20 @@ export function DeveloperWelcomeHome({
   const handleRemoveProject = (id: string) => {
     const updated = projects.filter((p) => p.id !== id);
     setProjects(updated);
-    if (currentUser) {
+    if (currentUser && !validatePortfolioInputs()) {
       persistProfile(updated);
     }
   };
 
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
+    setProfileSavedNotice(null);
+    const err = validatePortfolioInputs();
+    if (err) {
+      setProfileErrorNotice(err);
+      return;
+    }
+    setProfileErrorNotice(null);
     persistProfile();
   };
 
@@ -402,7 +447,7 @@ export function DeveloperWelcomeHome({
               {sentMessage && (
                 <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs text-[#0F172A] flex items-center justify-between gap-2">
                   <span>
-                    <strong>Sent to Elena Vance:</strong> &ldquo;{sentMessage}&rdquo;
+                    <strong>Sent to {clientDisplayName}:</strong> &ldquo;{sentMessage}&rdquo;
                   </span>
                   <button
                     type="button"
@@ -420,13 +465,13 @@ export function DeveloperWelcomeHome({
                   className="p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-3"
                 >
                   <label className="block text-xs font-semibold text-[#0F172A]">
-                    Message Elena Vance regarding scope or timeline:
+                    Message {clientDisplayName} regarding scope or timeline:
                   </label>
                   <textarea
                     rows={2}
                     value={messageText}
                     onChange={(e) => setMessageText(e.target.value)}
-                    placeholder="Hi Elena, I reviewed the milestone requirements and can begin immediately."
+                    placeholder={`Hi ${clientDisplayName.split(' ')[0]}, I reviewed the milestone requirements and can begin immediately.`}
                     className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8F0] bg-white text-sm text-[#0F172A] focus:outline-none focus:border-[#059669]"
                   />
                   <div className="flex justify-end gap-2">
@@ -518,10 +563,15 @@ export function DeveloperWelcomeHome({
         </div>
 
         {showProfileEditor && (
-          <form onSubmit={handleSaveProfile} className="p-6 space-y-5">
+          <form onSubmit={handleSaveProfile} noValidate className="p-6 space-y-5">
+            {profileErrorNotice && (
+              <div className="p-3.5 rounded-xl bg-[#fdf2f2] border border-[#fca5a5] text-[#991b1b] text-xs font-semibold">
+                ⚠️ {profileErrorNotice}
+              </div>
+            )}
             {profileSavedNotice && (
               <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[#065F46] text-xs font-semibold">
-                {profileSavedNotice}
+                ✓ {profileSavedNotice}
               </div>
             )}
 

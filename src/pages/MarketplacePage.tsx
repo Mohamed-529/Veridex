@@ -5,10 +5,11 @@ import { DeveloperFullProfileModal } from '../components/marketplace/DeveloperFu
 import { DeveloperAccordionShowcase } from '../components/marketplace/DeveloperAccordionShowcase.tsx';
 import {
   getAllRegisteredDeveloperProfiles,
+  getInitials,
   isDemoSandboxUser,
   type DeveloperShowcaseProfile,
 } from '../utils/developerProfiles.ts';
-import { saveLocalContract } from '../utils/localWorkflowStore.ts';
+import { getContractPartyNames, saveLocalContract } from '../utils/localWorkflowStore.ts';
 
 interface DeveloperProfile {
   id: string;
@@ -317,9 +318,34 @@ export function MarketplacePage({
   const [devCommitSha, setDevCommitSha] = useState('e84b2c1f90a84e27');
   const [submittedEvidenceStatus, setSubmittedEvidenceStatus] = useState<'IDLE' | 'ANALYZING' | 'PASS' | 'TRANSPARENT_FAIL'>('IDLE');
 
+  const [specInputError, setSpecInputError] = useState<string | null>(null);
+
+  const validateProjectPrompt = (raw: string): string | null => {
+    const trimmed = raw.trim();
+    if (!trimmed) {
+      return 'Please describe the software project you want to build.';
+    }
+    if (trimmed.length < 12) {
+      return 'Project description is too short. Please enter at least 12 characters (3+ words) describing your requirements.';
+    }
+    const words = trimmed.split(/\s+/).filter((w) => /[a-zA-Z]{2,}/.test(w));
+    if (words.length < 3) {
+      return 'Please enter at least 3 meaningful words (e.g., "Build an AI milestone verification API with PayPal escrow").';
+    }
+    if (/^(.)\1{6,}$/i.test(trimmed.replace(/\s+/g, ''))) {
+      return 'Please enter a valid software requirement instead of repeated characters.';
+    }
+    return null;
+  };
+
   // AI Requirement Engineering Generation
   const handleGenerateSpec = () => {
-    if (promptInput.trim().length < 8) return;
+    const validationErr = validateProjectPrompt(promptInput);
+    if (validationErr) {
+      setSpecInputError(validationErr);
+      return;
+    }
+    setSpecInputError(null);
     setIsGenerating(true);
 
     setTimeout(() => {
@@ -792,7 +818,10 @@ export function MarketplacePage({
                 <textarea
                   rows={4}
                   value={promptInput}
-                  onChange={(e) => setPromptInput(e.target.value)}
+                  onChange={(e) => {
+                    setPromptInput(e.target.value);
+                    if (specInputError) setSpecInputError(null);
+                  }}
                   placeholder={
                     clientMode === 'NON_TECH'
                       ? 'e.g. A marketplace where clients pre-authorize escrow holds in bank and developers get paid instantly when GitHub PR tests and security checks pass with zero disputes.'
@@ -801,16 +830,22 @@ export function MarketplacePage({
                   className="w-full p-4 rounded-2xl border border-[rgba(11,31,23,0.12)] bg-[#fdfdfc] text-xs sm:text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[#0b1f17] transition"
                 />
 
+                {specInputError && (
+                  <div className="p-3 rounded-xl bg-[#fdf2f2] border border-[#fca5a5] text-[#991b1b] text-xs font-semibold">
+                    ⚠️ {specInputError}
+                  </div>
+                )}
+
                 <div className="flex flex-wrap justify-between items-center gap-2">
                   <span className="text-[11px] text-[#6b7f75]">
-                    {promptInput.trim().length > 0 && promptInput.trim().length < 8
-                      ? '⚠️ Please enter at least 8 characters describing what you want to build.'
-                      : 'Gemini 2.5 Flash automatically decomposes requirements into acceptance criteria.'}
+                    {promptInput.trim().length > 0 && validateProjectPrompt(promptInput)
+                      ? `⚠️ ${validateProjectPrompt(promptInput)}`
+                      : 'Gemini 2.5 Flash automatically decomposes requirements into acceptance criteria (enter 3+ words).'}
                   </span>
                   <button
-                    disabled={isGenerating || promptInput.trim().length < 8}
+                    disabled={isGenerating || Boolean(validateProjectPrompt(promptInput))}
                     onClick={handleGenerateSpec}
-                    className="px-6 py-2.5 rounded-full bg-[#0b1f17] hover:bg-[#1a382c] disabled:opacity-50 text-white text-xs font-semibold transition shadow-sm flex items-center gap-2"
+                    className="px-6 py-2.5 rounded-full bg-[#0b1f17] hover:bg-[#1a382c] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold transition shadow-sm flex items-center gap-2"
                   >
                     {isGenerating ? (
                       <>
@@ -1019,16 +1054,16 @@ export function MarketplacePage({
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[rgba(11,31,23,0.06)] pb-4">
                 <div className="flex items-center gap-4">
                   <div className="w-14 h-14 rounded-2xl bg-[#0b1f17] text-white font-black text-xl flex items-center justify-center shadow-md">
-                    MC
+                    {getInitials(currentUser?.name || 'Developer')}
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <h2 className="text-xl font-bold text-[#0b1f17]">Marcus Chen</h2>
+                      <h2 className="text-xl font-bold text-[#0b1f17]">{currentUser?.name || 'Developer'}</h2>
                       <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#c8f542] text-[#0b1f17] font-bold">
-                        98/100 PROOF SCORE
+                        VERIFIED ENGINEER
                       </span>
                     </div>
-                    <p className="text-xs text-[#6b7f75]">Senior Systems &amp; Security Engineer · GitHub: @marcus-chen-dev · SLSA Level 2</p>
+                    <p className="text-xs text-[#6b7f75]">Software Delivery &amp; Verification Engineer · SLSA Level 2</p>
                   </div>
                 </div>
 
@@ -1072,11 +1107,11 @@ export function MarketplacePage({
                     <span>📋</span> <span>My Assigned Client Contracts</span>
                   </h2>
                   <p className="text-xs sm:text-sm text-[#3d5248]">
-                    Active software development projects created by Elena Vance and assigned to Marcus Chen.
+                    Active software development projects assigned to {currentUser?.name || 'you'}.
                   </p>
                 </div>
                 <span className="text-[11px] font-mono px-3 py-1 rounded-full bg-[#edf6f0] text-[#1c4b31] font-bold border border-[#a8d8b9]">
-                  {contracts?.length ?? 1} Projects Assigned
+                  {contracts?.length ?? 0} Projects Assigned
                 </span>
               </div>
 
@@ -1096,7 +1131,7 @@ export function MarketplacePage({
                       </div>
                       <p className="text-xs text-[#3d5248] leading-relaxed">{contract.description}</p>
                       <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono text-[#6b7f75]">
-                        <span>Client: <strong className="text-[#0b1f17]">Elena Vance</strong></span>
+                        <span>Client: <strong className="text-[#0b1f17]">{getContractPartyNames(contract.id)?.clientName || 'Client'}</strong></span>
                         <span>•</span>
                         <span>Milestones: <strong className="text-[#0b1f17]">{contract.milestones?.length || 2}</strong></span>
                         <span>•</span>

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from '../router/Router.tsx';
 import { IntelligenceControlRoomDashboard } from '../components/dashboard/IntelligenceControlRoomDashboard.tsx';
 import type { FinancialLedgerRow, ContractScheduleResponse, User, Contract } from '../types/domain.ts';
+import { isDemoSandboxUser } from '../utils/developerProfiles.ts';
 import { getContractPartyNames } from '../utils/localWorkflowStore.ts';
 
 interface DashboardPageProps {
@@ -35,12 +36,15 @@ export function DashboardPage({
   const [resetting, setResetting] = useState(false);
   const isClient = currentUser?.role === 'CLIENT';
   const isDev = currentUser?.role === 'DEVELOPER';
+  const isDemoUser = isDemoSandboxUser(currentUser);
 
   const activeContract =
     contracts.find((c) => c.id === selectedContractId) ?? contracts[0] ?? null;
   const partyNames = activeContract ? getContractPartyNames(activeContract.id) : null;
-  const contractorDisplayName = partyNames?.developerName ?? 'Marcus Chen';
-  const clientDisplayName = partyNames?.clientName ?? 'Elena Vance';
+  const contractorDisplayName =
+    partyNames?.developerName ?? (isDev ? currentUser?.name : isDemoUser ? 'Marcus Chen' : 'Assigned Developer');
+  const clientDisplayName =
+    partyNames?.clientName ?? (isClient ? currentUser?.name : isDemoUser ? 'Elena Vance' : 'Client');
 
   const handleReset = async () => {
     setResetting(true);
@@ -101,14 +105,16 @@ export function DashboardPage({
             </button>
           )}
 
-          <button
-            disabled={resetting}
-            onClick={handleReset}
-            title="Reset demo contract (contract_seed_01) to clean state for demo video recording"
-            className="px-3.5 py-2 rounded-full bg-white hover:bg-[#e9efe6] border border-[#0b1f17]/10 text-xs font-mono text-[#3d5248] hover:text-[#0b1f17] transition disabled:opacity-50 shadow-sm"
-          >
-            {resetting ? 'Resetting...' : '🔄 Reset Demo'}
-          </button>
+          {isDemoUser && (
+            <button
+              disabled={resetting}
+              onClick={handleReset}
+              title="Reset demo contract (contract_seed_01) to clean state for demo video recording"
+              className="px-3.5 py-2 rounded-full bg-white hover:bg-[#e9efe6] border border-[#0b1f17]/10 text-xs font-mono text-[#3d5248] hover:text-[#0b1f17] transition disabled:opacity-50 shadow-sm"
+            >
+              {resetting ? 'Resetting...' : '🔄 Reset Demo'}
+            </button>
+          )}
         </div>
       </div>
 

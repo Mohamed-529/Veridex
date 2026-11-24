@@ -172,9 +172,22 @@ export function CreateProjectModal({
     referenceWebsiteUrl?: string;
     githubRepoOrIssueUrl?: string;
   }) => {
-    setIsParsing(true);
     setParseNotice(null);
     setError(null);
+
+    if (payload.prompt !== undefined && !payload.fileName && !payload.rawText && !payload.content) {
+      const cleanPrompt = payload.prompt.trim();
+      const validWords = cleanPrompt.split(/\s+/).filter((w) => /[a-zA-Z]{2,}/.test(w));
+      if (cleanPrompt.length < 12 || validWords.length < 3 || /^(.)\1{6,}$/i.test(cleanPrompt.replace(/\s+/g, ''))) {
+        setParseNotice({
+          type: 'error',
+          message: '⚠️ Please describe your software project in at least 3 meaningful words (12+ characters).',
+        });
+        return;
+      }
+    }
+
+    setIsParsing(true);
 
     try {
       const res = await fetch('/api/v1/contracts/parse-spec', {
@@ -375,18 +388,32 @@ export function CreateProjectModal({
   // Submit to POST /api/v1/contracts
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim()) {
-      setError('Project title is required.');
+    const cleanTitle = title.trim();
+    if (!cleanTitle || cleanTitle.length < 5 || !/[a-zA-Z]{2,}/.test(cleanTitle)) {
+      setError('Project title must be at least 5 characters with valid words.');
+      return;
+    }
+
+    if (figmaUrl.trim() && !/^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(figmaUrl.trim())) {
+      setError('Figma URL must be a valid https:// or http:// link.');
+      return;
+    }
+    if (referenceWebsiteUrl.trim() && !/^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(referenceWebsiteUrl.trim())) {
+      setError('Reference Website URL must be a valid https:// or http:// link.');
+      return;
+    }
+    if (githubRepoOrIssueUrl.trim() && !/^https?:\/\/(www\.)?github\.com\/[^\s]+$/i.test(githubRepoOrIssueUrl.trim())) {
+      setError('GitHub Target URL must be a valid https://github.com/... link.');
       return;
     }
 
     for (let i = 0; i < milestones.length; i++) {
-      if (!milestones[i].title.trim()) {
-        setError(`Milestone #${i + 1} requires a title.`);
+      if (!milestones[i].title.trim() || milestones[i].title.trim().length < 3) {
+        setError(`Milestone #${i + 1} requires a valid title (at least 3 characters).`);
         return;
       }
-      if (milestones[i].agreedAmount <= 0) {
-        setError(`Milestone #${i + 1} amount must be greater than $0.`);
+      if (!Number.isFinite(milestones[i].agreedAmount) || milestones[i].agreedAmount < 10 || milestones[i].agreedAmount > 1000000) {
+        setError(`Milestone #${i + 1} amount must be between $10 and $1,000,000 USD.`);
         return;
       }
     }
@@ -750,7 +777,7 @@ export function CreateProjectModal({
         </div>
 
         {/* REVIEW & CUSTOMIZE STRUCTURED CONTRACT FORM */}
-        <form onSubmit={handleSubmit} className="p-6 pt-2 space-y-4 text-xs">
+        <form onSubmit={handleSubmit} noValidate className="p-6 pt-2 space-y-4 text-xs">
           {error && (
             <div className="p-3 rounded-2xl bg-[#fdf2f2] border border-[#f3c2c2] text-[#a62b2b]">
               {error}

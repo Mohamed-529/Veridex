@@ -3,6 +3,8 @@ import { useNavigate } from '../../router/Router.tsx';
 import type { Contract, User } from '../../types/domain.ts';
 import { GlowRingButton } from '../ui/GlowRingButton.tsx';
 import { ClientStepPath } from './ClientStepPath.tsx';
+import { getInitials } from '../../utils/developerProfiles.ts';
+import { getContractPartyNames } from '../../utils/localWorkflowStore.ts';
 
 interface ClientWelcomeHomeProps {
   currentUser: User | null;
@@ -30,6 +32,10 @@ export function ClientWelcomeHome({
 
   const activeContract =
     contracts.find((c) => c.id === selectedContractId) ?? contracts[0] ?? null;
+
+  const partyNames = activeContract ? getContractPartyNames(activeContract.id) : null;
+  const assignedDevName = partyNames?.developerName || 'Assigned Developer';
+  const assignedDevInitials = getInitials(assignedDevName);
 
   const projectTitle = activeContract?.title ?? '';
   const totalBudget = activeContract?.totalBudgetCents ?? 0;
@@ -170,7 +176,7 @@ export function ClientWelcomeHome({
                     </div>
 
                     <div className="flex items-center justify-between pt-1 text-[10px] text-[#59636e]">
-                      <span>Built by Marcus Chen</span>
+                      <span>Built by {assignedDevName}</span>
                       <span className="font-bold text-[#1f883d]">Step 1 of {milestoneCount}</span>
                     </div>
                   </>
@@ -229,10 +235,10 @@ export function ClientWelcomeHome({
               {/* Developer Assigned Pill */}
               <div className="flex items-center gap-3 p-3.5 rounded-2xl bg-[#f6f8fa] border border-[#eaeef2]">
                 <div className="w-10 h-10 rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center shrink-0">
-                  MC
+                  {assignedDevInitials}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <div className="text-sm font-semibold text-[#0b1f17]">Marcus Chen</div>
+                  <div className="text-sm font-semibold text-[#0b1f17]">{assignedDevName}</div>
                   <div className="text-xs text-[#59636e]">Your assigned developer &bull; Working on Step 1</div>
                 </div>
                 <span className="px-2.5 py-1 rounded-full bg-white border border-[#d0d7de] text-[11px] font-semibold text-[#1f883d] shrink-0">

@@ -141,6 +141,7 @@ export function ReviewsPage({
       : ''
   );
   const [submitValidationError, setSubmitValidationError] = useState<string | null>(null);
+  const [reviewValidationError, setReviewValidationError] = useState<string | null>(null);
 
   const latestSub = reviewDetails?.latestSubmission;
   const latestEval = reviewDetails?.latestEvaluation;
@@ -168,6 +169,13 @@ export function ReviewsPage({
     latestTx?.status === 'SIMULATED_AUTHORIZED' ||
     reviewDetails?.milestone.paymentStatus === 'AUTHORIZED';
 
+  const isOrderCreated =
+    isAuthorized ||
+    isCaptured ||
+    latestTx?.status === 'ORDER_CREATED' ||
+    latestTx?.status === 'SIMULATED_ORDER_CREATED' ||
+    reviewDetails?.milestone.paymentStatus === 'ORDER_CREATED';
+
   const isDeveloper = currentUser?.role === 'DEVELOPER';
 
   // Compute stage progression flags
@@ -176,7 +184,7 @@ export function ReviewsPage({
   const isStage3Complete = isApprovedByHuman;
   const isStage4Complete = isCaptured;
 
-  // Auto-advance spotlight stage as progression occurs
+  // Auto-advance spotlight stage on initial page mount or milestone switch
   useEffect(() => {
     if (isStage4Complete) {
       setActiveStage(4);
@@ -189,7 +197,7 @@ export function ReviewsPage({
     } else {
       setActiveStage(1);
     }
-  }, [isStage1Complete, isStage2Complete, isStage3Complete, isStage4Complete, isAuthorized]);
+  }, [reviewDetails?.milestone.id, currentUser?.id]);
 
   const handleCustomSubmit = async () => {
     setSubmitValidationError(null);
@@ -201,9 +209,37 @@ export function ReviewsPage({
     }
     if (intakeMode === 'CUSTOM' || !isDemoUser) {
       const trimmedRepo = customRepo.trim();
-      if (!trimmedRepo || !/github\.com\/[^/\s]+\/[^/\s]+/i.test(trimmedRepo)) {
+      if (!trimmedRepo || !/^https?:\/\/(www\.)?github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/?$/i.test(trimmedRepo)) {
         setSubmitValidationError(
           'Please enter a valid GitHub Repository URL (e.g. https://github.com/owner/repository).'
+        );
+        return;
+      }
+      if (customPr.trim() && !/^https?:\/\/(www\.)?github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/pull\/\d+\/?$/i.test(customPr.trim())) {
+        setSubmitValidationError(
+          'Pull Request URL must be a valid GitHub PR link (e.g. https://github.com/owner/repo/pull/1).'
+        );
+        return;
+      }
+      if (customCommit.trim() && !/^[a-fA-F0-9]{7,40}$/.test(customCommit.trim())) {
+        setSubmitValidationError(
+          'Commit SHA must be a valid 7 to 40 character hexadecimal Git commit hash (e.g. a1b2c3d4).'
+        );
+        return;
+      }
+      if (!Number.isFinite(customTotalTests) || customTotalTests < 1 || customTotalTests > 100000) {
+        setSubmitValidationError('Total CI tests must be at least 1.');
+        return;
+      }
+      if (!Number.isFinite(customPassedTests) || customPassedTests < 0 || customPassedTests > customTotalTests) {
+        setSubmitValidationError(
+          `Invalid CI test counts: Passed tests (${customPassedTests}) cannot be negative or exceed Total tests (${customTotalTests}).`
+        );
+        return;
+      }
+      if (!Number.isFinite(customCoverage) || customCoverage < 0 || customCoverage > 100) {
+        setSubmitValidationError(
+          `Invalid test coverage (${customCoverage}%): Coverage must be between 0% and 100%.`
         );
         return;
       }
@@ -222,6 +258,37 @@ export function ReviewsPage({
       await onSubmitDemoEvidence();
     }
     setActiveStage(2);
+  };
+
+  const handleValidatedReviewAction = async (
+    action: 'approve' | 'reject' | 'request-changes'
+  ) => {
+    setReviewValidationError(null);
+    const cleanRationale = justification.trim();
+    if (cleanRationale.length < 8 || cleanRationale.split(/\s+/).filter((w) => /[a-zA-Z]{2,}/.test(w)).length < 2) {
+      setReviewValidationError(
+        'Please enter a clear Fiduciary Justification (at least 2 words / 8+ characters) explaining your decision.'
+      );
+      return;
+    }
+    if (action === 'approve') {
+      const maxCapCents =
+        policy?.permittedAmountCents ?? reviewDetails?.milestone.agreedAmountCents ?? 250000;
+      if (!Number.isFinite(approvedAmountCentsInput) || approvedAmountCentsInput <= 0) {
+        setReviewValidationError('Disbursement amount must be greater than 0 cents.');
+        return;
+      }
+      if (approvedAmountCentsInput > maxCapCents) {
+        setReviewValidationError(
+          `Disbursement amount (${formatUsdCents(approvedAmountCentsInput)}) cannot exceed the Permitted Disbursement Cap (${formatUsdCents(maxCapCents)}).`
+        );
+        return;
+      }
+    }
+    await onReviewAction(action);
+    if (action === 'approve') {
+      setActiveStage(4);
+    }
   };
 
   // Steppers tailored by role
@@ -366,7 +433,9 @@ export function ReviewsPage({
               isDeveloper ? 'bg-[#e0e7ff] text-[#2563eb]' : 'bg-[#e9efe6] text-[#2f7a50]'
             }`}
           >
-            {isDeveloper ? '👨‍💻 MARCUS CHEN (DEVELOPER)' : '👩‍💼 ELENA VANCE (CLIENT)'}
+            {isDeveloper
+              ? `👨‍💻 ${(currentUser?.name || realDeveloperName).toUpperCase()} (DEVELOPER)`
+              : `👩‍💼 ${(currentUser?.name || realClientName).toUpperCase()} (CLIENT)`}
           </span>
         </div>
       </div>
@@ -382,8 +451,8 @@ export function ReviewsPage({
               }`}
             >
               {isDeveloper
-                ? 'Developer Delivery & Payout Workbench · Marcus Chen'
-                : 'Client Fiduciary Inspection & Settlement Vault · Elena Vance'}
+                ? `Developer Delivery & Payout Workbench · ${currentUser?.name || realDeveloperName}`
+                : `Client Fiduciary Inspection & Settlement Vault · ${currentUser?.name || realClientName}`}
             </span>
           </div>
           <h1 className="text-2xl sm:text-3xl text-[#0b1f17] tracking-tight font-normal">
@@ -391,8 +460,8 @@ export function ReviewsPage({
           </h1>
           <p className="text-xs text-[#3d5248] mt-1 max-w-2xl leading-relaxed">
             {isDeveloper
-              ? 'Submit real repository deliverables (e.g. Flight Booking System), trigger multi-agent AI verification, and monitor escrow payout release.'
-              : 'Inspect software delivered by Marcus Chen (Developer), verify AI consensus risk scores, approve milestone payout caps, and release PayPal pre-authorized escrow holds.'}
+              ? 'Submit real repository deliverables, trigger multi-agent AI verification, and monitor escrow payout release.'
+              : `Inspect software delivered by ${realDeveloperName} (Developer), verify AI consensus risk scores, approve milestone payout caps, and release PayPal pre-authorized escrow holds.`}
           </p>
         </div>
 
@@ -1281,6 +1350,11 @@ export function ReviewsPage({
                       </div>
                     ) : (
                       <div className="space-y-3 p-4 rounded-2xl bg-white border border-[rgba(11,31,23,0.08)]">
+                        {reviewValidationError && (
+                          <div className="p-3 rounded-xl bg-[#fdf2f2] border border-[#fca5a5] text-[#991b1b] text-xs font-semibold">
+                            ⚠️ {reviewValidationError}
+                          </div>
+                        )}
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <div>
                             <label className="text-[11px] text-[#6b7f75] block mb-1">
@@ -1289,7 +1363,10 @@ export function ReviewsPage({
                             <input
                               type="number"
                               value={approvedAmountCentsInput}
-                              onChange={(e) => setApprovedAmountCentsInput(Number(e.target.value))}
+                              onChange={(e) => {
+                                setApprovedAmountCentsInput(Number(e.target.value));
+                                if (reviewValidationError) setReviewValidationError(null);
+                              }}
                               className="w-full px-3 py-2 rounded-xl bg-[#f6f5f0] border border-[rgba(11,31,23,0.12)] text-[#0b1f17] text-xs font-mono outline-none focus:border-[#10b981]"
                             />
                           </div>
@@ -1300,8 +1377,11 @@ export function ReviewsPage({
                             <input
                               type="text"
                               value={justification}
-                              onChange={(e) => setJustification(e.target.value)}
-                              placeholder="Document rationale..."
+                              onChange={(e) => {
+                                setJustification(e.target.value);
+                                if (reviewValidationError) setReviewValidationError(null);
+                              }}
+                              placeholder="Document rationale (at least 2 words)..."
                               className="w-full px-3 py-2 rounded-xl bg-[#f6f5f0] border border-[rgba(11,31,23,0.12)] text-[#0b1f17] text-xs outline-none focus:border-[#10b981]"
                             />
                           </div>
@@ -1310,16 +1390,13 @@ export function ReviewsPage({
                         <div className="flex items-center gap-2 pt-2">
                           <button
                             disabled={loading || latestEval?.arbitratorRecommendation.recommendedOutcome === 'FAIL'}
-                            onClick={() => {
-                              void onReviewAction('approve');
-                              setActiveStage(4);
-                            }}
+                            onClick={() => void handleValidatedReviewAction('approve')}
                             title={
                               latestEval?.arbitratorRecommendation.recommendedOutcome === 'FAIL'
                                 ? 'Cannot approve payout when repository scope fails acceptance criteria ($0.00 permitted)'
                                 : undefined
                             }
-                            className="px-5 py-2.5 rounded-full bg-[#0b1f17] hover:bg-[#1a382c] font-semibold text-white text-xs transition disabled:opacity-40 disabled:cursor-not-allowed"
+                            className="px-5 py-2.5 rounded-full bg-[#0b1f17] hover:bg-[#1a382c] font-semibold text-white text-xs transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                           >
                             {latestEval?.arbitratorRecommendation.recommendedOutcome === 'FAIL'
                               ? '🔒 Payout Blocked (Scope Mismatch)'
@@ -1327,14 +1404,14 @@ export function ReviewsPage({
                           </button>
                           <button
                             disabled={loading}
-                            onClick={() => void onReviewAction('request-changes')}
+                            onClick={() => void handleValidatedReviewAction('request-changes')}
                             className="px-4 py-2.5 rounded-full bg-[#fbf7ed] hover:bg-[#f5edd4] border border-[#e8dcb8] font-medium text-[#8a681c] text-xs transition disabled:opacity-40 cursor-pointer"
                           >
                             Revise
                           </button>
                           <button
                             disabled={loading}
-                            onClick={() => void onReviewAction('reject')}
+                            onClick={() => void handleValidatedReviewAction('reject')}
                             className="px-4 py-2.5 rounded-full bg-[#fdf2f2] hover:bg-[#fbe4e4] border border-[#f3c2c2] font-medium text-[#a62b2b] text-xs transition disabled:opacity-40 cursor-pointer"
                           >
                             Reject
@@ -1349,15 +1426,19 @@ export function ReviewsPage({
                 <div className="pt-4 border-t border-[rgba(11,31,23,0.08)] flex items-center justify-between">
                   <button
                     onClick={() => setActiveStage(2)}
-                    className="text-xs text-[#6b7f75] hover:text-[#0b1f17] font-medium"
+                    className="text-xs text-[#6b7f75] hover:text-[#0b1f17] font-medium cursor-pointer"
                   >
                     ← Back to AI Consensus
                   </button>
                   <button
-                    onClick={() => setActiveStage(4)}
-                    className="px-6 py-2.5 rounded-full bg-[#0b1f17] hover:bg-[#1a382c] text-white text-xs font-semibold shadow-md transition flex items-center gap-2 group"
+                    disabled={!isStage3Complete}
+                    onClick={() => {
+                      if (isStage3Complete) setActiveStage(4);
+                    }}
+                    title={!isStage3Complete ? 'Client approval is required in Stage 3 before proceeding to PayPal Settlement' : undefined}
+                    className="px-6 py-2.5 rounded-full bg-[#0b1f17] hover:bg-[#1a382c] disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold shadow-md transition flex items-center gap-2 group cursor-pointer"
                   >
-                    <span>{isDeveloper ? 'View Escrow Protection' : 'Proceed to Settlement Vault'}</span>
+                    <span>{!isStage3Complete ? '🔒 Awaiting Stage 3 Approval' : isDeveloper ? 'View Escrow Protection' : 'Proceed to Settlement Vault'}</span>
                     <span className="group-hover:translate-x-0.5 transition-transform">→</span>
                   </button>
                 </div>
@@ -1523,25 +1604,40 @@ export function ReviewsPage({
 
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                         <button
-                          disabled={loading}
+                          disabled={loading || !isApprovedByHuman || isOrderCreated}
                           onClick={() => void onPayPalAction('order')}
-                          className="px-3.5 py-2.5 rounded-full bg-[#f6f5f0] hover:bg-[#ecebe4] text-[#0b1f17] text-xs font-medium border border-[rgba(11,31,23,0.12)] transition disabled:opacity-50"
+                          className={`px-3.5 py-2.5 rounded-full text-xs font-medium border transition disabled:opacity-50 disabled:cursor-not-allowed ${
+                            isOrderCreated
+                              ? 'bg-[#edf6f0] text-[#1c4b31] border-[#a8d8b9]'
+                              : 'bg-[#f6f5f0] hover:bg-[#ecebe4] text-[#0b1f17] border-[rgba(11,31,23,0.12)] cursor-pointer'
+                          }`}
                         >
-                          1. Create Order (AUTHORIZE)
+                          {isOrderCreated ? '✓ 1. Order Created' : '1. Create Order (AUTHORIZE)'}
                         </button>
                         <button
-                          disabled={loading}
+                          disabled={loading || !isOrderCreated || isAuthorized || isCaptured}
                           onClick={() => void onPayPalAction('authorize')}
-                          className="px-3.5 py-2.5 rounded-full bg-[#fbf7ed] hover:bg-[#f5edd4] border border-[#e8dcb8] text-[#8a681c] text-xs font-medium transition disabled:opacity-50"
+                          title={!isOrderCreated ? 'Click Step 1 (Create Order) first' : undefined}
+                          className={`px-3.5 py-2.5 rounded-full border text-xs font-medium transition disabled:opacity-50 disabled:cursor-not-allowed ${
+                            isAuthorized || isCaptured
+                              ? 'bg-[#edf6f0] text-[#1c4b31] border-[#a8d8b9]'
+                              : 'bg-[#fbf7ed] hover:bg-[#f5edd4] border-[#e8dcb8] text-[#8a681c] cursor-pointer'
+                          }`}
                         >
-                          2. Authorize Hold (29 Days)
+                          {isAuthorized || isCaptured
+                            ? '✓ 2. Hold Authorized (29d)'
+                            : !isOrderCreated
+                            ? '🔒 2. Create Order First'
+                            : '2. Authorize Hold (29 Days)'}
                         </button>
                         <button
-                          disabled={loading || !isApprovedByHuman || isCaptured}
+                          disabled={loading || !isApprovedByHuman || !isAuthorized || isCaptured}
                           onClick={() => void onPayPalAction('capture')}
                           title={
                             !isApprovedByHuman
                               ? 'Human client approval in Stage 3 is required before capturing payment'
+                              : !isAuthorized
+                              ? 'Click Step 2 (Authorize Hold) before capturing settlement'
                               : undefined
                           }
                           className={`px-3.5 py-2.5 rounded-full text-xs font-bold transition shadow-sm disabled:opacity-45 disabled:cursor-not-allowed ${
@@ -1549,13 +1645,15 @@ export function ReviewsPage({
                               ? 'bg-[#edf6f0] text-[#1c4b31] border border-[#a8d8b9]'
                               : isAuthorized && isApprovedByHuman
                               ? 'bg-[#059669] hover:bg-[#047857] text-white shadow-md cursor-pointer'
-                              : 'bg-[#0F172A] hover:bg-[#1E293B] text-white cursor-pointer'
+                              : 'bg-[#0F172A] hover:bg-[#1E293B] text-white'
                           }`}
                         >
                           {isCaptured
-                            ? '✓ Funds Released'
+                            ? '✓ 3. Funds Released'
                             : !isApprovedByHuman
-                            ? '3. Approve in Stage 3 First'
+                            ? '🔒 3. Approve in Stage 3 First'
+                            : !isAuthorized
+                            ? '🔒 3. Authorize Hold First'
                             : '3. Capture Settlement & Release Funds →'}
                         </button>
                       </div>
