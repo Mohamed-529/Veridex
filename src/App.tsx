@@ -938,7 +938,18 @@ function AppContent() {
     const base = reviewDetails ?? buildDefaultReviewDetails(selectedMilestoneId, selectedContractId);
     const agreedCents = base.milestone.agreedAmountCents || 250000;
     const localSavedSub = getLocalMilestoneState(selectedContractId, selectedMilestoneId)?.submission;
-    const sub: EvidenceSubmission = overrideSub ?? base.latestSubmission ?? localSavedSub ?? {
+    const actualSub = overrideSub ?? base.latestSubmission ?? localSavedSub;
+
+    if (!actualSub && !isDemoSandboxUser(currentUser)) {
+      setStatusBanner({
+        type: 'error',
+        message: 'Cannot run Tri-Agent AI Evaluation until the Developer submits a GitHub repository in Stage 1.',
+      });
+      setLoading(false);
+      return;
+    }
+
+    const sub: EvidenceSubmission = actualSub ?? {
       id: `sub_${Date.now()}`,
       milestoneId: selectedMilestoneId,
       attemptNumber: 1,

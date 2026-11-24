@@ -4,6 +4,8 @@ import { AiDecisionInspectorModal } from '../components/dashboard/AiDecisionInsp
 import { TriAgentHoverList } from '../components/reviews/TriAgentHoverList.tsx';
 import { DeliveryFileTree } from '../components/reviews/DeliveryFileTree.tsx';
 import { SettlementReceiptPrinter } from '../components/reviews/SettlementReceiptPrinter.tsx';
+import { isDemoSandboxUser } from '../utils/developerProfiles.ts';
+import { acceptLocalContract, getContractPartyNames } from '../utils/localWorkflowStore.ts';
 import type {
   MilestoneReviewDetails,
   PayPalTransactionRecord,
@@ -90,8 +92,19 @@ export function ReviewsPage({
   const [isInspectorOpen, setIsInspectorOpen] = useState(false);
   const [activeStage, setActiveStage] = useState<1 | 2 | 3 | 4>(1);
 
+  const isDemoUser = isDemoSandboxUser(currentUser);
   const activeContract =
     contracts?.find((c) => c.id === selectedContractId) ?? contracts?.[0] ?? null;
+
+  const partyNames = activeContract ? getContractPartyNames(activeContract.id) : null;
+  const realClientName =
+    partyNames?.clientName ||
+    (currentUser?.role === 'CLIENT' ? currentUser.name : 'Client');
+  const realDeveloperName =
+    partyNames?.developerName ||
+    (currentUser?.role === 'DEVELOPER' ? currentUser.name : 'Assigned Developer');
+
+  const [devAcceptedLocal, setDevAcceptedLocal] = useState(false);
 
   const milestonesList =
     activeContract?.milestones && activeContract.milestones.length > 0
@@ -99,25 +112,43 @@ export function ReviewsPage({
           id: m.id,
           label: `${m.title} (${m.status})`,
         }))
-      : [
+      : isDemoUser
+      ? [
           { id: 'ms_seed_01', label: 'Milestone 1 · Core Deliverable (Active)' },
           { id: 'ms_seed_02', label: 'Milestone 2 · Settlement Policy Engine (Case B)' },
           { id: 'ms_seed_03', label: 'Milestone 3 · Audit Replay & Security' },
-        ];
+        ]
+      : [];
 
-  // Custom Evidence Ingestion State (e.g. Flight Booking System or custom repo)
+  // Custom Evidence Ingestion State (starts completely blank for registered users — zero seed defaults!)
   const [intakeMode, setIntakeMode] = useState<'CUSTOM' | 'PRESET'>('CUSTOM');
-  const [customRepo, setCustomRepo] = useState('https://github.com/Mohamed-529/flight-booking-system');
+  const [customRepo, setCustomRepo] = useState(() =>
+    isDemoUser ? 'https://github.com/Mohamed-529/flight-booking-system' : ''
+  );
   const [customBranch, setCustomBranch] = useState('main');
-  const [customCommit, setCustomCommit] = useState('7c4e21a93d8b1f52');
-  const [customPr, setCustomPr] = useState('https://github.com/Mohamed-529/flight-booking-system/pull/1');
-  const [customPassedTests, setCustomPassedTests] = useState(48);
-  const [customTotalTests, setCustomTotalTests] = useState(48);
-  const [customCoverage, setCustomCoverage] = useState(94.5);
-  const [customNotes, setCustomNotes] = useState('Flight booking seat selection, itinerary state, and PayPal authorization integrated with 100% test pass.');
+  const [customCommit, setCustomCommit] = useState(() =>
+    isDemoUser ? '7c4e21a93d8b1f52' : ''
+  );
+  const [customPr, setCustomPr] = useState(() =>
+    isDemoUser ? 'https://github.com/Mohamed-529/flight-booking-system/pull/1' : ''
+  );
+  const [customPassedTests, setCustomPassedTests] = useState(64);
+  const [customTotalTests, setCustomTotalTests] = useState(64);
+  const [customCoverage, setCustomCoverage] = useState(91.5);
+  const [customNotes, setCustomNotes] = useState(() =>
+    isDemoUser
+      ? 'Flight booking seat selection, itinerary state, and PayPal authorization integrated with 100% test pass.'
+      : ''
+  );
+  const [submitValidationError, setSubmitValidationError] = useState<string | null>(null);
 
   const latestSub = reviewDetails?.latestSubmission;
   const latestEval = reviewDetails?.latestEvaluation;
+  const isContractAccepted =
+    isDemoUser ||
+    devAcceptedLocal ||
+    Boolean(partyNames?.developerAccepted) ||
+    Boolean(latestSub);
   const policy = reviewDetails?.policyCalculation;
   const latestTx = paypalTransactions[0] ?? null;
 
@@ -161,16 +192,31 @@ export function ReviewsPage({
   }, [isStage1Complete, isStage2Complete, isStage3Complete, isStage4Complete, isAuthorized]);
 
   const handleCustomSubmit = async () => {
-    if (intakeMode === 'CUSTOM') {
+    setSubmitValidationError(null);
+    if (!isContractAccepted && activeContract) {
+      setSubmitValidationError(
+        'Please click "Accept Contract & Start" first before submitting delivery evidence.'
+      );
+      return;
+    }
+    if (intakeMode === 'CUSTOM' || !isDemoUser) {
+      const trimmedRepo = customRepo.trim();
+      if (!trimmedRepo || !/github\.com\/[^/\s]+\/[^/\s]+/i.test(trimmedRepo)) {
+        setSubmitValidationError(
+          'Please enter a valid GitHub Repository URL (e.g. https://github.com/owner/repository).'
+        );
+        return;
+      }
       await onSubmitDemoEvidence({
-        repoUrl: customRepo,
-        branch: customBranch,
-        commitSha: customCommit,
-        prUrl: customPr,
+        repoUrl: trimmedRepo,
+        branch: customBranch.trim() || 'main',
+        commitSha: customCommit.trim() || 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678',
+        prUrl: customPr.trim() || `${trimmedRepo.replace(/\/$/, '')}/pull/1`,
         passedTests: customPassedTests,
         totalTests: customTotalTests,
         coveragePct: customCoverage,
-        developerNotes: customNotes,
+        developerNotes:
+          customNotes.trim() || `Submitted repository ${trimmedRepo} for milestone verification.`,
       });
     } else {
       await onSubmitDemoEvidence();
@@ -274,6 +320,33 @@ export function ReviewsPage({
   ];
 
   const currentStages = isDeveloper ? developerStages : clientStages;
+
+  if (!isDemoUser && !activeContract) {
+    return (
+      <div className="p-8 sm:p-12 rounded-3xl bg-white border border-[rgba(11,31,23,0.08)] shadow-sm text-center space-y-4 max-w-2xl mx-auto my-8">
+        <div className="text-4xl">📋</div>
+        <h2 className="text-lg sm:text-xl font-bold text-[#0b1f17]">
+          {isDeveloper
+            ? 'No Assigned Contract Yet'
+            : 'No Active Contract Created Yet'}
+        </h2>
+        <p className="text-xs sm:text-sm text-[#3d5248] max-w-md mx-auto leading-relaxed">
+          {isDeveloper
+            ? 'Once a client hires you and binds an escrow contract, your milestone delivery & verification workbench will unlock here.'
+            : 'Create a project specification and assign a developer in the Developer Directory first to unlock milestone verification and escrow settlement.'}
+        </p>
+        <div className="pt-2">
+          <button
+            type="button"
+            onClick={() => navigate(isDeveloper ? '/' : '/marketplace')}
+            className="px-6 py-2.5 rounded-full bg-[#0b1f17] hover:bg-[#1a382c] text-white text-xs font-semibold transition cursor-pointer"
+          >
+            {isDeveloper ? 'Go to Developer Home →' : 'Go to Developer Directory →'}
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 font-sans pb-12">
@@ -381,23 +454,42 @@ export function ReviewsPage({
         )}
       </div>
 
-      {/* 1. TOP ANIMATED PIPELINE STEPPER */}
+      {/* 1. TOP ANIMATED PIPELINE STEPPER (Strictly Gated: Next Stage Unlocks Only After Previous Stage Completes) */}
       <div className="p-4 sm:p-5 rounded-3xl bg-white border border-[rgba(11,31,23,0.08)] shadow-[0_4px_24px_-4px_rgba(11,31,23,0.05)]">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 relative">
           {currentStages.map((stage) => {
             const isActive = activeStage === stage.id;
+            const isStageLocked =
+              (stage.id === 2 && !isStage1Complete) ||
+              (stage.id === 3 && !isStage2Complete) ||
+              (stage.id === 4 && !isStage3Complete);
             return (
               <button
                 key={stage.id}
-                onClick={() => setActiveStage(stage.id)}
+                type="button"
+                disabled={isStageLocked}
+                onClick={() => {
+                  if (!isStageLocked) setActiveStage(stage.id);
+                }}
+                title={
+                  isStageLocked
+                    ? stage.id === 2
+                      ? 'Locked until Developer submits code deliverables in Stage 1'
+                      : stage.id === 3
+                      ? 'Locked until Tri-Agent AI evaluation completes in Stage 2'
+                      : 'Locked until Client approves payout in Stage 3'
+                    : undefined
+                }
                 className={`text-left p-3.5 rounded-2xl transition-all relative z-10 border ${
-                  isActive
+                  isStageLocked
+                    ? 'bg-[#f8fafc] border-[rgba(11,31,23,0.06)] opacity-50 cursor-not-allowed'
+                    : isActive
                     ? isDeveloper
-                      ? 'bg-[#f0f4ff] border-[#2563eb] shadow-sm'
-                      : 'bg-[#f6f5f0] border-[#0b1f17] shadow-sm'
+                      ? 'bg-[#f0f4ff] border-[#2563eb] shadow-sm cursor-pointer'
+                      : 'bg-[#f6f5f0] border-[#0b1f17] shadow-sm cursor-pointer'
                     : stage.isComplete
-                    ? 'bg-white hover:bg-[#faf9f5] border-[rgba(16,185,129,0.3)]'
-                    : 'bg-white hover:bg-[#faf9f5] border-[rgba(11,31,23,0.08)] opacity-80'
+                    ? 'bg-white hover:bg-[#faf9f5] border-[rgba(16,185,129,0.3)] cursor-pointer'
+                    : 'bg-white hover:bg-[#faf9f5] border-[rgba(11,31,23,0.08)] opacity-85 cursor-pointer'
                 }`}
               >
                 <div className="flex items-center justify-between mb-2">
@@ -412,7 +504,7 @@ export function ReviewsPage({
                         : 'bg-[#f6f5f0] text-[#6b7f75]'
                     }`}
                   >
-                    {stage.isComplete ? '✓' : stage.number}
+                    {stage.isComplete ? '✓' : isStageLocked ? '🔒' : stage.number}
                   </span>
                   <span
                     className={`text-[10px] font-mono px-2 py-0.5 rounded-full font-medium ${
@@ -425,7 +517,7 @@ export function ReviewsPage({
                         : 'bg-[#f6f5f0] text-[#6b7f75]'
                     }`}
                   >
-                    {stage.isComplete ? 'COMPLETED' : isActive ? 'ACTIVE' : `STEP ${stage.number}`}
+                    {stage.isComplete ? 'COMPLETED' : isStageLocked ? 'LOCKED' : isActive ? 'ACTIVE' : `STEP ${stage.number}`}
                   </span>
                 </div>
 
@@ -470,8 +562,8 @@ export function ReviewsPage({
                       </h2>
                       <p className="text-[11px] text-[#6b7f75]">
                         {isDeveloper
-                          ? 'Ingest your custom repository (e.g. Flight Booking System), pull request status, and test telemetry.'
-                          : 'Inspect git deliverables submitted by Marcus Chen (Developer) prior to escrow release.'}
+                          ? 'Ingest your GitHub repository, pull request status, and test telemetry.'
+                          : `Inspect git deliverables submitted by ${realDeveloperName} (Developer) prior to escrow release.`}
                       </p>
                     </div>
                   </div>
@@ -483,35 +575,67 @@ export function ReviewsPage({
                 {/* DEVELOPER CUSTOM INGESTION INTERFACE */}
                 {isDeveloper && (
                   <div className="space-y-4">
-                    <div className="flex items-center justify-between border-b border-[rgba(11,31,23,0.08)] pb-2.5">
-                      <span className="text-xs font-semibold text-[#0b1f17]">
-                        Select Delivery Input Mode:
-                      </span>
-                      <div className="flex items-center gap-2">
+                    {!isContractAccepted && activeContract && (
+                      <div className="p-4 rounded-2xl bg-[#fffbeb] border-2 border-[#f59e0b] text-[#92400e] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="text-xs space-y-0.5">
+                          <div className="font-bold">
+                            📥 Incoming Contract Request from {realClientName}: &quot;{activeContract.title}&quot;
+                          </div>
+                          <div>
+                            Please accept the contract first to unlock GitHub repository submission for Milestone 1.
+                          </div>
+                        </div>
                         <button
                           type="button"
-                          onClick={() => setIntakeMode('CUSTOM')}
-                          className={`px-3 py-1 rounded-full text-xs font-medium transition ${
-                            intakeMode === 'CUSTOM'
-                              ? 'bg-[#2563eb] text-white shadow-sm'
-                              : 'bg-[#f6f5f0] text-[#6b7f75] hover:text-[#0b1f17]'
-                          }`}
+                          onClick={() => {
+                            acceptLocalContract(activeContract.id);
+                            setDevAcceptedLocal(true);
+                            setSubmitValidationError(null);
+                          }}
+                          className="px-5 py-2 rounded-full bg-[#059669] hover:bg-[#047857] text-white text-xs font-bold shadow-sm transition shrink-0 cursor-pointer"
                         >
-                          🔗 Custom GitHub Repo (Real App)
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setIntakeMode('PRESET')}
-                          className={`px-3 py-1 rounded-full text-xs font-medium transition ${
-                            intakeMode === 'PRESET'
-                              ? 'bg-[#2563eb] text-white shadow-sm'
-                              : 'bg-[#f6f5f0] text-[#6b7f75] hover:text-[#0b1f17]'
-                          }`}
-                        >
-                          ⚡ Quick Demo Preset
+                          ✓ Accept Contract &amp; Start
                         </button>
                       </div>
-                    </div>
+                    )}
+
+                    {submitValidationError && (
+                      <div className="p-3.5 rounded-xl bg-[#fdf2f2] border border-[#fca5a5] text-[#991b1b] text-xs font-semibold">
+                        ⚠️ {submitValidationError}
+                      </div>
+                    )}
+
+                    {isDemoUser && (
+                      <div className="flex items-center justify-between border-b border-[rgba(11,31,23,0.08)] pb-2.5">
+                        <span className="text-xs font-semibold text-[#0b1f17]">
+                          Select Delivery Input Mode:
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setIntakeMode('CUSTOM')}
+                            className={`px-3 py-1 rounded-full text-xs font-medium transition ${
+                              intakeMode === 'CUSTOM'
+                                ? 'bg-[#2563eb] text-white shadow-sm'
+                                : 'bg-[#f6f5f0] text-[#6b7f75] hover:text-[#0b1f17]'
+                            }`}
+                          >
+                            🔗 Custom GitHub Repo (Real App)
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setIntakeMode('PRESET')}
+                            className={`px-3 py-1 rounded-full text-xs font-medium transition ${
+                              intakeMode === 'PRESET'
+                                ? 'bg-[#2563eb] text-white shadow-sm'
+                                : 'bg-[#f6f5f0] text-[#6b7f75] hover:text-[#0b1f17]'
+                            }`}
+                          >
+                            ⚡ Quick Demo Preset
+                          </button>
+                        </div>
+                      </div>
+                    )}
 
                     {intakeMode === 'CUSTOM' ? (
                       /* Custom Deliverable Intake Form */
@@ -661,7 +785,7 @@ export function ReviewsPage({
                             PR: {latestSub.prStatus}
                           </span>
                           <span className="px-2.5 py-0.5 rounded-full text-[10px] bg-white border border-[rgba(11,31,23,0.12)] text-[#0b1f17]">
-                            Author: <strong>Marcus Chen</strong>
+                            Author: <strong>{realDeveloperName}</strong>
                           </span>
                         </div>
                         <span className="text-[11px] text-[#6b7f75]">
@@ -736,54 +860,68 @@ export function ReviewsPage({
                   /* Client Empty State: Awaiting Developer */
                   <div className="p-8 rounded-2xl bg-[#f6f5f0] border border-[rgba(11,31,23,0.06)] text-center space-y-3">
                     <span className="text-3xl">⏳</span>
-                    <h3 className="text-sm font-semibold text-[#0b1f17]">Awaiting Developer Delivery Submission</h3>
+                    <h3 className="text-sm font-semibold text-[#0b1f17]">
+                      {!isContractAccepted
+                        ? `Waiting for ${realDeveloperName} to Log In & Accept Contract`
+                        : `Awaiting ${realDeveloperName}'s Delivery Submission`}
+                    </h3>
                     <p className="text-xs text-[#6b7f75] max-w-md mx-auto">
-                      Marcus Chen has not yet submitted code deliverables for Milestone 1. Once submitted, our multi-agent AI mesh will inspect the repository commits, test suite, and pull request.
+                      {!isContractAccepted
+                        ? `${realDeveloperName} has not logged in to accept the contract yet. Once ${realDeveloperName} accepts the contract and submits a GitHub repository in Stage 1, Tri-Agent AI verification will unlock.`
+                        : `${realDeveloperName} has accepted the contract and is working on Milestone 1. Once ${realDeveloperName} submits a GitHub repository in Stage 1, our Tri-Agent AI mesh will inspect the commits, test suite, and pull request.`}
                     </p>
-                    <div className="pt-2">
-                      <button
-                        disabled={loading}
-                        onClick={() => void onSubmitDemoEvidence()}
-                        className="px-6 py-2.5 rounded-full bg-white hover:bg-[#ecebe4] text-[#0b1f17] text-xs font-medium border border-[rgba(11,31,23,0.15)] shadow-sm transition inline-flex items-center gap-2"
-                      >
-                        <span>⚡</span>
-                        <span>Simulate Developer Submission (Test Sandbox)</span>
-                      </button>
-                    </div>
+                    {isDemoUser && (
+                      <div className="pt-2">
+                        <button
+                          disabled={loading}
+                          onClick={() => void onSubmitDemoEvidence()}
+                          className="px-6 py-2.5 rounded-full bg-white hover:bg-[#ecebe4] text-[#0b1f17] text-xs font-medium border border-[rgba(11,31,23,0.15)] shadow-sm transition inline-flex items-center gap-2"
+                        >
+                          <span>⚡</span>
+                          <span>Simulate Developer Submission (Test Sandbox)</span>
+                        </button>
+                      </div>
+                    )}
                   </div>
                 ) : null}
 
                 {/* Stage 1 Actions: Strictly Persona-Driven */}
                 <div className="pt-4 border-t border-[rgba(11,31,23,0.08)] flex flex-wrap items-center justify-between gap-3">
                   {isDeveloper ? (
-                    <>
-                      <div className="flex items-center gap-2">
+                    latestSub ? (
+                      <>
+                        <div className="flex items-center gap-2">
+                          <button
+                            disabled={loading}
+                            onClick={() => void onVerifyGithubProvenance()}
+                            className="px-4 py-2 rounded-full bg-[#e9efe6] hover:bg-[#dce6d8] text-[#2f7a50] text-xs font-medium border border-[rgba(47,122,80,0.2)] transition disabled:opacity-50"
+                          >
+                            Verify GitHub Provenance
+                          </button>
+                        </div>
                         <button
                           disabled={loading}
-                          onClick={() => void onVerifyGithubProvenance()}
-                          className="px-4 py-2 rounded-full bg-[#e9efe6] hover:bg-[#dce6d8] text-[#2f7a50] text-xs font-medium border border-[rgba(47,122,80,0.2)] transition disabled:opacity-50"
+                          onClick={() => {
+                            void onRunAiEvaluation();
+                            setActiveStage(2);
+                          }}
+                          className="px-6 py-2.5 rounded-full bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-semibold shadow-md hover:shadow-lg transition flex items-center gap-2 group"
                         >
-                          Verify GitHub Provenance
+                          <span>Run Multi-Agent AI Acceptance Verification</span>
+                          <span className="group-hover:translate-x-0.5 transition-transform">→</span>
                         </button>
-                      </div>
-                      <button
-                        disabled={loading}
-                        onClick={() => {
-                          void onRunAiEvaluation();
-                          setActiveStage(2);
-                        }}
-                        className="px-6 py-2.5 rounded-full bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-semibold shadow-md hover:shadow-lg transition flex items-center gap-2 group"
-                      >
-                        <span>Run Multi-Agent AI Acceptance Verification</span>
-                        <span className="group-hover:translate-x-0.5 transition-transform">→</span>
-                      </button>
-                    </>
+                      </>
+                    ) : (
+                      <span className="text-xs text-[#6b7f75]">
+                        Enter your GitHub Repository URL above and click <strong>Ingest &amp; Submit Code Deliverables</strong> to unlock Stage 2 AI verification.
+                      </span>
+                    )
                   ) : (
                     <>
                       <span className="text-xs text-[#6b7f75]">
                         {latestSub
-                          ? 'Deliverable ingested from Marcus Chen. Fiduciary review ready.'
-                          : 'Waiting for Marcus Chen to submit code.'}
+                          ? `Deliverable ingested from ${realDeveloperName}. Fiduciary review ready.`
+                          : `Waiting for ${realDeveloperName} to log in, accept the contract, and submit code.`}
                       </span>
                       {latestSub && (
                         <button
@@ -843,22 +981,27 @@ export function ReviewsPage({
                   </div>
                 </div>
 
-                {evalNotRunYet && (
-                  <div className="p-4 rounded-2xl bg-[#f0f4ff] border border-[#bfdbfe] text-[#1e3a8a] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="text-xs">
-                      <strong>Repository Ingested:</strong> <code className="font-mono">{latestSub?.repoUrl}</code>. Click <strong>Run AI Evaluation</strong> to inspect the live GitHub repository against the contract requirements.
+                {evalNotRunYet ? (
+                  <div className="p-6 rounded-2xl bg-[#f0f4ff] border border-[#bfdbfe] text-[#1e3a8a] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="text-xs space-y-1">
+                      <div className="font-bold text-sm">
+                        Repository Ready for Tri-Agent Audit
+                      </div>
+                      <div>
+                        Submitted Repository: <code className="font-mono font-semibold">{latestSub?.repoUrl}</code>. Click <strong>⚡ Run AI Evaluation</strong> to execute the live Evidence, Risk, and Arbitrator agents against your contract requirements.
+                      </div>
                     </div>
                     <button
                       type="button"
-                      disabled={loading}
+                      disabled={loading || !latestSub}
                       onClick={() => void onRunAiEvaluation()}
-                      className="px-5 py-2 rounded-full bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-bold shadow-sm transition shrink-0 cursor-pointer"
+                      className="px-5 py-2.5 rounded-full bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-bold shadow-sm transition shrink-0 cursor-pointer disabled:opacity-50"
                     >
                       ⚡ Run AI Evaluation →
                     </button>
                   </div>
-                )}
-
+                ) : (
+                  <>
                 {isEvalFail && (
                   <div className="p-4 rounded-2xl bg-[#fdf2f2] border-2 border-[#ef4444] text-[#991b1b] space-y-2">
                     <div className="flex items-center justify-between gap-2">
@@ -1012,6 +1155,8 @@ export function ReviewsPage({
                     <span className="group-hover:translate-x-0.5 transition-transform">→</span>
                   </button>
                 </div>
+                  </>
+                )}
               </div>
               );
             })()}
@@ -1101,7 +1246,7 @@ export function ReviewsPage({
                     {isApprovedByHuman ? (
                       <div className="p-4 rounded-2xl bg-[#edf6f0] border border-[#a8d8b9] text-[#1c4b31] space-y-1">
                         <div className="flex items-center gap-2 font-bold text-xs">
-                          <span>✓</span> <span>Milestone Approved by Client (Elena Vance)</span>
+                          <span>✓</span> <span>Milestone Approved by Client ({realClientName})</span>
                         </div>
                         <p className="text-[11px] text-[#3d5248]">
                           Approved amount: <strong>{formatUsdCents(policy?.permittedAmountCents ?? 227500)}</strong>. Escrow funds are ready for release in Stage 4.
@@ -1113,7 +1258,7 @@ export function ReviewsPage({
                           <span>⏳</span> <span>Pending Client Fiduciary Approval</span>
                         </div>
                         <p className="text-[11px] text-[#3d5248]">
-                          Client (Elena Vance) must review and approve the fiduciary gate before funds can be released.
+                          Client ({realClientName}) must review and approve the fiduciary gate before funds can be released.
                         </p>
                       </div>
                     )}

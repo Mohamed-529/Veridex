@@ -5,6 +5,7 @@ import { DeveloperFullProfileModal } from '../components/marketplace/DeveloperFu
 import { DeveloperAccordionShowcase } from '../components/marketplace/DeveloperAccordionShowcase.tsx';
 import {
   getAllRegisteredDeveloperProfiles,
+  isDemoSandboxUser,
   type DeveloperShowcaseProfile,
 } from '../utils/developerProfiles.ts';
 import { saveLocalContract } from '../utils/localWorkflowStore.ts';
@@ -318,18 +319,28 @@ export function MarketplacePage({
 
   // AI Requirement Engineering Generation
   const handleGenerateSpec = () => {
-    if (!promptInput.trim()) return;
+    if (promptInput.trim().length < 8) return;
     setIsGenerating(true);
 
     setTimeout(() => {
-      const isFintech = promptInput.toLowerCase().includes('payment') || promptInput.toLowerCase().includes('escrow') || promptInput.toLowerCase().includes('fintech');
-      const isAi = promptInput.toLowerCase().includes('ai') || promptInput.toLowerCase().includes('agent') || promptInput.toLowerCase().includes('summary');
+      const cleanedPrompt = promptInput.trim();
+      const customHeadline = cleanedPrompt
+        .replace(/^(build|create|develop|design|make)\s+(an?\s+|the\s+)?/i, '')
+        .replace(/[.!?]+$/, '')
+        .slice(0, 64);
+      const formattedCustomTitle =
+        customHeadline.length >= 4
+          ? customHeadline.charAt(0).toUpperCase() + customHeadline.slice(1)
+          : 'Full-Stack Verifiable SaaS Application';
+
+      const isFintech = cleanedPrompt.toLowerCase().includes('payment') || cleanedPrompt.toLowerCase().includes('escrow') || cleanedPrompt.toLowerCase().includes('fintech');
+      const isAi = cleanedPrompt.toLowerCase().includes('ai') || cleanedPrompt.toLowerCase().includes('agent') || cleanedPrompt.toLowerCase().includes('summary');
 
       let spec: GeneratedSpec;
       if (isFintech) {
         spec = {
-          title: 'Verifiable Non-Custodial Payment Microservice',
-          summary: 'Engineered for high-assurance financial contracts. Integrates pre-authorization holds, webhook replay guards, and SHA-256 audit ledger.',
+          title: formattedCustomTitle,
+          summary: `Contract specification for "${cleanedPrompt}". Integrates pre-authorization holds, webhook replay guards, and SHA-256 audit ledger.`,
           techStack: ['TypeScript', 'Node.js v24', 'PayPal API v2', 'SQLite WAL', 'HMAC-SHA256'],
           estimatedTotalUsd: 5500,
           milestones: [
@@ -359,8 +370,8 @@ export function MarketplacePage({
         };
       } else if (isAi) {
         spec = {
-          title: 'Autonomous Multi-Agent Meeting Intelligence Mesh',
-          summary: 'Deploys localized worker agents to ingest audio streams, generate structured meeting minutes, and emit verifiable task commitments.',
+          title: formattedCustomTitle,
+          summary: `Contract specification for "${cleanedPrompt}". Deploys verifiable multi-agent evaluation and automated test coverage gates.`,
           techStack: ['Python 3.12', 'Gemini Flash API', 'FastAPI', 'PyTest', 'Docker'],
           estimatedTotalUsd: 4800,
           milestones: [
@@ -390,10 +401,8 @@ export function MarketplacePage({
         };
       } else {
         spec = {
-          title: 'Full-Stack Verifiable SaaS Application',
-          summary: clientMode === 'TECH'
-            ? 'Specification synthesized from technical schema. Enforces strict unit test coverage, zero-dependency vulnerabilities, and automated review gates.'
-            : 'Turnkey software delivery specification generated from client concept. Translates plain requirements into verifiable engineering deliverables.',
+          title: formattedCustomTitle,
+          summary: `Contract specification for "${cleanedPrompt}". Translates requirements into verifiable engineering milestones and acceptance criteria.`,
           techStack: ['React', 'TypeScript', 'Node.js', 'REST API', 'Jest / Vitest'],
           estimatedTotalUsd: 4200,
           milestones: [
@@ -792,12 +801,14 @@ export function MarketplacePage({
                   className="w-full p-4 rounded-2xl border border-[rgba(11,31,23,0.12)] bg-[#fdfdfc] text-xs sm:text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[#0b1f17] transition"
                 />
 
-                <div className="flex justify-between items-center">
+                <div className="flex flex-wrap justify-between items-center gap-2">
                   <span className="text-[11px] text-[#6b7f75]">
-                    Gemini 3.5 Flash automatically decomposes requirements into acceptance criteria.
+                    {promptInput.trim().length > 0 && promptInput.trim().length < 8
+                      ? '⚠️ Please enter at least 8 characters describing what you want to build.'
+                      : 'Gemini 2.5 Flash automatically decomposes requirements into acceptance criteria.'}
                   </span>
                   <button
-                    disabled={isGenerating || !promptInput.trim()}
+                    disabled={isGenerating || promptInput.trim().length < 8}
                     onClick={handleGenerateSpec}
                     className="px-6 py-2.5 rounded-full bg-[#0b1f17] hover:bg-[#1a382c] disabled:opacity-50 text-white text-xs font-semibold transition shadow-sm flex items-center gap-2"
                   >
@@ -974,22 +985,25 @@ export function MarketplacePage({
                 <div className="space-y-1">
                   <div className="text-xs font-mono font-semibold text-[#6b7f75]">GOVERNANCE AGREEMENT</div>
                   <div className="text-base font-bold text-[#0b1f17]">
-                    {generatedSpec?.title || 'Core Payment Gateway & OAuth2 Microservice Contract'}
+                    {generatedSpec?.title || 'Generate Milestones Above to Define Contract Scope'}
                   </div>
                   <div className="text-xs text-[#3d5248]">
-                    Client: <span className="font-semibold text-[#0b1f17]">Elena Vance</span> · Assigned Developer: <span className="font-semibold text-[#2f7a50]">{selectedDeveloper.name}</span> · Escrow: <span className="font-mono font-semibold">$5,500.00 USD</span>
+                    Client: <span className="font-semibold text-[#0b1f17]">{currentUser?.name || 'Client'}</span> · Assigned Developer: <span className="font-semibold text-[#2f7a50]">{selectedDeveloper.name}</span> · Escrow: <span className="font-mono font-semibold">${(generatedSpec?.estimatedTotalUsd ?? 0).toLocaleString()}.00 USD</span>
                   </div>
                 </div>
 
                 <button
-                  disabled={contractCreationLoading}
+                  disabled={contractCreationLoading || (!isDemoSandboxUser(currentUser) && !generatedSpec)}
                   onClick={handleDeployContract}
-                  className="px-8 py-3.5 rounded-full bg-[#0b1f17] hover:bg-[#1a382c] disabled:opacity-50 text-white text-xs font-bold transition shadow-sm whitespace-nowrap"
+                  title={!isDemoSandboxUser(currentUser) && !generatedSpec ? 'Click Generate Milestones & Budget above first' : undefined}
+                  className="px-8 py-3.5 rounded-full bg-[#0b1f17] hover:bg-[#1a382c] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold transition shadow-sm whitespace-nowrap"
                 >
                   {contractCreationLoading
                     ? 'Pre-Authorizing Bank Escrow...'
                     : createdContractSuccess
                     ? `✓ Active Contract (${createdContractSuccess})`
+                    : !isDemoSandboxUser(currentUser) && !generatedSpec
+                    ? '⬆️ Generate Milestones First'
                     : '🔒 Lock 29-Day Escrow & Bind Contract'}
                 </button>
               </div>

@@ -13,6 +13,7 @@ export interface StoredContractMeta {
   contract: Contract;
   clientName: string;
   developerName: string;
+  developerAccepted?: boolean;
 }
 
 export interface StoredMilestoneWorkflow {
@@ -54,10 +55,23 @@ export function getLocalContracts(): Contract[] {
 export function getContractPartyNames(contractId: string): {
   clientName: string;
   developerName: string;
+  developerAccepted: boolean;
 } | null {
   const found = getAllLocalContractMetas().find((m) => m.contract.id === contractId);
   if (!found) return null;
-  return { clientName: found.clientName, developerName: found.developerName };
+  return {
+    clientName: found.clientName,
+    developerName: found.developerName,
+    developerAccepted: Boolean(found.developerAccepted),
+  };
+}
+
+export function acceptLocalContract(contractId: string): void {
+  const current = getAllLocalContractMetas();
+  const next = current.map((m) =>
+    m.contract.id === contractId ? { ...m, developerAccepted: true } : m
+  );
+  writeJson(CONTRACTS_KEY, next);
 }
 
 export function saveLocalContract(
@@ -67,7 +81,13 @@ export function saveLocalContract(
 ): void {
   const current = getAllLocalContractMetas();
   const idx = current.findIndex((m) => m.contract.id === contract.id);
-  const entry: StoredContractMeta = { contract, clientName, developerName };
+  const prevAccepted = idx >= 0 ? current[idx].developerAccepted : false;
+  const entry: StoredContractMeta = {
+    contract,
+    clientName,
+    developerName,
+    developerAccepted: prevAccepted,
+  };
   const next = idx >= 0 ? current.map((m, i) => (i === idx ? entry : m)) : [entry, ...current];
   writeJson(CONTRACTS_KEY, next);
 }

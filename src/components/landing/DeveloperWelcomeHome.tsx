@@ -8,7 +8,7 @@ import {
   type DeveloperPortfolioProject,
   type DeveloperShowcaseProfile,
 } from '../../utils/developerProfiles.ts';
-import { getContractPartyNames } from '../../utils/localWorkflowStore.ts';
+import { acceptLocalContract, getContractPartyNames } from '../../utils/localWorkflowStore.ts';
 
 interface DeveloperWelcomeHomeProps {
   currentUser: User | null;
@@ -122,11 +122,14 @@ export function DeveloperWelcomeHome({
     setProfileSavedNotice(null);
   }, [userId, assignedContracts.length]);
 
-  const isAccepted = contractId ? acceptedIds.includes(contractId) : false;
+  const isAccepted = contractId
+    ? acceptedIds.includes(contractId) || Boolean(partyNames?.developerAccepted)
+    : false;
 
   const handleAcceptProject = () => {
     if (!contractId) return;
     saveAcceptedId(contractId);
+    acceptLocalContract(contractId);
     setAcceptedIds((prev) => (prev.includes(contractId) ? prev : [...prev, contractId]));
   };
 
