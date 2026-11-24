@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { useNavigate } from '../../router/Router.tsx';
 import type { Contract, User } from '../../types/domain.ts';
 import { GlowRingButton } from '../ui/GlowRingButton.tsx';
@@ -39,10 +39,7 @@ export function ClientWelcomeHome({
 
   const projectTitle = activeContract?.title ?? '';
   const totalBudget = activeContract?.totalBudgetCents ?? 0;
-  const milestoneCount = activeContract?.milestones?.length ?? 0;
-
-  // Interactive visual toggle inside the unique Live App Preview card
-  const [previewTab, setPreviewTab] = useState<'PREVIEW' | 'CHECKLIST'>('PREVIEW');
+  const isUnassigned = activeContract?.developerId === 'unassigned_open_bidding';
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 font-sans">
@@ -117,99 +114,179 @@ export function ClientWelcomeHome({
       ) : (
       <section className="rounded-3xl bg-white border border-[#0b1f17]/10 shadow-[0_14px_40px_-14px_rgba(11,31,23,0.10)] overflow-hidden">
         <div className="grid grid-cols-1 lg:grid-cols-12">
-          {/* LEFT VISUAL STAGE: Interactive Illustrated App & Safety Preview */}
-          <div className="lg:col-span-5 bg-gradient-to-br from-[#0b1f17] via-[#133326] to-[#1d4d38] text-white p-6 flex flex-col justify-between gap-5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-[#c8f542] flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-[#c8f542] animate-pulse" />
-                Live Project Visual
-              </span>
-              <div className="inline-flex rounded-full bg-white/10 p-0.5 text-[11px]">
-                <button
-                  type="button"
-                  onClick={() => setPreviewTab('PREVIEW')}
-                  className={`px-3 py-1 rounded-full font-medium transition cursor-pointer ${
-                    previewTab === 'PREVIEW' ? 'bg-white text-[#0b1f17]' : 'text-white/80 hover:text-white'
-                  }`}
-                >
-                  App Look
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPreviewTab('CHECKLIST')}
-                  className={`px-3 py-1 rounded-full font-medium transition cursor-pointer ${
-                    previewTab === 'CHECKLIST' ? 'bg-white text-[#0b1f17]' : 'text-white/80 hover:text-white'
-                  }`}
-                >
-                  Safety Check
-                </button>
-              </div>
-            </div>
+          {/* LEFT VISUAL STAGE: Zero-Text Pure Visual Trust Flow Graphic */}
+          <div className="lg:col-span-5 bg-gradient-to-br from-[#061811] via-[#0d2b1f] to-[#174632] text-white p-6 sm:p-8 flex items-center justify-center relative overflow-hidden min-h-[290px]">
+            {/* Ambient radial glow */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 opacity-60"
+              style={{
+                background:
+                  'radial-gradient(circle at 50% 50%, rgba(200, 245, 66, 0.16) 0%, rgba(16, 185, 129, 0.08) 45%, transparent 72%)',
+              }}
+            />
 
-            {/* Interactive Phone Mockup Frame */}
-            <div className="mx-auto w-full max-w-[260px] rounded-[28px] bg-[#06090f] p-2.5 border border-white/15 shadow-2xl">
-              <div className="rounded-[20px] bg-white text-[#0b1f17] p-4 space-y-3 min-h-[210px] flex flex-col justify-between">
-                {previewTab === 'PREVIEW' ? (
-                  <>
-                    <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-bold text-[#0b1f17] truncate">
-                        {projectTitle}
-                      </span>
-                      <span className="px-2 py-0.5 rounded-full bg-[#dafbe1] text-[#116329] text-[9px] font-bold shrink-0">
-                        LIVE
-                      </span>
-                    </div>
+            <svg
+              viewBox="0 0 380 260"
+              className="w-full max-w-[340px] h-auto relative z-10 drop-shadow-[0_12px_32px_rgba(0,0,0,0.35)]"
+              role="img"
+              aria-hidden="true"
+            >
+              <defs>
+                <linearGradient id="veridexBeamGrad" x1="0%" y1="50%" x2="100%" y2="50%">
+                  <stop offset="0%" stopColor="#60a5fa" stopOpacity="0.9" />
+                  <stop offset="50%" stopColor="#c8f542" stopOpacity="1" />
+                  <stop offset="100%" stopColor="#10b981" stopOpacity="0.95" />
+                </linearGradient>
+                <radialGradient id="shieldCoreGrad" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stopColor="#c8f542" stopOpacity="0.95" />
+                  <stop offset="100%" stopColor="#10b981" stopOpacity="0.9" />
+                </radialGradient>
+              </defs>
 
-                    {/* Visual App Screen Mockup */}
-                    <div className="rounded-xl bg-gradient-to-tr from-[#e9efe6] to-[#f6f8fa] p-3 space-y-2 border border-[#0b1f17]/5">
-                      <div className="h-14 rounded-lg bg-gradient-to-r from-[#1f883d] to-[#2f7a50] flex items-center justify-center text-white text-xs font-bold shadow-xs">
-                        ✨ Your App Screen Preview
-                      </div>
-                      <div className="grid grid-cols-2 gap-1.5">
-                        <div className="h-7 rounded-md bg-white border border-[#0b1f17]/8 flex items-center justify-center text-[10px] font-medium text-[#3d5248]">
-                          ✓ Fast &amp; Smooth
-                        </div>
-                        <div className="h-7 rounded-md bg-white border border-[#0b1f17]/8 flex items-center justify-center text-[10px] font-medium text-[#3d5248]">
-                          ✓ Mobile Ready
-                        </div>
-                      </div>
-                    </div>
+              {/* Outer orbiting dashed ring */}
+              <circle
+                cx="190"
+                cy="130"
+                r="82"
+                fill="none"
+                stroke="#34d399"
+                strokeOpacity="0.22"
+                strokeWidth="1.5"
+                strokeDasharray="6 6"
+              >
+                <animateTransform
+                  attributeName="transform"
+                  type="rotate"
+                  from="0 190 130"
+                  to="360 190 130"
+                  dur="24s"
+                  repeatCount="indefinite"
+                />
+              </circle>
 
-                    <div className="flex items-center justify-between pt-1 text-[10px] text-[#59636e]">
-                      <span>Built by {assignedDevName}</span>
-                      <span className="font-bold text-[#1f883d]">Step 1 of {milestoneCount}</span>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <div className="text-xs font-bold text-[#0b1f17]">
-                      Plain-English Quality Check
-                    </div>
-                    <div className="space-y-2 text-[11px]">
-                      <div className="flex items-center gap-2 p-2 rounded-lg bg-[#dafbe1]/60 text-[#116329] font-medium">
-                        <span>✓</span>
-                        <span>Everything you asked for is included</span>
-                      </div>
-                      <div className="flex items-center gap-2 p-2 rounded-lg bg-[#dafbe1]/60 text-[#116329] font-medium">
-                        <span>✓</span>
-                        <span>Checked for safety &amp; broken buttons</span>
-                      </div>
-                      <div className="flex items-center gap-2 p-2 rounded-lg bg-[#f6f8fa] text-[#3d5248] font-medium">
-                        <span>⏳</span>
-                        <span>Waiting for your final tap to pay</span>
-                      </div>
-                    </div>
-                    <div className="text-[10px] text-center text-[#59636e]">
-                      Simple green-light report &mdash; zero coding needed
-                    </div>
-                  </>
-                )}
-              </div>
-            </div>
+              {/* Counter-rotating inner orbital ring */}
+              <circle
+                cx="190"
+                cy="130"
+                r="60"
+                fill="none"
+                stroke="#c8f542"
+                strokeOpacity="0.35"
+                strokeWidth="1.5"
+                strokeDasharray="10 8"
+              >
+                <animateTransform
+                  attributeName="transform"
+                  type="rotate"
+                  from="360 190 130"
+                  to="0 190 130"
+                  dur="16s"
+                  repeatCount="indefinite"
+                />
+              </circle>
 
-            <div className="text-center text-xs text-white/75">
-              Tap <strong>App Look</strong> or <strong>Safety Check</strong> above to preview
-            </div>
+              {/* Flowing pulse beams connecting Code -> AI Shield -> Escrow Vault */}
+              <line
+                x1="74"
+                y1="130"
+                x2="152"
+                y2="130"
+                stroke="url(#veridexBeamGrad)"
+                strokeWidth="3"
+                strokeLinecap="round"
+                strokeDasharray="8 8"
+              >
+                <animate attributeName="stroke-dashoffset" from="32" to="0" dur="1.4s" repeatCount="indefinite" />
+              </line>
+
+              <line
+                x1="228"
+                y1="130"
+                x2="306"
+                y2="130"
+                stroke="url(#veridexBeamGrad)"
+                strokeWidth="3"
+                strokeLinecap="round"
+                strokeDasharray="8 8"
+              >
+                <animate attributeName="stroke-dashoffset" from="32" to="0" dur="1.4s" repeatCount="indefinite" />
+              </line>
+
+              {/* Node 1: Code / Git Node (Left) */}
+              <g className="transition-transform duration-300 hover:scale-105" style={{ transformOrigin: '54px 130px' }}>
+                <circle cx="54" cy="130" r="28" fill="#0f291e" stroke="#60a5fa" strokeWidth="2" />
+                <circle cx="54" cy="130" r="34" fill="none" stroke="#60a5fa" strokeOpacity="0.25" strokeWidth="1.5">
+                  <animate attributeName="r" values="28;38;28" dur="2.8s" repeatCount="indefinite" />
+                  <animate attributeName="stroke-opacity" values="0.35;0;0.35" dur="2.8s" repeatCount="indefinite" />
+                </circle>
+                {/* Code brackets icon */}
+                <path
+                  d="M47 122 L39 130 L47 138 M61 122 L69 130 L61 138 M57 120 L51 140"
+                  fill="none"
+                  stroke="#93c5fd"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </g>
+
+              {/* Node 2: Central Tri-Agent AI Shield (Center) */}
+              <g className="transition-transform duration-300 hover:scale-105" style={{ transformOrigin: '190px 130px' }}>
+                <circle cx="190" cy="130" r="40" fill="#0d3223" stroke="#c8f542" strokeWidth="2.5" />
+                {/* 3 orbital agent indicator dots around shield */}
+                <circle cx="190" cy="88" r="4.5" fill="#60a5fa" />
+                <circle cx="152" cy="150" r="4.5" fill="#f59e0b" />
+                <circle cx="228" cy="150" r="4.5" fill="#34d399" />
+                {/* Shield outline */}
+                <path
+                  d="M190 107 L209 115 V130 C209 142 200 151 190 155 C180 151 171 142 171 130 V115 Z"
+                  fill="url(#shieldCoreGrad)"
+                  fillOpacity="0.18"
+                  stroke="#c8f542"
+                  strokeWidth="2.4"
+                  strokeLinejoin="round"
+                />
+                {/* Checkmark inside shield */}
+                <path
+                  d="M181 130 L187.5 136.5 L200 123"
+                  fill="none"
+                  stroke="#c8f542"
+                  strokeWidth="2.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </g>
+
+              {/* Node 3: Vault / Settlement Lock & Coin Node (Right) */}
+              <g className="transition-transform duration-300 hover:scale-105" style={{ transformOrigin: '326px 130px' }}>
+                <circle cx="326" cy="130" r="28" fill="#0f291e" stroke="#10b981" strokeWidth="2" />
+                <circle cx="326" cy="130" r="34" fill="none" stroke="#10b981" strokeOpacity="0.28" strokeWidth="1.5">
+                  <animate attributeName="r" values="28;38;28" dur="2.8s" begin="1.4s" repeatCount="indefinite" />
+                  <animate attributeName="stroke-opacity" values="0.35;0;0.35" dur="2.8s" begin="1.4s" repeatCount="indefinite" />
+                </circle>
+                {/* Vault Padlock Icon */}
+                <rect
+                  x="315"
+                  y="128"
+                  width="22"
+                  height="16"
+                  rx="4"
+                  fill="#10b981"
+                  fillOpacity="0.22"
+                  stroke="#34d399"
+                  strokeWidth="2.2"
+                />
+                <path
+                  d="M320 128 V122 C320 118.5 332 118.5 332 122 V128"
+                  fill="none"
+                  stroke="#34d399"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                />
+                <circle cx="326" cy="136" r="2.2" fill="#c8f542" />
+              </g>
+            </svg>
           </div>
 
           {/* RIGHT STATUS TRACKER: Everyday Order-Style Progress */}
@@ -235,15 +312,31 @@ export function ClientWelcomeHome({
               {/* Developer Assigned Pill */}
               <div className="flex items-center gap-3 p-3.5 rounded-2xl bg-[#f6f8fa] border border-[#eaeef2]">
                 <div className="w-10 h-10 rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center shrink-0">
-                  {assignedDevInitials}
+                  {isUnassigned ? '?' : assignedDevInitials}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <div className="text-sm font-semibold text-[#0b1f17]">{assignedDevName}</div>
-                  <div className="text-xs text-[#59636e]">Your assigned developer &bull; Working on Step 1</div>
+                  <div className="text-sm font-semibold text-[#0b1f17]">
+                    {isUnassigned ? 'Unassigned · Pending Developer Selection' : assignedDevName}
+                  </div>
+                  <div className="text-xs text-[#59636e]">
+                    {isUnassigned
+                      ? 'Assign a developer from Developer Directory to begin'
+                      : 'Your assigned developer • Working on Step 1'}
+                  </div>
                 </div>
-                <span className="px-2.5 py-1 rounded-full bg-white border border-[#d0d7de] text-[11px] font-semibold text-[#1f883d] shrink-0">
-                  Active
-                </span>
+                {isUnassigned ? (
+                  <button
+                    type="button"
+                    onClick={() => navigate('/marketplace')}
+                    className="px-3.5 py-1.5 rounded-lg bg-[#059669] hover:bg-[#047857] text-white text-xs font-semibold transition shrink-0 cursor-pointer"
+                  >
+                    Assign Developer &rarr;
+                  </button>
+                ) : (
+                  <span className="px-2.5 py-1 rounded-full bg-white border border-[#d0d7de] text-[11px] font-semibold text-[#1f883d] shrink-0">
+                    Active
+                  </span>
+                )}
               </div>
 
               {/* 4 Plain-English Animated Step Path */}

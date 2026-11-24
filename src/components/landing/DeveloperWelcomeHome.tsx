@@ -327,20 +327,10 @@ export function DeveloperWelcomeHome({
         </div>
       </section>
 
-      {/* DEVELOPER ONBOARDING & EMBARKO FULL-STACK DELIVERY RULE BANNER */}
-      <section className="rounded-2xl bg-[#f0fdf4] border border-emerald-200 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-xs">
-        <div className="flex items-start sm:items-center gap-3">
-          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[#059669] text-white uppercase shrink-0">
-            Delivery Rule
-          </span>
-          <p className="text-xs font-medium text-[#065F46] leading-relaxed">
-            <strong>Full-Stack App Contracts:</strong> Developers must deploy new full-stack builds live on Embarko (<code className="font-mono font-bold">.embarko.app</code>) alongside GitHub PR proof for automated live-preview verification.
-          </p>
-        </div>
-        <span className="text-[11px] font-mono text-[#059669] font-semibold shrink-0">
-          Mode 1: GitHub PR · Mode 2: GitHub PR + Live Embarko
-        </span>
-      </section>
+      {/* EMBARKO FULL-STACK DELIVERY RULE (No box, full bold line) */}
+      <p className="text-sm sm:text-base font-extrabold text-[#0F172A] tracking-tight px-1">
+        Full-Stack App Builds: Deploy live on Embarko (.embarko.app) + GitHub PR proof.
+      </p>
 
       {/* 2. ACTIVE CONTRACT CARD (12-COLUMN STRUCTURED GRID, ZERO FAKE DATA) */}
       {activeContract ? (

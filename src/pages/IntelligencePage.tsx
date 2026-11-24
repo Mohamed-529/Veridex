@@ -14,6 +14,8 @@ interface IntelligencePageProps {
   setShowAiInspector: (show: boolean) => void;
   reviewDetails: MilestoneReviewDetails | null;
   quickFilterType: string;
+  onBackToContracts?: () => void;
+  onOpenReviews?: () => void;
 }
 
 export function IntelligencePage({
@@ -27,24 +29,46 @@ export function IntelligencePage({
   setShowAiInspector,
   reviewDetails,
   quickFilterType,
+  onBackToContracts,
+  onOpenReviews,
 }: IntelligencePageProps) {
   return (
     <div className="space-y-6 font-sans">
-      {/* 1-Line Clean Header */}
+      {/* Crisp Project-Focused Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-800 pb-4">
         <div>
           <div className="flex items-center gap-2.5">
             <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-950/80 text-amber-300 border border-amber-800/80 font-mono">
-              DECISION INTELLIGENCE LEDGER v36
+              PROJECT LEDGER
             </span>
             <h1 className="text-xl font-bold text-white tracking-tight">
-              Milestone Intelligence Control Room
+              Financial Decision Ledger
             </h1>
           </div>
-          {/* EXACTLY 1 LINE DESCRIPTION */}
           <p className="text-xs text-zinc-400 mt-1">
-            Enterprise decision-support ledger with natural-language filtering, column layout persistence, and Master/Detail telemetry.
+            Milestone budgets, AI permitted caps, approvals, and settlement status for your project.
           </p>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          {onBackToContracts && (
+            <button
+              type="button"
+              onClick={onBackToContracts}
+              className="px-3.5 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-semibold text-zinc-200 transition cursor-pointer"
+            >
+              &larr; Back to Contracts
+            </button>
+          )}
+          {onOpenReviews && (
+            <button
+              type="button"
+              onClick={onOpenReviews}
+              className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-zinc-950 transition cursor-pointer"
+            >
+              Open Escrow &amp; Payouts &rarr;
+            </button>
+          )}
         </div>
       </div>
 

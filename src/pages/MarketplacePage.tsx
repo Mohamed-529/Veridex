@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from '../router/Router.tsx';
 import type { User, Contract } from '../types/domain.ts';
 import { DeveloperFullProfileModal } from '../components/marketplace/DeveloperFullProfileModal.tsx';
 import { DeveloperAccordionShowcase } from '../components/marketplace/DeveloperAccordionShowcase.tsx';
 import {
   getAllRegisteredDeveloperProfiles,
+  getDeveloperProfile,
   getInitials,
   isDemoSandboxUser,
   type DeveloperShowcaseProfile,
@@ -13,6 +14,7 @@ import { getContractPartyNames, saveLocalContract } from '../utils/localWorkflow
 import {
   generateFunctionalMilestonesForPrompt,
   getMilestoneLayerBadge,
+  validateHttpsUrl,
   validateMeaningfulText,
   type MilestoneDeliveryMode,
 } from '../utils/inputValidation.ts';
@@ -34,25 +36,11 @@ interface DeveloperProfile {
   activeContracts: number;
 }
 
-interface ProjectOpportunity {
-  id: string;
-  title: string;
-  clientName: string;
-  clientTrustScore: number;
-  totalBudgetCents: number;
-  techStack: string[];
-  complexity: 'Standard' | 'High-Assurance' | 'Mission-Critical';
-  escrowStatus: 'Pre-Authorized & Locked' | 'Pending Verification';
-  milestonesCount: number;
-  deadlineDays: number;
-  description: string;
-  acceptanceCriteria: string[];
-}
-
 interface GeneratedSpec {
   title: string;
   summary: string;
   techStack: string[];
+  baseTotalUsd: number;
   estimatedTotalUsd: number;
   milestones: Array<{
     sequenceOrder: number;
@@ -167,96 +155,105 @@ const VETTED_DEVELOPERS: DeveloperProfile[] = [
   },
 ];
 
-const AVAILABLE_PROJECTS: ProjectOpportunity[] = [
-  {
-    id: 'opp_01',
-    title: 'High-Assurance OAuth2 Microservice & Audit Ledger',
-    clientName: 'Elena Vance (Acme FinTech Buyer)',
-    clientTrustScore: 100,
-    totalBudgetCents: 850000,
-    techStack: ['Node.js', 'TypeScript', 'Jest >=85%', 'OAuth2', 'SQLite'],
-    complexity: 'High-Assurance',
-    escrowStatus: 'Pre-Authorized & Locked',
-    milestonesCount: 3,
-    deadlineDays: 21,
-    description: 'Implement an RFC-compliant OAuth2 token server with automated unit test suite (>=80% coverage) and zero CVE security gate.',
-    acceptanceCriteria: ['Pass 100% of CI automated tests', 'Zero Critical/High CVE vulnerabilities', 'Merge via Pull Request with SLSA provenance'],
-  },
-  {
-    id: 'opp_02',
-    title: 'Autonomous Meeting Intelligence Agent with Gemini',
-    clientName: 'Sarah Jenkins (Apex Cloud Labs)',
-    clientTrustScore: 98,
-    totalBudgetCents: 520000,
-    techStack: ['Python', 'FastAPI', 'Gemini 3.5 Flash', 'Docker'],
-    complexity: 'Standard',
-    escrowStatus: 'Pre-Authorized & Locked',
-    milestonesCount: 2,
-    deadlineDays: 14,
-    description: 'Real-time audio transcription and structured task extraction engine with verifiable JSON schema outputs.',
-    acceptanceCriteria: ['Streaming API with <500ms latency', 'E2E integration test suite', 'Docker container release candidate'],
-  },
-  {
-    id: 'opp_03',
-    title: 'Cryptographic Evidence Passport Verification SDK',
-    clientName: 'Devon Miller (TrustChain Protocol)',
-    clientTrustScore: 99,
-    totalBudgetCents: 450000,
-    techStack: ['TypeScript', 'SHA-256', 'OpenAPI 3.0', 'npm package'],
-    complexity: 'Mission-Critical',
-    escrowStatus: 'Pre-Authorized & Locked',
-    milestonesCount: 2,
-    deadlineDays: 10,
-    description: 'Standalone client SDK for verifying SHA-256 hash chains, SLSA Level 2 attestations, and deterministic policy calculations.',
-    acceptanceCriteria: ['100% statement coverage in unit tests', 'TypeDoc documentation generated', 'Verified build on GitHub Actions'],
-  },
-];
+type IntakeOptionTab = 'IDEA' | 'FILE' | 'LINKS';
 
 export function MarketplacePage({
   token,
   currentUser,
   contracts,
+  selectedContractId,
   onSelectContract,
+  onAssignDeveloper,
   onRefreshData,
 }: {
   token: string;
   currentUser?: User | null;
   contracts?: Contract[];
+  selectedContractId?: string;
   onSelectContract?: (id: string) => void;
+  onAssignDeveloper?: (
+    contractId: string,
+    developerId: string,
+    developerName: string
+  ) => Promise<void> | void;
   onRefreshData?: () => void;
 }) {
   const navigate = useNavigate();
+  const isDeveloper = currentUser?.role === 'DEVELOPER';
+  const isDemoUser = isDemoSandboxUser(currentUser);
 
-  // Perspective: CLIENT PERSPECTIVE vs DEVELOPER PERSPECTIVE
-  const [activePerspective, setActivePerspective] = useState<'CLIENT' | 'DEVELOPER'>(
-    currentUser?.role === 'DEVELOPER' ? 'DEVELOPER' : 'CLIENT'
-  );
+  // Check if Client has an active unassigned project (Assign Developer Later flow)
+  const unassignedContract =
+    !isDeveloper && contracts
+      ? contracts.find(
+          (c) => c.id === selectedContractId && c.developerId === 'unassigned_open_bidding'
+        ) ??
+        contracts.find((c) => c.developerId === 'unassigned_open_bidding') ??
+        null
+      : null;
 
-  useEffect(() => {
-    if (currentUser?.role === 'DEVELOPER') {
-      setActivePerspective('DEVELOPER');
-    } else {
-      setActivePerspective('CLIENT');
-    }
-  }, [currentUser?.role]);
-
-  // Client Mode: Simple (Idea) vs Technical (PRD / OpenAPI)
-  const [clientMode, setClientMode] = useState<'NON_TECH' | 'TECH'>('NON_TECH');
+  // Step 1 Client Intake Options: 3 clean choices
+  const [intakeTab, setIntakeTab] = useState<IntakeOptionTab>('IDEA');
   const [promptInput, setPromptInput] = useState('');
+  const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
+  const [uploadedFileText, setUploadedFileText] = useState('');
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const [figmaUrl, setFigmaUrl] = useState('');
+  const [referenceWebsiteUrl, setReferenceWebsiteUrl] = useState('');
+  const [githubRepoUrl, setGithubRepoUrl] = useState('');
+
+  const [deliveryMode, setDeliveryMode] = useState<MilestoneDeliveryMode>('EXISTING_CODEBASE');
   const [isGenerating, setIsGenerating] = useState(false);
   const [generatedSpec, setGeneratedSpec] = useState<GeneratedSpec | null>(null);
+  const [specInputError, setSpecInputError] = useState<string | null>(null);
 
-  // Workflow Stepper (1 to 6)
-  const [activeStep, setActiveStep] = useState<number>(1);
+  // Developer Directory Selection & Confirmation Lock
+  const [hasPickedDeveloper, setHasPickedDeveloper] = useState(false);
   const [selectedDeveloper, setSelectedDeveloper] = useState<DeveloperProfile>(VETTED_DEVELOPERS[0]);
   const [fullScreenProfile, setFullScreenProfile] = useState<DeveloperShowcaseProfile | null>(null);
   const [registeredDevProfiles, setRegisteredDevProfiles] = useState<DeveloperShowcaseProfile[]>(() =>
     getAllRegisteredDeveloperProfiles()
   );
 
+  const [contractCreationLoading, setContractCreationLoading] = useState(false);
+  const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [confirmedContractInfo, setConfirmedContractInfo] = useState<{
+    id: string;
+    title: string;
+    developerName: string;
+    totalUsd: number;
+    isAssigned: boolean;
+  } | null>(null);
+
   useEffect(() => {
     setRegisteredDevProfiles(getAllRegisteredDeveloperProfiles());
-  }, [currentUser?.id, activePerspective]);
+  }, [currentUser?.id]);
+
+  // Pre-select first registered developer cleanly if available
+  useEffect(() => {
+    if (!hasPickedDeveloper && registeredDevProfiles.length > 0) {
+      const firstReg = registeredDevProfiles[0];
+      setSelectedDeveloper({
+        id: firstReg.userId,
+        name: firstReg.name,
+        title: firstReg.headline,
+        avatar: firstReg.avatar,
+        proofScore: 98,
+        completedMilestones: firstReg.projects.length,
+        testPassRate: 100,
+        avgDeliveryDelayHours: 0,
+        skills: firstReg.skills,
+        hourlyRateEquivalent: firstReg.hourlyRate || '$65/hr',
+        bio: firstReg.bio,
+        verifiedBadges: ['Registered Developer'],
+        githubUser:
+          firstReg.githubUrl.replace(/^https?:\/\/github\.com\//i, '') ||
+          firstReg.name.toLowerCase(),
+        activeContracts: 0,
+      });
+    }
+  }, [registeredDevProfiles, hasPickedDeveloper]);
 
   const toShowcaseProfile = (dev: DeveloperProfile): DeveloperShowcaseProfile => {
     const saved = registeredDevProfiles.find((p) => p.userId === dev.id);
@@ -307,75 +304,128 @@ export function MarketplacePage({
     };
   };
 
-  // Combine newly registered developers (with their added portfolios) + vetted sandbox developers
   const allShowcaseDevelopers: DeveloperShowcaseProfile[] = [
     ...registeredDevProfiles.filter(
       (rp) => !VETTED_DEVELOPERS.some((vd) => vd.id === rp.userId)
     ),
     ...VETTED_DEVELOPERS.map(toShowcaseProfile),
   ];
-  const [selectedProject, setSelectedProject] = useState<ProjectOpportunity>(AVAILABLE_PROJECTS[0]);
-  const [contractCreationLoading, setContractCreationLoading] = useState(false);
-  const [createdContractSuccess, setCreatedContractSuccess] = useState<string | null>(null);
 
-  // Developer Submission Simulation (Rule 2 demo)
-  const [devRepoInput, setDevRepoInput] = useState('https://github.com/Mohamed-529/TrustChain');
-  const [devPrInput, setDevPrInput] = useState('https://github.com/Mohamed-529/TrustChain/pull/42');
-  const [devCommitSha, setDevCommitSha] = useState('e84b2c1f90a84e27');
-  const [submittedEvidenceStatus, setSubmittedEvidenceStatus] = useState<'IDLE' | 'ANALYZING' | 'PASS' | 'TRANSPARENT_FAIL'>('IDLE');
+  // Real-time input validation
+  const promptValidationErr = validateMeaningfulText(promptInput, {
+    minChars: 15,
+    minWords: 3,
+    customErrorMessage: 'Please enter a clear, meaningful project description using real words.',
+  });
+  const figmaUrlErr = figmaUrl.trim() ? validateHttpsUrl(figmaUrl, false, 'Figma URL') : null;
+  const refUrlErr = referenceWebsiteUrl.trim()
+    ? validateHttpsUrl(referenceWebsiteUrl, false, 'Reference Site URL')
+    : null;
+  const ghUrlErr = githubRepoUrl.trim()
+    ? validateHttpsUrl(githubRepoUrl, false, 'GitHub Target URL')
+    : null;
 
-  const [specInputError, setSpecInputError] = useState<string | null>(null);
-  const [deliveryMode, setDeliveryMode] = useState<MilestoneDeliveryMode>('EXISTING_CODEBASE');
+  const isStep1InputReady =
+    intakeTab === 'IDEA'
+      ? !promptValidationErr
+      : intakeTab === 'FILE'
+      ? Boolean(uploadedFileName)
+      : Boolean(figmaUrl.trim() || referenceWebsiteUrl.trim() || githubRepoUrl.trim()) &&
+        !figmaUrlErr &&
+        !refUrlErr &&
+        !ghUrlErr;
 
-  const validateProjectPrompt = (raw: string): string | null => {
-    return validateMeaningfulText(raw, {
-      minChars: 15,
-      minWords: 3,
-      customErrorMessage: 'Please enter a clear, meaningful project description using real words.',
+  const handleFileChange = async (file: File) => {
+    setUploadedFileName(file.name);
+    setSpecInputError(null);
+    try {
+      const content = await file.text();
+      setUploadedFileText(content.slice(0, 5000));
+    } catch {
+      setUploadedFileText(file.name);
+    }
+  };
+
+  // Adjust total budget dynamically within ±50% range (min $500, max $25,000) and rescale milestones
+  const handleBudgetChange = (nextTotalUsd: number) => {
+    setGeneratedSpec((prev) => {
+      if (!prev || prev.milestones.length === 0) return prev;
+      const minUsd = Math.max(500, Math.round((prev.baseTotalUsd * 0.5) / 100) * 100);
+      const maxUsd = Math.min(25000, Math.round((prev.baseTotalUsd * 1.5) / 100) * 100);
+      const clampedUsd = Math.max(minUsd, Math.min(maxUsd, Math.round(nextTotalUsd / 50) * 50));
+
+      const currentSum = prev.milestones.reduce((s, m) => s + m.agreedAmountUsd, 0) || clampedUsd;
+      let allocated = 0;
+      const scaledMilestones = prev.milestones.map((m, idx) => {
+        const isLast = idx === prev.milestones.length - 1;
+        const share = isLast
+          ? Math.max(100, clampedUsd - allocated)
+          : Math.max(100, Math.round((clampedUsd * (m.agreedAmountUsd / currentSum)) / 50) * 50);
+        allocated += share;
+        return { ...m, agreedAmountUsd: share };
+      });
+
+      return {
+        ...prev,
+        estimatedTotalUsd: scaledMilestones.reduce((s, m) => s + m.agreedAmountUsd, 0),
+        milestones: scaledMilestones,
+      };
     });
   };
 
   // AI Requirement Engineering Generation
   const handleGenerateSpec = () => {
-    const validationErr = validateProjectPrompt(promptInput);
-    if (validationErr) {
-      setSpecInputError(validationErr);
+    if (!isStep1InputReady) {
+      setSpecInputError(
+        intakeTab === 'IDEA'
+          ? promptValidationErr
+          : intakeTab === 'FILE'
+          ? 'Please select a specification file (.md, .txt, .json, .yaml, .pdf) first.'
+          : figmaUrlErr || refUrlErr || ghUrlErr || 'Please enter at least one valid HTTPS link.'
+      );
       return;
     }
     setSpecInputError(null);
     setIsGenerating(true);
 
     setTimeout(() => {
-      const cleanedPrompt = promptInput.trim();
-      const customHeadline = cleanedPrompt
-        .replace(/^(build|create|develop|design|make)\s+(an?\s+|the\s+)?/i, '')
-        .replace(/[.!?]+$/, '')
-        .slice(0, 64);
-      const formattedCustomTitle =
+      const sourceText =
+        intakeTab === 'IDEA'
+          ? promptInput.trim()
+          : intakeTab === 'FILE'
+          ? uploadedFileText || uploadedFileName || 'Uploaded Specification Project'
+          : `Web Application Build (${[figmaUrl.trim(), referenceWebsiteUrl.trim(), githubRepoUrl.trim()]
+              .filter(Boolean)
+              .join(' · ')})`;
+
+      const customHeadline =
+        intakeTab === 'FILE' && uploadedFileName
+          ? uploadedFileName.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' ')
+          : sourceText
+              .replace(/^(build|create|develop|design|make)\s+(an?\s+|the\s+)?/i, '')
+              .replace(/[.!?]+$/, '')
+              .slice(0, 64);
+
+      const formattedTitle =
         customHeadline.length >= 4
           ? customHeadline.charAt(0).toUpperCase() + customHeadline.slice(1)
-          : 'Full-Stack Verifiable SaaS Application';
+          : 'Custom Software Delivery Contract';
 
-      const isFintech =
-        cleanedPrompt.toLowerCase().includes('payment') ||
-        cleanedPrompt.toLowerCase().includes('escrow') ||
-        cleanedPrompt.toLowerCase().includes('fintech');
-      const isAi =
-        cleanedPrompt.toLowerCase().includes('ai') ||
-        cleanedPrompt.toLowerCase().includes('agent') ||
-        cleanedPrompt.toLowerCase().includes('summary');
+      const isFintech = /payment|escrow|fintech|paypal/i.test(sourceText);
+      const isAi = /\b(ai|agent|gemini|llm|ml|verification)\b/i.test(sourceText);
 
-      const generatedMilestones = generateFunctionalMilestonesForPrompt(cleanedPrompt);
+      const generatedMilestones = generateFunctionalMilestonesForPrompt(sourceText);
       const totalUsd = generatedMilestones.reduce((s, m) => s + m.agreedAmountUsd, 0);
 
-      const spec: GeneratedSpec = {
-        title: formattedCustomTitle,
-        summary: `Contract specification for "${cleanedPrompt}". Translates plain-English requirements into verifiable functional layers with automated CI & security verification.`,
+      setGeneratedSpec({
+        title: formattedTitle,
+        summary: `Milestone-governed scope for "${formattedTitle}". Translates client requirements into verified functional layers with automated CI & security checks.`,
         techStack: isFintech
-          ? ['TypeScript', 'Node.js v24', 'PayPal API v2', 'SQLite WAL', 'HMAC-SHA256']
+          ? ['TypeScript', 'Node.js', 'PayPal Orders v2', 'SQLite']
           : isAi
-          ? ['Python 3.12', 'Gemini Flash API', 'FastAPI', 'PyTest', 'Docker']
-          : ['React', 'TypeScript', 'Node.js', 'REST API', 'Vitest'],
+          ? ['Python', 'FastAPI', 'Gemini AI', 'PyTest']
+          : ['React', 'TypeScript', 'Node.js', 'REST API'],
+        baseTotalUsd: totalUsd,
         estimatedTotalUsd: totalUsd,
         milestones: generatedMilestones.map((m) => ({
           sequenceOrder: m.sequenceOrder,
@@ -389,56 +439,53 @@ export function MarketplacePage({
             requiredProofType: ac.requiredProofType,
           })),
         })),
-      };
-
-      setGeneratedSpec(spec);
+      });
       setIsGenerating(false);
-      setActiveStep(2);
-    }, 650);
+    }, 550);
   };
 
-  // Deploy Contract
-  const handleDeployContract = async () => {
-    const spec = generatedSpec || {
-      title: 'Tea Shop Web Application & Payments',
-      summary: 'Turnkey tea shop e-commerce platform with menu catalog, cart, and PayPal settlement.',
-      estimatedTotalUsd: 5500,
-      techStack: ['React', 'Node.js', 'PayPal Orders v2', 'SQLite'],
-      milestones: [
-        {
-          sequenceOrder: 1,
-          title: 'Milestone 1: Tea Shop Catalog & Cart Architecture',
-          description: 'Core menu browsing, shopping cart state, and verified test suite.',
-          agreedAmountUsd: 2500,
-          estimatedDays: 10,
-          acceptanceCriteria: [
-            { id: 'AC-1', title: 'Menu & Ordering PR', requiredProofType: 'PULL_REQUEST' as const },
-            { id: 'AC-2', title: 'Unit Tests >= 80% Coverage', requiredProofType: 'CI_TESTS' as const },
-          ],
-        },
-        {
-          sequenceOrder: 2,
-          title: 'Milestone 2: PayPal Checkout & Security Hardening',
-          description: 'PayPal Orders v2 integration with zero vulnerability scan.',
-          agreedAmountUsd: 3000,
-          estimatedDays: 14,
-          acceptanceCriteria: [
-            { id: 'AC-3', title: 'Clean Vulnerability Scan', requiredProofType: 'SECURITY_SCAN' as const },
-          ],
-        },
-      ],
-    };
+  // Finalize Existing Unassigned Contract OR Deploy New Contract (with optional "Assign Later")
+  const handleFinalizeContract = async (assignLater = false) => {
+    setShowConfirmModal(false);
     setContractCreationLoading(true);
 
     try {
+      // Case A: Client arrived to assign a developer to an existing unassigned contract
+      if (unassignedContract && !assignLater) {
+        if (onAssignDeveloper) {
+          await onAssignDeveloper(
+            unassignedContract.id,
+            selectedDeveloper.id,
+            selectedDeveloper.name
+          );
+        }
+        setConfirmedContractInfo({
+          id: unassignedContract.id,
+          title: unassignedContract.title,
+          developerName: selectedDeveloper.name,
+          totalUsd: Math.round(unassignedContract.totalBudgetCents / 100),
+          isAssigned: true,
+        });
+        setContractCreationLoading(false);
+        return;
+      }
+
+      if (!generatedSpec) {
+        setContractCreationLoading(false);
+        return;
+      }
+
       const now = new Date();
+      const targetDevId = assignLater ? 'unassigned_open_bidding' : selectedDeveloper.id;
+      const targetDevName = assignLater ? 'Unassigned (Assign Later)' : selectedDeveloper.name;
+
       const payload = {
-        title: spec.title,
-        description: spec.summary,
-        totalBudgetCents: spec.estimatedTotalUsd * 100,
+        title: generatedSpec.title,
+        description: generatedSpec.summary,
+        totalBudgetCents: generatedSpec.estimatedTotalUsd * 100,
         currency: 'USD',
-        developerId: selectedDeveloper.id,
-        reviewerId: 'reviewer_01',
+        developerId: targetDevId,
+        reviewerId: currentUser?.id ?? 'client_01',
         policyRules: {
           requirePassingCi: true,
           requireSecurityScan: true,
@@ -447,49 +494,40 @@ export function MarketplacePage({
           allowPartialPayout: true,
           latePenaltyDailyBps: 100,
         },
-        milestones: spec.milestones.map((m, idx) => ({
+        milestones: generatedSpec.milestones.map((m, idx) => ({
           sequenceOrder: m.sequenceOrder,
           title: m.title,
           description: m.description,
           agreedAmountCents: m.agreedAmountUsd * 100,
-          deadlineIso: new Date(now.getTime() + (idx + 1) * 12 * 24 * 60 * 60 * 1000).toISOString(),
+          deadlineIso: new Date(now.getTime() + (idx + 1) * 10 * 24 * 60 * 60 * 1000).toISOString(),
           acceptanceCriteria: m.acceptanceCriteria,
         })),
       };
-
-      const res = await fetch('/api/v1/contracts', {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify(payload),
-      });
 
       const localId = `contract_market_${Date.now().toString(36)}`;
       const nowIso = now.toISOString();
       const buildLocalContract = (id: string): Contract => ({
         id,
-        title: spec.title,
-        description: spec.summary,
-        totalBudgetCents: spec.estimatedTotalUsd * 100,
+        title: generatedSpec.title,
+        description: generatedSpec.summary,
+        totalBudgetCents: generatedSpec.estimatedTotalUsd * 100,
         currency: 'USD',
         clientId: currentUser?.id ?? 'client_01',
-        developerId: selectedDeveloper.id,
+        developerId: targetDevId,
         reviewerId: currentUser?.id ?? 'client_01',
         policyRules: payload.policyRules,
         status: 'ACTIVE',
         version: 1,
         createdAt: nowIso,
         updatedAt: nowIso,
-        milestones: spec.milestones.map((m, idx) => ({
+        milestones: generatedSpec.milestones.map((m, idx) => ({
           id: `${id}_ms_${idx + 1}`,
           contractId: id,
           sequenceOrder: m.sequenceOrder,
           title: m.title,
           description: m.description,
           agreedAmountCents: m.agreedAmountUsd * 100,
-          deadlineIso: new Date(now.getTime() + (idx + 1) * 12 * 24 * 60 * 60 * 1000).toISOString(),
+          deadlineIso: new Date(now.getTime() + (idx + 1) * 10 * 24 * 60 * 60 * 1000).toISOString(),
           acceptanceCriteria: m.acceptanceCriteria.map((ac) => ({
             id: ac.id,
             title: ac.title,
@@ -504,858 +542,817 @@ export function MarketplacePage({
         })),
       });
 
-      if (res.ok) {
-        const data = await res.json();
-        const createdContract: Contract = data.contract?.id ? data.contract : buildLocalContract(localId);
-        saveLocalContract(
-          createdContract,
-          currentUser?.name ?? 'Client',
-          selectedDeveloper.name,
-          deliveryMode
-        );
-        setCreatedContractSuccess(createdContract.id);
-        setActiveStep(4);
-        if (onSelectContract) onSelectContract(createdContract.id);
-        if (onRefreshData) onRefreshData();
-      } else {
-        const createdContract = buildLocalContract(localId);
-        saveLocalContract(
-          createdContract,
-          currentUser?.name ?? 'Client',
-          selectedDeveloper.name,
-          deliveryMode
-        );
-        setCreatedContractSuccess(createdContract.id);
-        setActiveStep(4);
-        if (onSelectContract) onSelectContract(createdContract.id);
-        if (onRefreshData) onRefreshData();
+      let finalContract: Contract = buildLocalContract(localId);
+      try {
+        const res = await fetch('/api/v1/contracts', {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify(payload),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.contract?.id) finalContract = data.contract;
+        }
+      } catch {
+        // Static preview fallback
       }
-    } catch {
-      const localId = `contract_market_${Date.now().toString(36)}`;
-      const nowIso = new Date().toISOString();
-      const createdContract: Contract = {
-        id: localId,
-        title: spec.title,
-        description: spec.summary,
-        totalBudgetCents: spec.estimatedTotalUsd * 100,
-        currency: 'USD',
-        clientId: currentUser?.id ?? 'client_01',
-        developerId: selectedDeveloper.id,
-        reviewerId: currentUser?.id ?? 'client_01',
-        policyRules: {
-          requirePassingCi: true,
-          requireSecurityScan: true,
-          maxAllowedCriticalVulns: 0,
-          maxAllowedHighVulns: 0,
-          allowPartialPayout: true,
-          latePenaltyDailyBps: 100,
-        },
-        status: 'ACTIVE',
-        version: 1,
-        createdAt: nowIso,
-        updatedAt: nowIso,
-        milestones: spec.milestones.map((m, idx) => ({
-          id: `${localId}_ms_${idx + 1}`,
-          contractId: localId,
-          sequenceOrder: m.sequenceOrder,
-          title: m.title,
-          description: m.description,
-          agreedAmountCents: m.agreedAmountUsd * 100,
-          deadlineIso: new Date(Date.now() + (idx + 1) * 12 * 24 * 60 * 60 * 1000).toISOString(),
-          acceptanceCriteria: m.acceptanceCriteria.map((ac) => ({
-            id: ac.id,
-            title: ac.title,
-            description: ac.title,
-            requiredProofType: ac.requiredProofType,
-          })),
-          dependencyMilestoneIds: idx > 0 ? [`${localId}_ms_${idx}`] : [],
-          status: idx === 0 ? 'ACTIVE' : 'DRAFT',
-          paymentStatus: 'NOT_READY',
-          createdAt: nowIso,
-          updatedAt: nowIso,
-        })),
-      };
+
       saveLocalContract(
-        createdContract,
+        finalContract,
         currentUser?.name ?? 'Client',
-        selectedDeveloper.name,
+        targetDevName,
         deliveryMode
       );
-      setCreatedContractSuccess(createdContract.id);
-      setActiveStep(4);
-      if (onSelectContract) onSelectContract(createdContract.id);
+      if (onSelectContract) onSelectContract(finalContract.id);
       if (onRefreshData) onRefreshData();
+
+      if (assignLater) {
+        navigate('/dashboard');
+        return;
+      }
+
+      setConfirmedContractInfo({
+        id: finalContract.id,
+        title: finalContract.title,
+        developerName: targetDevName,
+        totalUsd: generatedSpec.estimatedTotalUsd,
+        isAssigned: true,
+      });
     } finally {
       setContractCreationLoading(false);
     }
   };
 
-  // Simulate Developer Evidence Submission (Rule 2 & 3 demonstration)
-  const handleSimulateEvidenceSubmission = (shouldPass: boolean) => {
-    setSubmittedEvidenceStatus('ANALYZING');
-    setTimeout(() => {
-      setSubmittedEvidenceStatus(shouldPass ? 'PASS' : 'TRANSPARENT_FAIL');
-    }, 1000);
-  };
+  // Real progress indicators for Client view
+  const isScopeDone = Boolean(generatedSpec || unassignedContract || confirmedContractInfo);
+  const isDevDone = Boolean(hasPickedDeveloper || confirmedContractInfo);
+  const isLockedDone = Boolean(confirmedContractInfo);
+
+  const devProfileSaved = currentUser ? getDeveloperProfile(currentUser.id) : null;
 
   return (
     <div className="min-h-screen bg-[#f6f5f0] text-[#0b1f17] pb-24">
-      {/* HEADER HERO */}
-      <section className="border-b border-[rgba(11,31,23,0.08)] bg-white/70 backdrop-blur-md px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
-        <div className="max-w-7xl mx-auto space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="space-y-1">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#0b1f17] text-white text-[11px] font-mono tracking-tight">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#c8f542] animate-pulse" />
-                Veridex — End-to-End Development Marketplace &amp; Trust Infrastructure
-              </div>
-              <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-[#0b1f17]">
-                Two-Sided Marketplace Powered by Cryptographic Proof
+      {/* CRISP INTERACTIVE HEADER (Role-locked, zero pill clutter, zero cross-role toggle) */}
+      <section className="border-b border-[rgba(11,31,23,0.08)] bg-white/80 backdrop-blur-md px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#10b981] animate-pulse" />
+              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight bg-gradient-to-r from-[#0b1f17] via-[#1b4332] to-[#059669] bg-clip-text text-transparent">
+                {isDeveloper ? 'Assigned Contracts & Scope' : 'Build & Match'}
               </h1>
-              <p className="text-sm sm:text-base text-[#3d5248] max-w-3xl leading-relaxed">
-                Connects software buyers and engineers on a shared trust mesh. Clients lock funds in non-custodial bank holds; developers build with transparent criteria and guaranteed instant disbursement.
-              </p>
             </div>
-
-            {/* PERSPECTIVE SWITCHER */}
-            <div className="p-1 rounded-full bg-[#0b1f17] text-white flex items-center shadow-lg">
-              <button
-                onClick={() => setActivePerspective('CLIENT')}
-                className={`px-5 py-2 rounded-full text-xs font-bold transition flex items-center gap-2 ${
-                  activePerspective === 'CLIENT'
-                    ? 'bg-[#c8f542] text-[#0b1f17] shadow-sm'
-                    : 'text-[#e9efe6] hover:text-white'
-                }`}
-              >
-                <span>👔 Client Experience View</span>
-              </button>
-              <button
-                onClick={() => setActivePerspective('DEVELOPER')}
-                className={`px-5 py-2 rounded-full text-xs font-bold transition flex items-center gap-2 ${
-                  activePerspective === 'DEVELOPER'
-                    ? 'bg-[#c8f542] text-[#0b1f17] shadow-sm'
-                    : 'text-[#e9efe6] hover:text-white'
-                }`}
-              >
-                <span>💻 Developer Workspace View</span>
-              </button>
-            </div>
+            <p className="text-xs sm:text-sm text-[#3d5248]">
+              {isDeveloper
+                ? 'Inspect your assigned software contracts and open Escrow & Delivery to submit proof.'
+                : 'Define scope, adjust your budget range, and lock a verified engineer.'}
+            </p>
           </div>
 
-          {/* THREE MANDATORY DEVELOPER-SIDE RULES BANNER */}
-          <div className="p-4 rounded-2xl bg-[#0b1f17] text-white border border-white/10 shadow-sm">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <span className="px-2.5 py-0.5 rounded-full bg-[#c8f542] text-[#0b1f17] text-[10px] font-mono font-bold">
-                  FIDUCIARY INVARIANTS
-                </span>
-                <span className="text-xs font-bold text-white">Three Non-Negotiable Developer Safeguards</span>
-              </div>
-              <div className="flex flex-wrap items-center gap-4 text-[11px] font-mono text-[#a0aba5]">
-                <span className="flex items-center gap-1.5 text-white">
-                  <span className="text-[#c8f542]">Rule 1:</span> No Unilateral Price Changes
-                </span>
-                <span className="flex items-center gap-1.5 text-white">
-                  <span className="text-[#c8f542]">Rule 2:</span> No Blind AI Rejection
-                </span>
-                <span className="flex items-center gap-1.5 text-white">
-                  <span className="text-[#c8f542]">Rule 3:</span> Full Payment Transparency
-                </span>
-              </div>
-            </div>
+          <div className="flex items-center gap-2 text-[11px] font-mono text-[#3d5248]">
+            <span className="px-3 py-1 rounded-full bg-[#e9efe6] border border-[#2f7a50]/20 text-[#1b4332] font-semibold">
+              {isDeveloper ? '💻 Developer View' : '👔 Client Studio'}
+            </span>
           </div>
         </div>
       </section>
 
-      {/* CONTENT: CLIENT PERSPECTIVE vs DEVELOPER PERSPECTIVE */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-        {activePerspective === 'CLIENT' ? (
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-7 space-y-7">
+        {!isDeveloper ? (
           /* ============================================================ */
-          /* ==================== CLIENT EXPERIENCE ===================== */
+          /* CLIENT DIRECTORY & CONTRACT LOCK EXPERIENCE                  */
           /* ============================================================ */
-          <div className="space-y-8">
-            {/* WORKFLOW PIPELINE STEPPER */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+          <div className="space-y-7">
+            {/* NON-CLICKABLE REAL-STATE 3-STEP PROGRESS BAR */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {[
-                { num: 1, title: 'Concept / Spec', desc: 'Simple vs Technical' },
-                { num: 2, title: 'AI Engineering', desc: 'Milestones & Budget' },
-                { num: 3, title: 'Talent Discovery', desc: 'Proof-Scored Devs' },
-                { num: 4, title: 'Escrow Lock', desc: '29-Day Bank Hold' },
-                { num: 5, title: 'AI Verification', desc: 'Git & CI Evidence' },
-                { num: 6, title: 'Disbursement', desc: 'Reputation Sealed' },
-              ].map((step) => (
-                <button
-                  key={step.num}
-                  onClick={() => setActiveStep(step.num)}
-                  className={`text-left p-3 rounded-2xl transition border ${
-                    activeStep === step.num
-                      ? 'bg-[#0b1f17] text-white border-[#0b1f17] shadow-md'
-                      : activeStep > step.num
-                      ? 'bg-[#e3f0e7] text-[#1b4332] border-[#b7e4c7]'
-                      : 'bg-white/60 text-[#6b7f75] border-[rgba(11,31,23,0.06)] hover:bg-white'
+                { num: '01', title: 'Project Scope', sub: 'Idea, PRD or Links', done: isScopeDone, active: !isScopeDone },
+                { num: '02', title: 'Select Developer', sub: 'Pick Matched Engineer', done: isDevDone, active: isScopeDone && !isDevDone },
+                { num: '03', title: 'Finalize & Lock', sub: 'Immutable Agreement', done: isLockedDone, active: isScopeDone && isDevDone && !isLockedDone },
+              ].map((st) => (
+                <div
+                  key={st.num}
+                  className={`p-3.5 rounded-2xl border transition flex items-center justify-between gap-3 select-none ${
+                    st.done
+                      ? 'bg-[#e3f0e7] text-[#1b4332] border-[#2f7a50]/40'
+                      : st.active
+                      ? 'bg-[#0b1f17] text-white border-[#0b1f17] shadow-sm'
+                      : 'bg-white/70 text-[#6b7f75] border-[rgba(11,31,23,0.08)]'
                   }`}
                 >
-                  <div className="flex items-center justify-between text-[10px] font-mono font-semibold">
-                    <span>LAYER 0{step.num}</span>
-                    {activeStep > step.num && <span>✓ DONE</span>}
-                    {activeStep === step.num && <span className="text-[#c8f542]">ACTIVE</span>}
+                  <div>
+                    <div className="text-[10px] font-mono font-bold uppercase tracking-wider">
+                      Step {st.num} · {st.title}
+                    </div>
+                    <div className={`text-[11px] mt-0.5 ${st.active ? 'text-[#c8f542]' : 'opacity-80'}`}>
+                      {st.sub}
+                    </div>
                   </div>
-                  <div className="text-xs font-bold pt-1 truncate">{step.title}</div>
-                  <div className={`text-[10px] truncate ${activeStep === step.num ? 'text-[#c8f542]' : 'text-[#6b7f75]'}`}>
-                    {step.desc}
-                  </div>
-                </button>
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold ${
+                      st.done
+                        ? 'bg-[#116329] text-white'
+                        : st.active
+                        ? 'bg-[#c8f542] text-[#0b1f17]'
+                        : 'bg-[#f6f5f0] text-[#6b7f75]'
+                    }`}
+                  >
+                    {st.done ? '✓ DONE' : st.active ? 'CURRENT' : 'PENDING'}
+                  </span>
+                </div>
               ))}
             </div>
 
-            {/* LAYER 1: CLIENT EXPERIENCE - SIMPLE VS TECHNICAL MODES */}
-            <section className="bg-white rounded-3xl p-6 sm:p-8 border border-[rgba(11,31,23,0.08)] shadow-sm space-y-6">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[rgba(11,31,23,0.06)] pb-4">
-                <div>
-                  <h2 className="text-lg sm:text-xl font-bold text-[#0b1f17]">
-                    Layer 1: Client Experience &amp; Project Inception
-                  </h2>
-                  <p className="text-xs sm:text-sm text-[#3d5248]">
-                    Enter with just a raw idea, or submit technical PRDs, OpenAPI schemas, and automated test targets.
-                  </p>
-                </div>
-
-                <div className="inline-flex p-1 rounded-full bg-[#f6f5f0] border border-[rgba(11,31,23,0.08)]">
-                  <button
-                    onClick={() => setClientMode('NON_TECH')}
-                    className={`px-4 py-1.5 rounded-full text-xs font-semibold transition ${
-                      clientMode === 'NON_TECH'
-                        ? 'bg-[#0b1f17] text-white shadow-sm'
-                        : 'text-[#3d5248] hover:text-[#0b1f17]'
-                    }`}
-                  >
-                    💡 Simple Mode (Idea-Based)
-                  </button>
-                  <button
-                    onClick={() => setClientMode('TECH')}
-                    className={`px-4 py-1.5 rounded-full text-xs font-semibold transition ${
-                      clientMode === 'TECH'
-                        ? 'bg-[#0b1f17] text-white shadow-sm'
-                        : 'text-[#3d5248] hover:text-[#0b1f17]'
-                    }`}
-                  >
-                    ⚙️ Technical Mode (PRD &amp; OpenAPI)
-                  </button>
-                </div>
-              </div>
-
-              {/* Milestone Scope Selector (Mode 1 vs Mode 2) */}
-              <div className="p-4 rounded-2xl bg-[#f6f5f0] border border-[rgba(11,31,23,0.08)] space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-[#0b1f17]">
-                    Milestone Delivery Mode (Required Proof Scope):
-                  </span>
-                  <span className="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-white text-[#2f7a50] border border-[rgba(47,122,80,0.2)] font-semibold">
-                    {deliveryMode === 'FULL_STACK_APP' ? 'MODE 2 · GITHUB PR + LIVE EMBARKO' : 'MODE 1 · GITHUB PR ONLY'}
-                  </span>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => setDeliveryMode('EXISTING_CODEBASE')}
-                    className={`p-3 rounded-xl border text-left transition cursor-pointer ${
-                      deliveryMode === 'EXISTING_CODEBASE'
-                        ? 'bg-[#0b1f17] text-white border-[#0b1f17] shadow-xs'
-                        : 'bg-white text-[#0b1f17] border-[rgba(11,31,23,0.12)] hover:border-[#2f7a50]'
-                    }`}
-                  >
-                    <div className="text-xs font-bold">Mode 1 — Existing Codebase / Feature Update</div>
-                    <div className={`text-[11px] mt-0.5 ${deliveryMode === 'EXISTING_CODEBASE' ? 'text-[#c8f542]' : 'text-[#6b7f75]'}`}>
-                      Requires GitHub Repository URL + PR URL + Commit SHA + Branch (no Embarko URL needed).
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setDeliveryMode('FULL_STACK_APP')}
-                    className={`p-3 rounded-xl border text-left transition cursor-pointer ${
-                      deliveryMode === 'FULL_STACK_APP'
-                        ? 'bg-[#0b1f17] text-white border-[#0b1f17] shadow-xs'
-                        : 'bg-white text-[#0b1f17] border-[rgba(11,31,23,0.12)] hover:border-[#2f7a50]'
-                    }`}
-                  >
-                    <div className="text-xs font-bold">Mode 2 — New Full-Stack Application Build</div>
-                    <div className={`text-[11px] mt-0.5 ${deliveryMode === 'FULL_STACK_APP' ? 'text-[#c8f542]' : 'text-[#6b7f75]'}`}>
-                      Requires GitHub Repo + PR + Commit SHA AND a mandatory Live Embarko URL (https://*.embarko.app).
-                    </div>
-                  </button>
-                </div>
-              </div>
-
-              {/* Prompt Input */}
-              <div className="space-y-3">
-                <label className="block text-xs font-semibold text-[#0b1f17]">
-                  {clientMode === 'NON_TECH'
-                    ? 'What software do you want to build? (Describe your goal in plain words):'
-                    : 'Paste Technical PRD, Architecture Spec, or OpenAPI 3.0 schema:'}
-                </label>
-                <textarea
-                  rows={4}
-                  value={promptInput}
-                  onChange={(e) => {
-                    setPromptInput(e.target.value);
-                    if (specInputError) setSpecInputError(null);
-                  }}
-                  placeholder={
-                    clientMode === 'NON_TECH'
-                      ? 'e.g. A marketplace where clients pre-authorize escrow holds in bank and developers get paid instantly when GitHub PR tests and security checks pass with zero disputes.'
-                      : 'openapi: 3.0.0\ninfo:\n  title: Core Auth Microservice\n  version: 1.0.0\npaths:\n  /auth/verify:\n    post:\n      summary: Check SLSA Provenance'
-                  }
-                  className={`w-full p-4 rounded-2xl border bg-[#fdfdfc] text-xs sm:text-sm font-mono focus:outline-none transition ${
-                    promptInput.trim().length > 0 && validateProjectPrompt(promptInput)
-                      ? 'border-[#dc2626] ring-2 ring-[#dc2626]/20'
-                      : 'border-[rgba(11,31,23,0.12)] focus:ring-2 focus:ring-[#0b1f17]'
-                  }`}
-                />
-
-                {(specInputError || (promptInput.trim().length > 0 && validateProjectPrompt(promptInput))) && (
-                  <div className="p-3 rounded-xl bg-[#fdf2f2] border border-[#fca5a5] text-[#991b1b] text-xs font-semibold">
-                    ⚠️ {specInputError || validateProjectPrompt(promptInput)}
+            {/* IF CONTRACT CONFIRMED ON THIS PAGE -> LOCKED IMMUTABLE READ-ONLY SUMMARY */}
+            {confirmedContractInfo ? (
+              <section className="p-7 rounded-3xl bg-[#edf6f0] border-2 border-[#2f7a50] space-y-5 shadow-md">
+                <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#a8d8b9] pb-4">
+                  <div className="space-y-1">
+                    <span className="px-3 py-0.5 rounded-full bg-[#116329] text-white text-[10px] font-mono font-bold uppercase">
+                      ✓ Contract Fixed &amp; Locked (Read-Only)
+                    </span>
+                    <h2 className="text-xl font-bold text-[#0b1f17] pt-1">
+                      {confirmedContractInfo.title}
+                    </h2>
+                    <p className="text-xs text-[#1c4b31]">
+                      Scope, budget, and assigned developer are locked and immutable on this page.
+                    </p>
                   </div>
-                )}
+                  <div className="text-right font-mono">
+                    <div className="text-[10px] text-[#1c4b31] uppercase">Total Locked Budget</div>
+                    <div className="text-2xl font-black text-[#116329]">
+                      ${confirmedContractInfo.totalUsd.toLocaleString()}.00 USD
+                    </div>
+                  </div>
+                </div>
 
-                <div className="flex flex-wrap justify-between items-center gap-2">
-                  <span className="text-[11px] text-[#6b7f75]">
-                    Gemini 2.5 Flash automatically decomposes requirements into functional milestone layers (min 15 chars, 3+ real words).
-                  </span>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                  <div className="p-3.5 rounded-2xl bg-white border border-[#a8d8b9]">
+                    <div className="text-[10px] font-mono text-[#6b7f75] uppercase">Contract ID</div>
+                    <div className="font-mono font-bold text-[#0b1f17] mt-0.5">{confirmedContractInfo.id}</div>
+                  </div>
+                  <div className="p-3.5 rounded-2xl bg-white border border-[#a8d8b9]">
+                    <div className="text-[10px] font-mono text-[#6b7f75] uppercase">Assigned Developer</div>
+                    <div className="font-bold text-[#0b1f17] mt-0.5">{confirmedContractInfo.developerName}</div>
+                  </div>
+                  <div className="p-3.5 rounded-2xl bg-white border border-[#a8d8b9]">
+                    <div className="text-[10px] font-mono text-[#6b7f75] uppercase">Delivery Mode</div>
+                    <div className="font-bold text-[#0b1f17] mt-0.5">
+                      {deliveryMode === 'FULL_STACK_APP' ? 'Full-Stack App (*.embarko.app)' : 'Code Update (GitHub PR)'}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
                   <button
-                    disabled={isGenerating || Boolean(validateProjectPrompt(promptInput))}
-                    onClick={handleGenerateSpec}
-                    className="px-6 py-2.5 rounded-full bg-[#0b1f17] hover:bg-[#1a382c] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold transition shadow-sm flex items-center gap-2"
+                    type="button"
+                    onClick={() => navigate('/dashboard')}
+                    className="px-5 py-2.5 rounded-full bg-white hover:bg-[#f6f5f0] border border-[#2f7a50]/30 text-[#0b1f17] text-xs font-semibold transition cursor-pointer"
                   >
-                    {isGenerating ? (
-                      <>
-                        <span className="w-3 h-3 rounded-full border-2 border-white/30 border-t-white animate-spin" />
-                        Generating Specification...
-                      </>
-                    ) : (
-                      <>⚡ Generate Milestones &amp; Budget</>
-                    )}
+                    View Contracts Dashboard
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/reviews')}
+                    className="px-6 py-2.5 rounded-full bg-[#0b1f17] hover:bg-[#1a382c] text-white text-xs font-bold shadow-sm transition cursor-pointer"
+                  >
+                    Open Escrow &amp; Payouts &rarr;
                   </button>
                 </div>
-              </div>
-
-              {/* Generated Spec Preview */}
-              {generatedSpec && (
-                <div className="p-6 rounded-2xl bg-[#f6f5f0] border border-[rgba(11,31,23,0.08)] space-y-4">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[rgba(11,31,23,0.06)] pb-4">
-                    <div>
-                      <span className="text-[10px] font-mono text-[#2f7a50] font-bold">
-                        ✓ AI REQUIREMENT ENGINEERING COMPLETE ({generatedSpec.milestones.length} FUNCTIONAL LAYERS)
-                      </span>
-                      <h3 className="text-base font-bold text-[#0b1f17]">{generatedSpec.title}</h3>
-                      <p className="text-xs text-[#3d5248] mt-0.5">{generatedSpec.summary}</p>
-                    </div>
-                    <div className="text-right">
-                      <div className="text-[10px] text-[#6b7f75]">Fixed-Price Contract Cap</div>
-                      <div className="text-2xl font-black text-[#0b1f17]">
-                        ${generatedSpec.estimatedTotalUsd.toLocaleString()} USD
+              </section>
+            ) : (
+              <>
+                {/* STEP 01: PROJECT INTAKE OR EXISTING UNASSIGNED CONTRACT SUMMARY */}
+                {unassignedContract ? (
+                  <section className="p-6 rounded-3xl bg-white border-2 border-[#2f7a50]/40 space-y-4 shadow-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[rgba(11,31,23,0.08)] pb-3">
+                      <div className="space-y-0.5">
+                        <span className="px-2.5 py-0.5 rounded-full bg-[#e9efe6] text-[#2f7a50] text-[10px] font-mono font-bold">
+                          ✓ STEP 01 ALREADY FIXED
+                        </span>
+                        <h2 className="text-lg font-bold text-[#0b1f17] pt-1">
+                          {unassignedContract.title}
+                        </h2>
+                        <p className="text-xs text-[#3d5248]">{unassignedContract.description}</p>
+                      </div>
+                      <div className="text-right font-mono">
+                        <div className="text-[10px] text-[#6b7f75]">Locked Budget</div>
+                        <div className="text-xl font-black text-[#0b1f17]">
+                          ${Math.round(unassignedContract.totalBudgetCents / 100).toLocaleString()} USD
+                        </div>
                       </div>
                     </div>
-                  </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {generatedSpec.milestones.map((ms) => {
-                      const badge = getMilestoneLayerBadge(ms.title, ms.sequenceOrder);
-                      return (
-                        <div key={ms.sequenceOrder} className="p-4 rounded-xl bg-white border border-[rgba(11,31,23,0.06)] space-y-2">
-                          <div className="flex justify-between items-center gap-2">
-                            <div className="flex items-center gap-1.5">
-                              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#0b1f17] text-white font-bold">
-                                Milestone 0{ms.sequenceOrder}
-                              </span>
-                              <span
-                                className={`text-[10px] font-mono px-2.5 py-0.5 rounded-full font-semibold border ${badge.colorClass}`}
-                              >
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      {(unassignedContract.milestones ?? []).map((ms, i) => {
+                        const badge = getMilestoneLayerBadge(ms.title, ms.sequenceOrder ?? i + 1);
+                        return (
+                          <div key={ms.id} className="p-3.5 rounded-xl bg-[#f6f5f0] border border-[rgba(11,31,23,0.06)] space-y-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full border font-semibold ${badge.colorClass}`}>
                                 {badge.label}
                               </span>
+                              <span className="text-xs font-bold text-[#2f7a50]">
+                                ${Math.round(ms.agreedAmountCents / 100)} USD
+                              </span>
                             </div>
-                            <span className="text-xs font-bold text-[#2f7a50]">${ms.agreedAmountUsd} USD</span>
+                            <div className="text-xs font-bold text-[#0b1f17]">{ms.title}</div>
                           </div>
-                          <div className="text-xs font-bold text-[#0b1f17]">{ms.title}</div>
-                          <div className="text-[11px] text-[#3d5248]">{ms.description}</div>
+                        );
+                      })}
+                    </div>
+
+                    <div className="text-xs text-[#2f7a50] font-semibold">
+                      ⬇️ Choose your developer in Step 02 below and click &ldquo;Assign Developer &amp; Finalize Contract&rdquo;.
+                    </div>
+                  </section>
+                ) : (
+                  <section className="bg-white rounded-3xl p-6 sm:p-7 border border-[rgba(11,31,23,0.08)] shadow-sm space-y-5">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[rgba(11,31,23,0.06)] pb-4">
+                      <h2 className="text-base sm:text-lg font-bold text-[#0b1f17]">
+                        Define Software Scope
+                      </h2>
+
+                      {/* 3 Clean Client Requirement Options */}
+                      <div className="inline-flex p-1 rounded-full bg-[#f6f5f0] border border-[rgba(11,31,23,0.08)]">
+                        {[
+                          { id: 'IDEA' as const, label: '✨ Describe Idea' },
+                          { id: 'FILE' as const, label: '📄 Upload PRD / File' },
+                          { id: 'LINKS' as const, label: '🔗 Paste Links' },
+                        ].map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => {
+                              setIntakeTab(opt.id);
+                              setSpecInputError(null);
+                            }}
+                            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer ${
+                              intakeTab === opt.id
+                                ? 'bg-[#0b1f17] text-white shadow-sm'
+                                : 'text-[#3d5248] hover:text-[#0b1f17]'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Motion-Styled 2-Card Delivery Scope Switcher (Clean Graphics, Zero Text Wall) */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setDeliveryMode('EXISTING_CODEBASE')}
+                        className={`group p-3.5 rounded-2xl border text-left transition-all duration-200 flex items-center gap-3.5 cursor-pointer ${
+                          deliveryMode === 'EXISTING_CODEBASE'
+                            ? 'bg-[#0b1f17] text-white border-[#0b1f17] shadow-md scale-[1.01]'
+                            : 'bg-[#f6f5f0] text-[#0b1f17] border-[rgba(11,31,23,0.1)] hover:border-[#2f7a50]'
+                        }`}
+                      >
+                        <div
+                          className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-transform group-hover:scale-110 ${
+                            deliveryMode === 'EXISTING_CODEBASE' ? 'bg-[#c8f542] text-[#0b1f17]' : 'bg-white text-[#0b1f17]'
+                          }`}
+                        >
+                          <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2.2">
+                            <circle cx="6" cy="6" r="2.5" />
+                            <circle cx="6" cy="18" r="2.5" />
+                            <circle cx="18" cy="9" r="2.5" />
+                            <path d="M6 8.5v7M6 12c4 0 12 0 12-0.5" strokeLinecap="round" />
+                          </svg>
                         </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </section>
+                        <div>
+                          <div className="text-xs font-bold">Code Update</div>
+                          <div className={`text-[11px] font-mono ${deliveryMode === 'EXISTING_CODEBASE' ? 'text-[#c8f542]' : 'text-[#6b7f75]'}`}>
+                            GitHub PR + Commit
+                          </div>
+                        </div>
+                      </button>
 
-            {/* LAYER 2: MARKETPLACE & MATCHING */}
-            <section className="bg-white rounded-3xl p-6 sm:p-8 border border-[rgba(11,31,23,0.08)] shadow-sm space-y-6">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[rgba(11,31,23,0.06)] pb-4">
-                <div>
-                  <h2 className="text-lg sm:text-xl font-bold text-[#0b1f17]">
-                    Layer 2: Developer Directory &amp; Full Portfolios
-                  </h2>
-                  <p className="text-xs sm:text-sm text-[#3d5248]">
-                    Tap any developer to open their full-screen profile, bio, skills, and past showcase projects.
-                  </p>
-                </div>
-                <div className="text-right">
-                  <span className="text-[11px] font-mono px-3 py-1 rounded-full bg-[#F8FAFC] text-[#0F172A] font-semibold border border-[#E2E8F0]">
-                    {allShowcaseDevelopers.length} Developers Available
-                  </span>
+                      <button
+                        type="button"
+                        onClick={() => setDeliveryMode('FULL_STACK_APP')}
+                        className={`group p-3.5 rounded-2xl border text-left transition-all duration-200 flex items-center gap-3.5 cursor-pointer ${
+                          deliveryMode === 'FULL_STACK_APP'
+                            ? 'bg-[#0b1f17] text-white border-[#0b1f17] shadow-md scale-[1.01]'
+                            : 'bg-[#f6f5f0] text-[#0b1f17] border-[rgba(11,31,23,0.1)] hover:border-[#2f7a50]'
+                        }`}
+                      >
+                        <div
+                          className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-transform group-hover:scale-110 ${
+                            deliveryMode === 'FULL_STACK_APP' ? 'bg-[#c8f542] text-[#0b1f17]' : 'bg-white text-[#059669]'
+                          }`}
+                        >
+                          <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2.2">
+                            <circle cx="12" cy="12" r="9" />
+                            <path d="M3.6 9h16.8M3.6 15h16.8M12 3a14.5 14.5 0 0 1 0 18M12 3a14.5 14.5 0 0 0 0 18" />
+                          </svg>
+                        </div>
+                        <div>
+                          <div className="text-xs font-bold">Full-Stack App</div>
+                          <div className={`text-[11px] font-mono ${deliveryMode === 'FULL_STACK_APP' ? 'text-[#c8f542]' : 'text-[#6b7f75]'}`}>
+                            GitHub PR + *.embarko.app
+                          </div>
+                        </div>
+                      </button>
+                    </div>
+
+                    {/* Active Option Input Area */}
+                    {intakeTab === 'IDEA' && (
+                      <div className="space-y-2.5">
+                        <textarea
+                          rows={3}
+                          value={promptInput}
+                          onChange={(e) => {
+                            setPromptInput(e.target.value);
+                            if (specInputError) setSpecInputError(null);
+                          }}
+                          placeholder="Describe the application or feature you want built (min 15 characters, 3+ real words)..."
+                          className={`w-full p-4 rounded-2xl border bg-[#fdfdfc] text-xs sm:text-sm outline-none transition ${
+                            promptInput.trim().length > 0 && promptValidationErr
+                              ? 'border-[#dc2626] ring-2 ring-[#dc2626]/20'
+                              : 'border-[rgba(11,31,23,0.12)] focus:border-[#0b1f17]'
+                          }`}
+                        />
+                        {promptInput.trim().length > 0 && promptValidationErr && (
+                          <p className="text-xs font-semibold text-[#dc2626]">
+                            ⚠️ {promptValidationErr}
+                          </p>
+                        )}
+                      </div>
+                    )}
+
+                    {intakeTab === 'FILE' && (
+                      <div
+                        onClick={() => fileInputRef.current?.click()}
+                        className="p-6 rounded-2xl border-2 border-dashed border-[rgba(11,31,23,0.18)] bg-[#fdfdfc] hover:border-[#2f7a50] text-center cursor-pointer transition space-y-1.5"
+                      >
+                        <input
+                          ref={fileInputRef}
+                          type="file"
+                          accept=".md,.txt,.json,.yaml,.yml,.pdf"
+                          className="hidden"
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            if (f) void handleFileChange(f);
+                          }}
+                        />
+                        <div className="text-2xl">📄</div>
+                        <div className="text-xs font-bold text-[#0b1f17]">
+                          {uploadedFileName
+                            ? `Loaded Spec: ${uploadedFileName}`
+                            : 'Click to upload PRD / OpenAPI (.md, .txt, .json, .yaml, .pdf)'}
+                        </div>
+                      </div>
+                    )}
+
+                    {intakeTab === 'LINKS' && (
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                          <input
+                            type="url"
+                            value={figmaUrl}
+                            onChange={(e) => setFigmaUrl(e.target.value)}
+                            placeholder="Figma URL (https://figma.com/...)"
+                            className={`w-full p-3 rounded-xl border bg-[#fdfdfc] text-xs outline-none ${
+                              figmaUrlErr ? 'border-[#dc2626]' : 'border-[rgba(11,31,23,0.12)] focus:border-[#0b1f17]'
+                            }`}
+                          />
+                          {figmaUrlErr && (
+                            <p className="text-[11px] font-semibold text-[#dc2626] pt-1">⚠️ {figmaUrlErr}</p>
+                          )}
+                        </div>
+                        <div>
+                          <input
+                            type="url"
+                            value={referenceWebsiteUrl}
+                            onChange={(e) => setReferenceWebsiteUrl(e.target.value)}
+                            placeholder="Reference URL (https://...)"
+                            className={`w-full p-3 rounded-xl border bg-[#fdfdfc] text-xs outline-none ${
+                              refUrlErr ? 'border-[#dc2626]' : 'border-[rgba(11,31,23,0.12)] focus:border-[#0b1f17]'
+                            }`}
+                          />
+                          {refUrlErr && (
+                            <p className="text-[11px] font-semibold text-[#dc2626] pt-1">⚠️ {refUrlErr}</p>
+                          )}
+                        </div>
+                        <div>
+                          <input
+                            type="url"
+                            value={githubRepoUrl}
+                            onChange={(e) => setGithubRepoUrl(e.target.value)}
+                            placeholder="GitHub Repo URL (https://github.com/...)"
+                            className={`w-full p-3 rounded-xl border bg-[#fdfdfc] text-xs outline-none ${
+                              ghUrlErr ? 'border-[#dc2626]' : 'border-[rgba(11,31,23,0.12)] focus:border-[#0b1f17]'
+                            }`}
+                          />
+                          {ghUrlErr && (
+                            <p className="text-[11px] font-semibold text-[#dc2626] pt-1">⚠️ {ghUrlErr}</p>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    {specInputError && (
+                      <div className="p-3 rounded-xl bg-[#fdf2f2] border border-[#fca5a5] text-[#991b1b] text-xs font-semibold">
+                        ⚠️ {specInputError}
+                      </div>
+                    )}
+
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        disabled={isGenerating || !isStep1InputReady}
+                        onClick={handleGenerateSpec}
+                        className="px-6 py-2.5 rounded-full bg-[#0b1f17] hover:bg-[#1a382c] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold transition shadow-sm flex items-center gap-2 cursor-pointer"
+                      >
+                        {isGenerating ? (
+                          <>
+                            <span className="w-3 h-3 rounded-full border-2 border-white/30 border-t-white animate-spin" />
+                            <span>Generating Milestones...</span>
+                          </>
+                        ) : (
+                          <span>⚡ Generate Milestones &amp; Budget</span>
+                        )}
+                      </button>
+                    </div>
+
+                    {/* GENERATED SPEC + CLIENT BUDGET RANGE SLIDER */}
+                    {generatedSpec && (
+                      <div className="p-5 rounded-2xl bg-[#f6f5f0] border border-[rgba(11,31,23,0.08)] space-y-4">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[rgba(11,31,23,0.08)] pb-4">
+                          <div>
+                            <span className="text-[10px] font-mono text-[#2f7a50] font-bold">
+                              ✓ {generatedSpec.milestones.length} FUNCTIONAL LAYERS GENERATED
+                            </span>
+                            <h3 className="text-base font-bold text-[#0b1f17]">{generatedSpec.title}</h3>
+                            <p className="text-xs text-[#3d5248] mt-0.5">{generatedSpec.summary}</p>
+                          </div>
+                          <div className="text-right">
+                            <div className="text-[10px] text-[#6b7f75]">Contract Budget Cap</div>
+                            <div className="text-2xl font-black text-[#0b1f17] tabular-nums">
+                              ${generatedSpec.estimatedTotalUsd.toLocaleString()} USD
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Interactive Budget Increase / Decrease Range Control */}
+                        {(() => {
+                          const minUsd = Math.max(500, Math.round((generatedSpec.baseTotalUsd * 0.5) / 100) * 100);
+                          const maxUsd = Math.min(25000, Math.round((generatedSpec.baseTotalUsd * 1.5) / 100) * 100);
+                          return (
+                            <div className="p-4 rounded-xl bg-white border border-[rgba(11,31,23,0.08)] space-y-2">
+                              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                                <span className="font-bold text-[#0b1f17]">
+                                  Adjust Project Budget Within Allowed Range (${minUsd.toLocaleString()} – ${maxUsd.toLocaleString()}):
+                                </span>
+                                <div className="flex items-center gap-2 font-mono">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleBudgetChange(generatedSpec.estimatedTotalUsd - 200)}
+                                    disabled={generatedSpec.estimatedTotalUsd <= minUsd}
+                                    className="px-2.5 py-1 rounded-lg bg-[#f6f5f0] hover:bg-[#e9efe6] border border-[rgba(11,31,23,0.12)] font-bold disabled:opacity-40 cursor-pointer"
+                                  >
+                                    − $200
+                                  </button>
+                                  <span className="font-bold text-[#2f7a50]">
+                                    ${generatedSpec.estimatedTotalUsd.toLocaleString()}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleBudgetChange(generatedSpec.estimatedTotalUsd + 200)}
+                                    disabled={generatedSpec.estimatedTotalUsd >= maxUsd}
+                                    className="px-2.5 py-1 rounded-lg bg-[#f6f5f0] hover:bg-[#e9efe6] border border-[rgba(11,31,23,0.12)] font-bold disabled:opacity-40 cursor-pointer"
+                                  >
+                                    + $200
+                                  </button>
+                                </div>
+                              </div>
+                              <input
+                                type="range"
+                                min={minUsd}
+                                max={maxUsd}
+                                step={100}
+                                value={generatedSpec.estimatedTotalUsd}
+                                onChange={(e) => handleBudgetChange(Number(e.target.value))}
+                                className="w-full accent-[#2f7a50] cursor-pointer"
+                              />
+                            </div>
+                          );
+                        })()}
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                          {generatedSpec.milestones.map((ms) => {
+                            const badge = getMilestoneLayerBadge(ms.title, ms.sequenceOrder);
+                            return (
+                              <div key={ms.sequenceOrder} className="p-4 rounded-xl bg-white border border-[rgba(11,31,23,0.06)] space-y-1.5">
+                                <div className="flex justify-between items-center gap-2">
+                                  <span className={`text-[10px] font-mono px-2.5 py-0.5 rounded-full font-semibold border ${badge.colorClass}`}>
+                                    {badge.label}
+                                  </span>
+                                  <span className="text-xs font-bold text-[#2f7a50] tabular-nums">
+                                    ${ms.agreedAmountUsd.toLocaleString()} USD
+                                  </span>
+                                </div>
+                                <div className="text-xs font-bold text-[#0b1f17]">{ms.title}</div>
+                                <div className="text-[11px] text-[#3d5248]">{ms.description}</div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </section>
+                )}
+
+                {/* STEP 02: DEVELOPER DIRECTORY */}
+                <section className="bg-white rounded-3xl p-6 sm:p-7 border border-[rgba(11,31,23,0.08)] shadow-sm space-y-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[rgba(11,31,23,0.06)] pb-4">
+                    <div>
+                      <h2 className="text-base sm:text-lg font-bold text-[#0b1f17]">
+                        Select Your Developer
+                      </h2>
+                      <p className="text-xs text-[#3d5248]">
+                        Review verified engineering portfolios and click Select Developer.
+                      </p>
+                    </div>
+                    <span className="text-[11px] font-mono px-3 py-1 rounded-full bg-[#F8FAFC] text-[#0F172A] font-semibold border border-[#E2E8F0]">
+                      {allShowcaseDevelopers.length} Engineers Available
+                    </span>
+                  </div>
+
+                  <DeveloperAccordionShowcase
+                    developers={allShowcaseDevelopers}
+                    selectedDeveloperId={selectedDeveloper.id}
+                    onSelectDeveloper={(chosen) => {
+                      setHasPickedDeveloper(true);
+                      setSelectedDeveloper({
+                        id: chosen.userId,
+                        name: chosen.name,
+                        title: chosen.headline,
+                        avatar: chosen.avatar,
+                        proofScore: 98,
+                        completedMilestones: chosen.projects.length,
+                        testPassRate: 100,
+                        avgDeliveryDelayHours: 0,
+                        skills: chosen.skills,
+                        hourlyRateEquivalent: chosen.hourlyRate || 'Custom',
+                        bio: chosen.bio,
+                        verifiedBadges: ['Verified Profile'],
+                        githubUser:
+                          chosen.githubUrl.replace(/^https?:\/\/github\.com\//i, '') ||
+                          chosen.name.toLowerCase(),
+                        activeContracts: 0,
+                      });
+                    }}
+                    onOpenFullProfile={(devProfile) => setFullScreenProfile(devProfile)}
+                  />
+                </section>
+
+                <DeveloperFullProfileModal
+                  profile={fullScreenProfile}
+                  onClose={() => setFullScreenProfile(null)}
+                  onSelectToHire={(chosen) => {
+                    setHasPickedDeveloper(true);
+                    setSelectedDeveloper({
+                      id: chosen.userId,
+                      name: chosen.name,
+                      title: chosen.headline,
+                      avatar: chosen.avatar,
+                      proofScore: 98,
+                      completedMilestones: chosen.projects.length,
+                      testPassRate: 100,
+                      avgDeliveryDelayHours: 0,
+                      skills: chosen.skills,
+                      hourlyRateEquivalent: chosen.hourlyRate || 'Custom',
+                      bio: chosen.bio,
+                      verifiedBadges: ['Verified Profile'],
+                      githubUser: chosen.githubUrl.replace(/^https?:\/\/github\.com\//i, '') || chosen.name.toLowerCase(),
+                      activeContracts: 0,
+                    });
+                  }}
+                />
+
+                {/* STEP 03: FINALIZE & LOCK CONTRACT BAR */}
+                <section className="bg-white rounded-3xl p-6 border border-[rgba(11,31,23,0.08)] shadow-sm">
+                  <div className="p-5 rounded-2xl bg-[#f6f5f0] border border-[rgba(11,31,23,0.08)] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div className="space-y-1">
+                      <div className="text-[10px] font-mono font-bold text-[#2f7a50] uppercase">
+                        Contract Agreement Summary
+                      </div>
+                      <div className="text-base font-bold text-[#0b1f17]">
+                        {unassignedContract?.title ||
+                          generatedSpec?.title ||
+                          'Generate Milestones Above to Define Contract Scope'}
+                      </div>
+                      <div className="text-xs text-[#3d5248]">
+                        Client: <span className="font-semibold text-[#0b1f17]">{currentUser?.name || 'Client'}</span> · Developer:{' '}
+                        <span className="font-semibold text-[#2f7a50]">{selectedDeveloper.name}</span> · Budget:{' '}
+                        <span className="font-mono font-bold">
+                          ${(
+                            unassignedContract
+                              ? Math.round(unassignedContract.totalBudgetCents / 100)
+                              : generatedSpec?.estimatedTotalUsd ?? 0
+                          ).toLocaleString()}.00 USD
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                      {!unassignedContract && generatedSpec && (
+                        <button
+                          type="button"
+                          disabled={contractCreationLoading}
+                          onClick={() => void handleFinalizeContract(true)}
+                          className="px-5 py-3 rounded-full bg-white hover:bg-[#e9efe6] border border-[rgba(11,31,23,0.15)] text-[#0b1f17] text-xs font-semibold transition cursor-pointer"
+                        >
+                          Save &amp; Assign Developer Later
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        disabled={
+                          contractCreationLoading ||
+                          (!unassignedContract && !generatedSpec && !isDemoUser)
+                        }
+                        onClick={() => setShowConfirmModal(true)}
+                        className="px-7 py-3 rounded-full bg-[#0b1f17] hover:bg-[#1a382c] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold transition shadow-sm whitespace-nowrap cursor-pointer"
+                      >
+                        {contractCreationLoading
+                          ? 'Finalizing Contract...'
+                          : unassignedContract
+                          ? 'Assign Developer & Finalize Contract'
+                          : !generatedSpec && !isDemoUser
+                          ? '⬆️ Generate Milestones First'
+                          : 'Confirm & Finalize Contract'}
+                      </button>
+                    </div>
+                  </div>
+                </section>
+              </>
+            )}
+
+            {/* FINALIZE CONFIRMATION MODAL */}
+            {showConfirmModal && (
+              <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0b1f17]/50 backdrop-blur-sm">
+                <div className="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 border border-[rgba(11,31,23,0.12)] shadow-2xl">
+                  <div className="space-y-1.5">
+                    <span className="px-2.5 py-0.5 rounded-full bg-[#e9efe6] text-[#2f7a50] text-[10px] font-mono font-bold uppercase">
+                      Final Contract Lock
+                    </span>
+                    <h3 className="text-lg font-bold text-[#0b1f17]">
+                      Ready to finalize this contract?
+                    </h3>
+                    <p className="text-xs text-[#3d5248] leading-relaxed">
+                      Once confirmed, the project scope, budget (
+                      <strong className="text-[#0b1f17]">
+                        ${(
+                          unassignedContract
+                            ? Math.round(unassignedContract.totalBudgetCents / 100)
+                            : generatedSpec?.estimatedTotalUsd ?? 0
+                        ).toLocaleString()} USD
+                      </strong>
+                      ), and assigned developer (<strong className="text-[#2f7a50]">{selectedDeveloper.name}</strong>) are locked and cannot be changed on this page.
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-end gap-2.5 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirmModal(false)}
+                      className="px-4 py-2 rounded-full bg-[#f6f5f0] hover:bg-[#ecebe4] text-xs font-semibold text-[#0b1f17] cursor-pointer"
+                    >
+                      Go Back &amp; Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleFinalizeContract(false)}
+                      className="px-5 py-2 rounded-full bg-[#059669] hover:bg-[#047857] text-xs font-bold text-white shadow-sm cursor-pointer"
+                    >
+                      Yes, Finalize &amp; Lock Contract
+                    </button>
+                  </div>
                 </div>
               </div>
-
-              {/* Persistent Active Project Spec Reference Bar while comparing developers */}
-              {generatedSpec && (
-                <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3 text-xs">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="px-2 py-0.5 rounded bg-emerald-50 text-[#059669] border border-emerald-200 font-mono text-[10px] font-semibold shrink-0">
-                      ACTIVE SPEC
-                    </span>
-                    <span className="font-semibold text-[#0F172A] truncate">
-                      {generatedSpec.title}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-3 font-mono text-[11px] text-[#475569] shrink-0 tabular-nums">
-                    <span>
-                      Budget: <strong className="text-[#0F172A]">${generatedSpec.estimatedTotalUsd.toLocaleString()}</strong>
-                    </span>
-                    <span>&middot;</span>
-                    <span>
-                      {generatedSpec.milestones.length}{' '}
-                      {generatedSpec.milestones.length === 1 ? 'Milestone' : 'Milestones'}
-                    </span>
-                  </div>
-                </div>
-              )}
-
-              <DeveloperAccordionShowcase
-                developers={allShowcaseDevelopers}
-                selectedDeveloperId={selectedDeveloper.id}
-                onSelectDeveloper={(chosen) => {
-                  setSelectedDeveloper({
-                    id: chosen.userId,
-                    name: chosen.name,
-                    title: chosen.headline,
-                    avatar: chosen.avatar,
-                    proofScore: 98,
-                    completedMilestones: chosen.projects.length,
-                    testPassRate: 100,
-                    avgDeliveryDelayHours: 0,
-                    skills: chosen.skills,
-                    hourlyRateEquivalent: chosen.hourlyRate || 'Custom',
-                    bio: chosen.bio,
-                    verifiedBadges: ['Verified Profile'],
-                    githubUser:
-                      chosen.githubUrl.replace(/^https?:\/\/github\.com\//i, '') ||
-                      chosen.name.toLowerCase(),
-                    activeContracts: 0,
-                  });
-                }}
-                onOpenFullProfile={(devProfile) => setFullScreenProfile(devProfile)}
-              />
-            </section>
-
-            {/* Full-Screen Developer Portfolio Showcase Modal */}
-            <DeveloperFullProfileModal
-              profile={fullScreenProfile}
-              onClose={() => setFullScreenProfile(null)}
-              onSelectToHire={(chosen) => {
-                setSelectedDeveloper({
-                  id: chosen.userId,
-                  name: chosen.name,
-                  title: chosen.headline,
-                  avatar: chosen.avatar,
-                  proofScore: 98,
-                  completedMilestones: chosen.projects.length,
-                  testPassRate: 100,
-                  avgDeliveryDelayHours: 0,
-                  skills: chosen.skills,
-                  hourlyRateEquivalent: chosen.hourlyRate || 'Custom',
-                  bio: chosen.bio,
-                  verifiedBadges: ['Verified Profile'],
-                  githubUser: chosen.githubUrl.replace(/^https?:\/\/github\.com\//i, '') || chosen.name.toLowerCase(),
-                  activeContracts: 0,
-                });
-              }}
-            />
-
-            {/* LAYER 3, 4 & 5: PROJECT GOVERNANCE, ESCROW LOCK & DISBURSEMENT */}
-            <section className="bg-white rounded-3xl p-6 sm:p-8 border border-[rgba(11,31,23,0.08)] shadow-sm space-y-6">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[rgba(11,31,23,0.06)] pb-4">
-                <div>
-                  <h2 className="text-lg sm:text-xl font-bold text-[#0b1f17]">
-                    Layer 3, 4 &amp; 5: Project Governance, Escrow &amp; Reputation
-                  </h2>
-                  <p className="text-xs sm:text-sm text-[#3d5248]">
-                    Fixed-price scope is locked in SQLite. Funds are pre-authorized in banking escrow before coding begins.
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => navigate('/reviews')}
-                    className="px-4 py-2 rounded-full border border-[rgba(11,31,23,0.15)] bg-white hover:bg-[#f6f5f0] text-xs font-semibold text-[#0b1f17] transition"
-                  >
-                    Open Review Workbench →
-                  </button>
-                  <button
-                    onClick={() => navigate('/trust')}
-                    className="px-4 py-2 rounded-full bg-[#0b1f17] hover:bg-[#1a382c] text-white text-xs font-semibold transition"
-                  >
-                    Evidence Passports →
-                  </button>
-                </div>
-              </div>
-
-              <div className="p-6 rounded-2xl bg-[#f6f5f0] border border-[rgba(11,31,23,0.08)] flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div className="space-y-1">
-                  <div className="text-xs font-mono font-semibold text-[#6b7f75]">GOVERNANCE AGREEMENT</div>
-                  <div className="text-base font-bold text-[#0b1f17]">
-                    {generatedSpec?.title || 'Generate Milestones Above to Define Contract Scope'}
-                  </div>
-                  <div className="text-xs text-[#3d5248]">
-                    Client: <span className="font-semibold text-[#0b1f17]">{currentUser?.name || 'Client'}</span> · Assigned Developer: <span className="font-semibold text-[#2f7a50]">{selectedDeveloper.name}</span> · Escrow: <span className="font-mono font-semibold">${(generatedSpec?.estimatedTotalUsd ?? 0).toLocaleString()}.00 USD</span>
-                  </div>
-                </div>
-
-                <button
-                  disabled={contractCreationLoading || (!isDemoSandboxUser(currentUser) && !generatedSpec)}
-                  onClick={handleDeployContract}
-                  title={!isDemoSandboxUser(currentUser) && !generatedSpec ? 'Click Generate Milestones & Budget above first' : undefined}
-                  className="px-8 py-3.5 rounded-full bg-[#0b1f17] hover:bg-[#1a382c] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold transition shadow-sm whitespace-nowrap"
-                >
-                  {contractCreationLoading
-                    ? 'Pre-Authorizing Bank Escrow...'
-                    : createdContractSuccess
-                    ? `✓ Active Contract (${createdContractSuccess})`
-                    : !isDemoSandboxUser(currentUser) && !generatedSpec
-                    ? '⬆️ Generate Milestones First'
-                    : '🔒 Lock 29-Day Escrow & Bind Contract'}
-                </button>
-              </div>
-            </section>
+            )}
           </div>
         ) : (
           /* ============================================================ */
-          /* ==================== DEVELOPER WORKSPACE =================== */
+          /* DEVELOPER WORKSPACE VIEW (CLEAN: ASSIGNED CONTRACTS ONLY)    */
           /* ============================================================ */
-          <div className="space-y-8">
-            {/* DEVELOPER PROFILE & ONBOARDING SUMMARY */}
-            <section className="bg-white rounded-3xl p-6 sm:p-8 border border-[rgba(11,31,23,0.08)] shadow-sm space-y-6">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[rgba(11,31,23,0.06)] pb-4">
+          <div className="space-y-6">
+            {/* Developer Real Credentials Summary (Zero Fake Seed Numbers) */}
+            <section className="bg-white rounded-3xl p-6 sm:p-7 border border-[rgba(11,31,23,0.08)] shadow-sm space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-4">
-                  <div className="w-14 h-14 rounded-2xl bg-[#0b1f17] text-white font-black text-xl flex items-center justify-center shadow-md">
+                  <div className="w-12 h-12 rounded-2xl bg-[#0b1f17] text-white font-black text-lg flex items-center justify-center shadow-sm">
                     {getInitials(currentUser?.name || 'Developer')}
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <h2 className="text-xl font-bold text-[#0b1f17]">{currentUser?.name || 'Developer'}</h2>
+                      <h2 className="text-lg font-bold text-[#0b1f17]">{currentUser?.name || 'Developer'}</h2>
                       <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#c8f542] text-[#0b1f17] font-bold">
                         VERIFIED ENGINEER
                       </span>
                     </div>
-                    <p className="text-xs text-[#6b7f75]">Software Delivery &amp; Verification Engineer · SLSA Level 2</p>
+                    <p className="text-xs text-[#6b7f75]">
+                      {devProfileSaved?.headline || 'Publish your headline & skills on Workspace Home'}
+                    </p>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-mono px-3 py-1.5 rounded-full bg-[#e3f0e7] text-[#1b4332] font-semibold">
-                    ✓ Identity &amp; Git Telemetry Connected
-                  </span>
-                </div>
+                <span className="text-xs font-mono px-3 py-1.5 rounded-full bg-[#e3f0e7] text-[#1b4332] font-semibold">
+                  {devProfileSaved?.availability || 'Available Now'}
+                </span>
               </div>
 
-              {/* Developer Verified Credentials */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
                 <div className="p-4 rounded-2xl bg-[#f6f5f0] border border-[rgba(11,31,23,0.06)]">
-                  <div className="text-[10px] font-mono text-[#6b7f75]">VERIFIED MILESTONES</div>
-                  <div className="text-xl font-black text-[#0b1f17]">14 Passports</div>
-                  <div className="text-[10px] text-[#2f7a50] mt-0.5">100% On-Time Delivery</div>
+                  <div className="text-[10px] font-mono text-[#6b7f75]">ASSIGNED CONTRACTS</div>
+                  <div className="text-xl font-black text-[#0b1f17] mt-0.5">{contracts?.length ?? 0}</div>
                 </div>
                 <div className="p-4 rounded-2xl bg-[#f6f5f0] border border-[rgba(11,31,23,0.06)]">
-                  <div className="text-[10px] font-mono text-[#6b7f75]">TEST RIGOR</div>
-                  <div className="text-xl font-black text-[#2f7a50]">99.4% CI Pass</div>
-                  <div className="text-[10px] text-[#6b7f75] mt-0.5">Avg Coverage: 88.2%</div>
+                  <div className="text-[10px] font-mono text-[#6b7f75]">PORTFOLIO PROJECTS</div>
+                  <div className="text-xl font-black text-[#2f7a50] mt-0.5">
+                    {devProfileSaved?.projects?.length ?? 0}
+                  </div>
                 </div>
                 <div className="p-4 rounded-2xl bg-[#f6f5f0] border border-[rgba(11,31,23,0.06)]">
-                  <div className="text-[10px] font-mono text-[#6b7f75]">SECURITY RECORD</div>
-                  <div className="text-xl font-black text-[#0b1f17]">0 Critical CVEs</div>
-                  <div className="text-[10px] text-[#2f7a50] mt-0.5">Snyk / CodeQL Scanned</div>
-                </div>
-                <div className="p-4 rounded-2xl bg-[#f6f5f0] border border-[rgba(11,31,23,0.06)]">
-                  <div className="text-[10px] font-mono text-[#6b7f75]">TOTAL EARNED &amp; SETTLED</div>
-                  <div className="text-xl font-black text-[#0b1f17]">$38,500 USD</div>
-                  <div className="text-[10px] text-[#6b7f75] mt-0.5">Zero Lost Disputes</div>
+                  <div className="text-[10px] font-mono text-[#6b7f75]">HOURLY RATE</div>
+                  <div className="text-xl font-black text-[#0b1f17] mt-0.5">
+                    {devProfileSaved?.hourlyRate || 'Custom'}
+                  </div>
                 </div>
               </div>
             </section>
 
-            {/* ASSIGNED CLIENT CONTRACTS (REAL CONTRACT INGESTION) */}
-            <section className="bg-white rounded-3xl p-6 sm:p-8 border border-[rgba(11,31,23,0.08)] shadow-sm space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[rgba(11,31,23,0.06)] pb-4">
+            {/* MY ASSIGNED CLIENT CONTRACTS */}
+            <section className="bg-white rounded-3xl p-6 sm:p-7 border border-[rgba(11,31,23,0.08)] shadow-sm space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[rgba(11,31,23,0.06)] pb-4">
                 <div>
-                  <h2 className="text-lg sm:text-xl font-bold text-[#0b1f17] flex items-center gap-2">
-                    <span>📋</span> <span>My Assigned Client Contracts</span>
-                  </h2>
-                  <p className="text-xs sm:text-sm text-[#3d5248]">
-                    Active software development projects assigned to {currentUser?.name || 'you'}.
+                  <h2 className="text-lg font-bold text-[#0b1f17]">My Assigned Client Contracts</h2>
+                  <p className="text-xs text-[#3d5248]">
+                    Active software projects explicitly assigned to {currentUser?.name || 'you'}.
                   </p>
                 </div>
                 <span className="text-[11px] font-mono px-3 py-1 rounded-full bg-[#edf6f0] text-[#1c4b31] font-bold border border-[#a8d8b9]">
-                  {contracts?.length ?? 0} Projects Assigned
+                  {contracts?.length ?? 0} Assigned
                 </span>
               </div>
 
-              <div className="space-y-3">
-                {(contracts ?? []).map((contract) => (
-                  <div
-                    key={contract.id}
-                    className="p-5 rounded-2xl bg-[#f6f5f0] border border-[rgba(11,31,23,0.08)] flex flex-col md:flex-row md:items-center justify-between gap-4 hover:border-[#2563eb] transition"
-                  >
-                    <div className="space-y-1.5 max-w-2xl">
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-bold text-[#0b1f17]">{contract.title}</span>
-                        <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#e9efe6] text-[#2f7a50] font-bold">
-                          {contract.status}
-                        </span>
-                        <span className="text-[10px] font-mono text-[#6b7f75]">ID: {contract.id}</span>
-                      </div>
-                      <p className="text-xs text-[#3d5248] leading-relaxed">{contract.description}</p>
-                      <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono text-[#6b7f75]">
-                        <span>Client: <strong className="text-[#0b1f17]">{getContractPartyNames(contract.id)?.clientName || 'Client'}</strong></span>
-                        <span>•</span>
-                        <span>Milestones: <strong className="text-[#0b1f17]">{contract.milestones?.length || 2}</strong></span>
-                        <span>•</span>
-                        <span>Budget: <strong className="text-[#2f7a50]">${(contract.totalBudgetCents / 100).toLocaleString()} USD</strong></span>
-                      </div>
-                    </div>
-
-                    <button
-                      onClick={() => {
-                        onSelectContract?.(contract.id);
-                        navigate('/reviews');
-                      }}
-                      className="px-5 py-2.5 rounded-full bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-bold transition shadow-sm whitespace-nowrap flex items-center gap-1.5 shrink-0"
-                    >
-                      <span>Work on Deliverables</span>
-                      <span>→</span>
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </section>
-
-            {/* LAYER 2: PROJECT DISCOVERY & MATCHING (DEVELOPER PERSPECTIVE) */}
-            <section className="bg-white rounded-3xl p-6 sm:p-8 border border-[rgba(11,31,23,0.08)] shadow-sm space-y-6">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[rgba(11,31,23,0.06)] pb-4">
-                <div>
-                  <h2 className="text-lg sm:text-xl font-bold text-[#0b1f17]">
-                    Layer 2: AI-Recommended Project Discovery
-                  </h2>
-                  <p className="text-xs sm:text-sm text-[#3d5248]">
-                    Browse client contracts with pre-authorized escrow funding. No bidding wars; fixed-price commitments only.
+              {!contracts || contracts.length === 0 ? (
+                <div className="p-8 rounded-2xl bg-[#f6f5f0] border border-dashed border-[rgba(11,31,23,0.15)] text-center space-y-2">
+                  <div className="text-sm font-bold text-[#0b1f17]">No Contracts Assigned Yet</div>
+                  <p className="text-xs text-[#6b7f75] max-w-md mx-auto">
+                    Unassigned projects stay hidden until a client explicitly selects you from the Developer Directory.
                   </p>
                 </div>
-                <span className="text-[11px] font-mono px-3 py-1 rounded-full bg-[#f6f5f0] text-[#2f7a50] font-bold border border-[rgba(11,31,23,0.08)]">
-                  ⚡ 100% Escrow Guaranteed Projects
-                </span>
-              </div>
+              ) : (
+                <div className="space-y-3">
+                  {contracts.map((contract) => (
+                    <div
+                      key={contract.id}
+                      className="p-5 rounded-2xl bg-[#f6f5f0] border border-[rgba(11,31,23,0.08)] flex flex-col md:flex-row md:items-center justify-between gap-4 hover:border-[#2563eb] transition"
+                    >
+                      <div className="space-y-1.5 max-w-2xl">
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-bold text-[#0b1f17]">{contract.title}</span>
+                          <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#e9efe6] text-[#2f7a50] font-bold">
+                            {contract.status}
+                          </span>
+                        </div>
+                        <p className="text-xs text-[#3d5248] leading-relaxed">{contract.description}</p>
+                        <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono text-[#6b7f75]">
+                          <span>
+                            Client: <strong className="text-[#0b1f17]">{getContractPartyNames(contract.id)?.clientName || 'Client'}</strong>
+                          </span>
+                          <span>•</span>
+                          <span>
+                            Milestones: <strong className="text-[#0b1f17]">{contract.milestones?.length || 1}</strong>
+                          </span>
+                          <span>•</span>
+                          <span>
+                            Budget: <strong className="text-[#2f7a50]">${(contract.totalBudgetCents / 100).toLocaleString()} USD</strong>
+                          </span>
+                        </div>
+                      </div>
 
-              <div className="space-y-4">
-                {AVAILABLE_PROJECTS.map((opp) => (
-                  <div
-                    key={opp.id}
-                    onClick={() => setSelectedProject(opp)}
-                    className={`p-6 rounded-2xl border transition-all cursor-pointer flex flex-col md:flex-row md:items-center justify-between gap-4 ${
-                      selectedProject.id === opp.id
-                        ? 'border-[#0b1f17] bg-[#f8faf8] shadow-sm ring-1 ring-[#0b1f17]'
-                        : 'border-[rgba(11,31,23,0.08)] bg-white hover:border-[rgba(11,31,23,0.2)]'
-                    }`}
-                  >
-                    <div className="space-y-2 max-w-2xl">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-[#0b1f17]">{opp.title}</span>
-                        <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#e3f0e7] text-[#1b4332] font-semibold">
-                          {opp.escrowStatus}
-                        </span>
-                      </div>
-                      <p className="text-xs text-[#3d5248] leading-relaxed">{opp.description}</p>
-                      <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#6b7f75]">
-                        <span>Client: <strong className="text-[#0b1f17]">{opp.clientName}</strong></span>
-                        <span>Trust Score: <strong className="text-[#2f7a50]">{opp.clientTrustScore}/100</strong></span>
-                        <span>Milestones: <strong className="text-[#0b1f17]">{opp.milestonesCount}</strong></span>
-                        <span>Timeline: <strong className="text-[#0b1f17]">{opp.deadlineDays} Days</strong></span>
-                      </div>
-                    </div>
-
-                    <div className="text-right space-y-2 shrink-0">
-                      <div className="text-xl font-black text-[#0b1f17]">
-                        ${(opp.totalBudgetCents / 100).toLocaleString()} USD
-                      </div>
-                      <button className="px-5 py-2 rounded-full bg-[#0b1f17] text-white text-xs font-bold hover:bg-[#1a382c] transition">
-                        Accept Contract Scope
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onSelectContract?.(contract.id);
+                          navigate('/reviews');
+                        }}
+                        className="px-5 py-2.5 rounded-full bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-bold transition shadow-sm whitespace-nowrap flex items-center gap-1.5 shrink-0 cursor-pointer"
+                      >
+                        <span>Work on Deliverables</span>
+                        <span>&rarr;</span>
                       </button>
                     </div>
-                  </div>
-                ))}
-              </div>
-            </section>
-
-            {/* LAYER 4 & 5: DEVELOPMENT & DELIVERY WORKSPACE (ENFORCING RULES 1, 2 & 3) */}
-            <section className="bg-white rounded-3xl p-6 sm:p-8 border border-[rgba(11,31,23,0.08)] shadow-sm space-y-6">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[rgba(11,31,23,0.06)] pb-4">
-                <div>
-                  <h2 className="text-lg sm:text-xl font-bold text-[#0b1f17] flex items-center gap-2">
-                    <span>🛠️ Layer 4 &amp; 5: Delivery Workspace &amp; Verification Transparency</span>
-                  </h2>
-                  <p className="text-xs sm:text-sm text-[#3d5248]">
-                    Submit Pull Requests &amp; CI Telemetry. If verification fails, inspect exact line reasons — never a blind AI rejection.
-                  </p>
-                </div>
-
-                <div className="text-right font-mono text-[11px]">
-                  <span className="text-[#6b7f75]">Contract Balance:</span>{' '}
-                  <span className="font-bold text-[#2f7a50]">$2,500.00 Authorized Hold Active</span>
-                </div>
-              </div>
-
-              {/* Delivery Submission Form */}
-              <div className="p-6 rounded-2xl bg-[#f6f5f0] border border-[rgba(11,31,23,0.08)] space-y-4">
-                <div className="text-xs font-bold text-[#0b1f17] flex items-center justify-between">
-                  <span>Submit Milestone 1 Delivery Evidence</span>
-                  <span className="text-[11px] font-mono text-[#6b7f75]">Acceptance Criteria: AC-1 (PR) · AC-2 (CI Tests &gt;= 80%)</span>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label className="block text-[11px] font-mono text-[#6b7f75] mb-1">GitHub Repository:</label>
-                    <input
-                      type="text"
-                      value={devRepoInput}
-                      onChange={(e) => setDevRepoInput(e.target.value)}
-                      className="w-full p-2.5 rounded-xl border border-[rgba(11,31,23,0.12)] bg-white text-xs font-mono"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-mono text-[#6b7f75] mb-1">Pull Request URL:</label>
-                    <input
-                      type="text"
-                      value={devPrInput}
-                      onChange={(e) => setDevPrInput(e.target.value)}
-                      className="w-full p-2.5 rounded-xl border border-[rgba(11,31,23,0.12)] bg-white text-xs font-mono"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-mono text-[#6b7f75] mb-1">Commit SHA:</label>
-                    <input
-                      type="text"
-                      value={devCommitSha}
-                      onChange={(e) => setDevCommitSha(e.target.value)}
-                      className="w-full p-2.5 rounded-xl border border-[rgba(11,31,23,0.12)] bg-white text-xs font-mono"
-                    />
-                  </div>
-                </div>
-
-                {/* Simulation Action Buttons for Demo Video */}
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-                  <span className="text-[11px] text-[#6b7f75]">
-                    Interactive Demo: Test how Veridex handles Passing vs Transparent Correction cases.
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => handleSimulateEvidenceSubmission(false)}
-                      className="px-4 py-2 rounded-full border border-[rgba(11,31,23,0.2)] bg-white hover:bg-[#f6f5f0] text-xs font-semibold text-[#8a681c] transition"
-                    >
-                      ⚠️ Simulate Correction Opportunity (Rule 2)
-                    </button>
-                    <button
-                      onClick={() => handleSimulateEvidenceSubmission(true)}
-                      className="px-5 py-2 rounded-full bg-[#0b1f17] hover:bg-[#1a382c] text-white text-xs font-semibold transition"
-                    >
-                      ✓ Submit Verifiable Delivery
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* RULE 2 DEMONSTRATION: TRANSPARENT VERIFICATION BREAKDOWN */}
-              {submittedEvidenceStatus === 'ANALYZING' && (
-                <div className="p-6 rounded-2xl bg-[#0b1f17] text-white flex items-center justify-center gap-3">
-                  <span className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" />
-                  <span className="text-xs font-mono">
-                    Evidence Agent verifying GitHub Commit · Risk Agent running CVE scan · Arbitrator evaluating AC-1/AC-2...
-                  </span>
-                </div>
-              )}
-
-              {submittedEvidenceStatus === 'TRANSPARENT_FAIL' && (
-                <div className="p-6 rounded-2xl bg-[#fff8e6] border border-[#f6d895] text-[#714f09] space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="font-bold text-sm flex items-center gap-2">
-                      <span>⚠️ Transparent Evaluation Result: Actionable Correction Required</span>
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#8a681c] text-white">
-                        RULE 2 INVARIANT: NO BLIND REJECTION
-                      </span>
-                    </div>
-                    <span className="text-xs font-mono font-semibold">Payment Hold Remains Active</span>
-                  </div>
-
-                  <p className="text-xs leading-relaxed">
-                    Verification did not fail silently or dismiss your work. The Arbitrator Agent detected 1 unsatisfied acceptance criterion:
-                  </p>
-
-                  <div className="p-3 rounded-xl bg-white border border-[#f6d895] text-xs font-mono space-y-1">
-                    <div className="font-bold text-[#0b1f17]">Failed Criterion: AC-2 (Automated CI Unit Tests &gt;= 80%)</div>
-                    <div className="text-[#a83232]">• Current Statement Coverage: 74.2% (Target: 80.0%)</div>
-                    <div className="text-[#6b7f75]">• Uncovered Files: `src/server/services/TokenRevocationService.ts` (Lines 42-89)</div>
-                    <div className="text-[#2f7a50] font-semibold">• Recommended Action: Add unit tests for token expiry edge case and resubmit.</div>
-                  </div>
-
-                  <div className="flex justify-end pt-1">
-                    <button
-                      onClick={() => handleSimulateEvidenceSubmission(true)}
-                      className="px-5 py-2 rounded-full bg-[#0b1f17] hover:bg-[#1a382c] text-white text-xs font-semibold transition"
-                    >
-                      Resubmit Corrected PR &amp; Tests →
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {submittedEvidenceStatus === 'PASS' && (
-                <div className="p-6 rounded-2xl bg-[#e3f0e7] border border-[#b7e4c7] text-[#1b4332] space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="font-bold text-sm flex items-center gap-2">
-                      <span>✓ All Acceptance Criteria Verified &amp; Passed!</span>
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#2f7a50] text-white">
-                        RULE 3: PAYMENT ELIGIBLE
-                      </span>
-                    </div>
-                    <span className="text-xs font-mono font-bold">$2,500.00 USD Permitted Amount</span>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs font-mono pt-1">
-                    <div className="p-3 rounded-xl bg-white border border-[#b7e4c7]">
-                      <div className="text-[#2f7a50] font-bold">Evidence Agent: PASS</div>
-                      <div className="text-[#6b7f75]">Commit e84b2c1f verified on GitHub</div>
-                    </div>
-                    <div className="p-3 rounded-xl bg-white border border-[#b7e4c7]">
-                      <div className="text-[#2f7a50] font-bold">Risk Agent: PASS</div>
-                      <div className="text-[#6b7f75]">0 Critical / 0 High CVEs detected</div>
-                    </div>
-                    <div className="p-3 rounded-xl bg-white border border-[#b7e4c7]">
-                      <div className="text-[#2f7a50] font-bold">Arbitrator: PASS</div>
-                      <div className="text-[#6b7f75]">AC-1 (PR) &amp; AC-2 (88.4% CI) satisfied</div>
-                    </div>
-                  </div>
-
-                  <div className="flex justify-end pt-1">
-                    <button
-                      onClick={() => navigate('/reviews')}
-                      className="px-5 py-2 rounded-full bg-[#0b1f17] hover:bg-[#1a382c] text-white text-xs font-bold transition shadow-sm"
-                    >
-                      Proceed to Reviewer Settlement Approval →
-                    </button>
-                  </div>
+                  ))}
                 </div>
               )}
             </section>

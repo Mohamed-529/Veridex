@@ -21,20 +21,47 @@ export function IntelligenceControlRoomDashboard({
 }: IntelligenceControlRoomDashboardProps) {
   const totalMilestones = ledgerRows.length;
   const approvedMilestones = ledgerRows.filter(
-    (r) => r.stateMachineStatus === 'APPROVED' || r.milestoneStatus === 'APPROVED'
+    (r) =>
+      r.stateMachineStatus === 'SETTLED' ||
+      r.stateMachineStatus === 'APPROVED' ||
+      r.milestoneStatus === 'SETTLED' ||
+      r.milestoneStatus === 'APPROVED' ||
+      r.paymentStatus === 'CAPTURED' ||
+      r.paymentStatus === 'SIMULATED_CAPTURED'
   ).length;
   const pendingReviewMilestones = ledgerRows.filter(
-    (r) => r.submissionId && r.stateMachineStatus !== 'APPROVED' && r.stateMachineStatus !== 'REJECTED'
+    (r) => r.stateMachineStatus === 'SUBMITTED' || r.stateMachineStatus === 'PENDING_REVIEW'
   ).length;
-  const overdueMilestones = scheduleData?.summary.overdueCount ?? 0;
+  const settledCount = ledgerRows.filter(
+    (r) =>
+      r.paymentStatus === 'CAPTURED' ||
+      r.paymentStatus === 'SIMULATED_CAPTURED' ||
+      r.stateMachineStatus === 'SETTLED'
+  ).length;
+  const failedOrRejectedCount = ledgerRows.filter(
+    (r) =>
+      r.stateMachineStatus === 'REJECTED' ||
+      r.gateBlocked ||
+      r.riskSeverity === 'HIGH' ||
+      r.riskSeverity === 'CRITICAL'
+  ).length;
+  const overdueMilestones = (scheduleData?.summary.overdueCount ?? 0) + failedOrRejectedCount;
   const blockedByDependency = scheduleData?.summary.blockedByDependencyCount ?? 0;
 
-  // Financial aggregates
+  // Financial aggregates (strictly reflects real past & present state)
   const totalAgreedBudgetCents = ledgerRows.reduce((sum, r) => sum + r.agreedAmountCents, 0);
-  const totalPermittedCents = ledgerRows.reduce((sum, r) => sum + (r.permittedAmountCents ?? 0), 0);
+  const totalPermittedCents = ledgerRows.reduce(
+    (sum, r) => sum + (r.evaluationId ? r.permittedAmountCents ?? 0 : 0),
+    0
+  );
   const totalApprovedCents = ledgerRows.reduce((sum, r) => sum + (r.approvedAmountCents ?? 0), 0);
   const totalCapturedCents = ledgerRows
-    .filter((r) => r.paymentStatus === 'CAPTURED' || r.paymentStatus === 'SIMULATED_CAPTURED')
+    .filter(
+      (r) =>
+        r.paymentStatus === 'CAPTURED' ||
+        r.paymentStatus === 'SIMULATED_CAPTURED' ||
+        r.stateMachineStatus === 'SETTLED'
+    )
     .reduce((sum, r) => sum + (r.approvedAmountCents ?? r.agreedAmountCents), 0);
 
   // Risk distribution
@@ -87,7 +114,7 @@ export function IntelligenceControlRoomDashboard({
             onClick={() => onSelectQuickFilter?.('SETTLED')}
             className="px-3 py-1 rounded-full bg-[#dfe7da] hover:bg-[#c8f542] text-[#0b1f17] font-mono text-[11px] border border-[#0b1f17]/10 transition shadow-sm"
           >
-            Settled ({ledgerRows.filter((r) => r.paymentStatus === 'CAPTURED').length})
+            Settled ({settledCount})
           </button>
         </div>
       </div>

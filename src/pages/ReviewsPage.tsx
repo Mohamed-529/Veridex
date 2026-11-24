@@ -506,29 +506,6 @@ export function ReviewsPage({
 
   return (
     <div className="space-y-6 font-sans pb-12">
-      {/* Top Banner: Clear Step Sequence Guide */}
-      <div className="p-3.5 rounded-2xl bg-[#f6f5f0] border border-[rgba(11,31,23,0.08)] flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
-        <div className="flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-[#10b981] animate-ping" />
-          <span className="font-semibold text-[#0b1f17]">Interactive Fiduciary Lifecycle:</span>
-          <span className="text-[#3d5248] hidden sm:inline">
-            1. Developer submits code → 2. Tri-Agent AI verifies requirements → 3. Client approves fiduciary gate → 4. Client locks 29-day hold &amp; captures settlement.
-          </span>
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <span className="text-[11px] font-mono text-[#6b7f75]">Active Persona:</span>
-          <span
-            className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold font-mono ${
-              isDeveloper ? 'bg-[#e0e7ff] text-[#2563eb]' : 'bg-[#e9efe6] text-[#2f7a50]'
-            }`}
-          >
-            {isDeveloper
-              ? `👨‍💻 ${(currentUser?.name || realDeveloperName).toUpperCase()} (DEVELOPER)`
-              : `👩‍💼 ${(currentUser?.name || realClientName).toUpperCase()} (CLIENT)`}
-          </span>
-        </div>
-      </div>
-
       {/* Dynamic Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[rgba(11,31,23,0.08)] pb-5">
         <div>
@@ -557,13 +534,15 @@ export function ReviewsPage({
         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <button
             onClick={onOpenPassport}
-            className="flex-1 sm:flex-initial px-4 py-2 rounded-full bg-white hover:bg-[#f6f5f0] border border-[rgba(11,31,23,0.12)] text-xs font-medium text-[#0b1f17] transition shadow-sm flex items-center justify-center gap-1.5 active:scale-[0.98]"
+            title="View cryptographic SHA-256 delivery & CI verification receipt"
+            className="flex-1 sm:flex-initial px-4 py-2 rounded-full bg-white hover:bg-[#f6f5f0] border border-[rgba(11,31,23,0.12)] text-xs font-medium text-[#0b1f17] transition shadow-sm flex items-center justify-center gap-1.5 active:scale-[0.98] cursor-pointer"
           >
             <span>🛡️</span> <span>View Passport</span>
           </button>
           <button
             onClick={onOpenDisputePack}
-            className="flex-1 sm:flex-initial px-4 py-2 rounded-full bg-white hover:bg-[#f6f5f0] border border-[rgba(11,31,23,0.12)] text-xs font-medium text-[#0b1f17] transition shadow-sm flex items-center justify-center gap-1.5 active:scale-[0.98]"
+            title="Export tamper-evident JSON arbitration bundle"
+            className="flex-1 sm:flex-initial px-4 py-2 rounded-full bg-white hover:bg-[#f6f5f0] border border-[rgba(11,31,23,0.12)] text-xs font-medium text-[#0b1f17] transition shadow-sm flex items-center justify-center gap-1.5 active:scale-[0.98] cursor-pointer"
           >
             <span>📂</span> <span>Dispute Pack</span>
           </button>
@@ -730,59 +709,31 @@ export function ReviewsPage({
                   </span>
                 </div>
 
-                {/* MILESTONE SCOPE SELECTOR (CLIENT & DEVELOPER VIEWS: MODE 1 VS MODE 2) */}
-                <div className="p-3.5 rounded-2xl bg-[#f6f5f0] border border-[rgba(11,31,23,0.08)] space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-[#0b1f17]">
-                      Milestone Scope Selector (Delivery Verification Mode):
-                    </span>
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-white text-[#2f7a50] border border-[rgba(47,122,80,0.2)]">
-                      {deliveryMode === 'FULL_STACK_APP'
-                        ? 'Mode 2 · GitHub PR + Live Embarko (*.embarko.app)'
-                        : 'Mode 1 · GitHub PR + Commit SHA Only'}
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {/* COMPACT 2-PILL DELIVERY MODE TOGGLE */}
+                <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-[#f6f5f0] border border-[rgba(11,31,23,0.08)]">
+                  <span className="text-xs font-bold text-[#0b1f17]">Delivery Scope:</span>
+                  <div className="inline-flex p-1 rounded-full bg-white border border-[rgba(11,31,23,0.1)] gap-1">
                     <button
                       type="button"
                       onClick={() => handleModeChange('EXISTING_CODEBASE')}
-                      className={`p-3 rounded-xl border text-left transition cursor-pointer ${
+                      className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer ${
                         deliveryMode === 'EXISTING_CODEBASE'
-                          ? 'bg-[#0b1f17] text-white border-[#0b1f17]'
-                          : 'bg-white text-[#0b1f17] border-[rgba(11,31,23,0.12)] hover:border-[#2f7a50]'
+                          ? 'bg-[#0b1f17] text-white shadow-xs'
+                          : 'text-[#3d5248] hover:text-[#0b1f17]'
                       }`}
                     >
-                      <div className="text-xs font-bold">
-                        Mode 1 — Existing Codebase / Feature Update
-                      </div>
-                      <div
-                        className={`text-[10px] mt-0.5 ${
-                          deliveryMode === 'EXISTING_CODEBASE' ? 'text-[#c8f542]' : 'text-[#6b7f75]'
-                        }`}
-                      >
-                        Requires GitHub Repository URL + Pull Request URL + Commit SHA + Branch (no Embarko URL needed).
-                      </div>
+                      Code Update <span className="opacity-75 font-mono text-[10px]">· GitHub PR + Commit</span>
                     </button>
-
                     <button
                       type="button"
                       onClick={() => handleModeChange('FULL_STACK_APP')}
-                      className={`p-3 rounded-xl border text-left transition cursor-pointer ${
+                      className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer ${
                         deliveryMode === 'FULL_STACK_APP'
-                          ? 'bg-[#0b1f17] text-white border-[#0b1f17]'
-                          : 'bg-white text-[#0b1f17] border-[rgba(11,31,23,0.12)] hover:border-[#2f7a50]'
+                          ? 'bg-[#0b1f17] text-white shadow-xs'
+                          : 'text-[#3d5248] hover:text-[#0b1f17]'
                       }`}
                     >
-                      <div className="text-xs font-bold">
-                        Mode 2 — New Full-Stack Application Build
-                      </div>
-                      <div
-                        className={`text-[10px] mt-0.5 ${
-                          deliveryMode === 'FULL_STACK_APP' ? 'text-[#c8f542]' : 'text-[#6b7f75]'
-                        }`}
-                      >
-                        Requires GitHub Repo + PR + Commit SHA AND a mandatory Live Embarko Deployment URL (https://*.embarko.app).
-                      </div>
+                      Full-Stack App <span className="opacity-75 font-mono text-[10px]">· GitHub PR + *.embarko.app</span>
                     </button>
                   </div>
                 </div>

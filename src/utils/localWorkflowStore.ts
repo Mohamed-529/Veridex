@@ -104,6 +104,34 @@ export function acceptLocalContract(contractId: string): void {
   writeJson(CONTRACTS_KEY, next);
 }
 
+export function assignDeveloperToLocalContract(
+  contractId: string,
+  developerId: string,
+  developerName: string
+): void {
+  const current = getAllLocalContractMetas();
+  const next = current.map((m) =>
+    m.contract.id === contractId
+      ? {
+          ...m,
+          developerName,
+          contract: {
+            ...m.contract,
+            developerId,
+            updatedAt: new Date().toISOString(),
+          },
+        }
+      : m
+  );
+  writeJson(CONTRACTS_KEY, next);
+}
+
+export function deleteLocalContract(contractId: string): void {
+  const current = getAllLocalContractMetas();
+  const next = current.filter((m) => m.contract.id !== contractId);
+  writeJson(CONTRACTS_KEY, next);
+}
+
 export function saveLocalContract(
   contract: Contract,
   clientName: string,

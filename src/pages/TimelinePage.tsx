@@ -1,9 +1,12 @@
 import React, { useState, useMemo } from 'react';
 import { BryntumGanttViewer } from '../components/BryntumGanttViewer.tsx';
-import type { ContractScheduleResponse, ScheduleRecoveryProposal, ContractScheduleTask } from '../types/domain.ts';
+import type { Contract, ContractScheduleResponse, ScheduleRecoveryProposal, ContractScheduleTask } from '../types/domain.ts';
 
 interface TimelinePageProps {
   scheduleData: ContractScheduleResponse | null;
+  contracts?: Contract[];
+  selectedContractId?: string;
+  isDemoUser?: boolean;
   loading: boolean;
   onLoadControlTowerDemo: () => Promise<void>;
   onAnalyzeScheduleRisk: () => Promise<void>;
@@ -14,6 +17,7 @@ interface TimelinePageProps {
   onNavigateToReviews?: () => void;
   onNavigateToDisputes?: () => void;
   onNavigateToIntelligence?: () => void;
+  onBackToContracts?: () => void;
 }
 
 function formatUsdCents(cents: number | null | undefined): string {
@@ -26,20 +30,87 @@ function formatUsdCents(cents: number | null | undefined): string {
 
 export function TimelinePage({
   scheduleData,
+  contracts,
+  selectedContractId,
   loading,
-  onLoadControlTowerDemo,
-  onAnalyzeScheduleRisk,
   onReviewProposal,
   scheduleDecisionReason,
   setScheduleDecisionReason,
   token,
   onNavigateToReviews,
-  onNavigateToDisputes,
-  onNavigateToIntelligence,
+  onBackToContracts,
 }: TimelinePageProps) {
   const [filterMode, setFilterMode] = useState<'ALL' | 'CRITICAL' | 'AT_RISK' | 'BLOCKED'>('ALL');
-  const [baselineStatusMessage, setBaselineStatusMessage] = useState<string | null>(null);
-  const [isCapturingBaseline, setIsCapturingBaseline] = useState<boolean>(false);
+
+  // Build real contract schedule automatically for registered users when backend scheduleData is unavailable
+  const effectiveScheduleData = useMemo<ContractScheduleResponse | null>(() => {
+    if (scheduleData) return scheduleData;
+    const active = contracts?.find((c) => c.id === selectedContractId) ?? contracts?.[0];
+    if (!active || !active.milestones?.length) return null;
+    const nowIso = new Date().toISOString();
+    const tasks: ContractScheduleTask[] = active.milestones.map((m, idx) => {
+      const startMs = new Date(active.createdAt || nowIso).getTime() + idx * 7 * 86400000;
+      const startIso = new Date(startMs).toISOString();
+      const endIso = m.deadlineIso || new Date(startMs + 10 * 86400000).toISOString();
+      return {
+        id: m.id,
+        milestoneId: m.id,
+        sequenceOrder: m.sequenceOrder,
+        name: m.title,
+        startDate: startIso,
+        endDate: endIso,
+        duration: Math.max(1, Math.round((new Date(endIso).getTime() - startMs) / 86400000)),
+        durationUnit: 'day',
+        percentDone: m.status === 'SETTLED' || m.status === 'APPROVED' ? 100 : m.status === 'PENDING_REVIEW' ? 75 : 25,
+        baselineStartDate: startIso,
+        baselineEndDate: endIso,
+        baselines: [{ startDate: startIso, endDate: endIso, label: 'Agreed Contract Baseline' }],
+        actualSubmittedAt: null,
+        status: m.status,
+        paymentStatus: m.paymentStatus,
+        scheduleHealth: m.status === 'SETTLED' || m.status === 'APPROVED' ? 'COMPLETED' : 'ON_TRACK',
+        critical: idx === 0,
+        isOverdue: false,
+        isAtRisk: false,
+        isBlockedByDependency: false,
+        blockingMilestoneIds: [],
+        lateDays: 0,
+        baselineVarianceDays: 0,
+        agreedAmountCents: m.agreedAmountCents,
+        permittedAmountCents: null,
+        approvedAmountCents: null,
+        assignedDeveloperId: active.developerId,
+        assignedDeveloperName: active.developerId === 'unassigned_open_bidding' ? 'Unassigned' : 'Assigned Developer',
+        evidenceStatus: m.status === 'PENDING_REVIEW' ? 'SUBMITTED' : m.status === 'APPROVED' || m.status === 'SETTLED' ? 'VERIFIED' : 'NONE',
+        ciStatus: 'NONE',
+        evaluationStatus: 'NONE',
+        riskSeverity: 'NONE',
+        evidenceReferences: [],
+        riskExplanation: 'On track',
+        parentId: null,
+      };
+    });
+    return {
+      contractId: active.id,
+      contractTitle: active.title,
+      referenceTimeIso: nowIso,
+      tasks,
+      dependencies: [],
+      resources: [],
+      assignments: [],
+      criticalPathTaskIds: tasks[0] ? [tasks[0].id] : [],
+      proposals: [],
+      summary: {
+        totalMilestones: tasks.length,
+        completedCount: tasks.filter((t) => t.status === 'SETTLED' || t.status === 'APPROVED').length,
+        overdueCount: 0,
+        atRiskCount: 0,
+        blockedByDependencyCount: 0,
+        criticalPathCount: tasks.length > 0 ? 1 : 0,
+        pendingProposalsCount: 0,
+      },
+    };
+  }, [scheduleData, contracts, selectedContractId]);
 
   // Downstream delay simulation state
   const [simMilestoneId, setSimMilestoneId] = useState<string>('');
@@ -52,53 +123,25 @@ export function TimelinePage({
 
   // Filter tasks based on selected mode
   const displayedTasks = useMemo<ContractScheduleTask[] | undefined>(() => {
-    if (!scheduleData?.tasks) return undefined;
+    if (!effectiveScheduleData?.tasks) return undefined;
     switch (filterMode) {
       case 'CRITICAL':
-        return scheduleData.tasks.filter((t) => t.critical);
+        return effectiveScheduleData.tasks.filter((t) => t.critical);
       case 'AT_RISK':
-        return scheduleData.tasks.filter((t) => t.isAtRisk || t.isOverdue);
+        return effectiveScheduleData.tasks.filter((t) => t.isAtRisk || t.isOverdue);
       case 'BLOCKED':
-        return scheduleData.tasks.filter((t) => t.isBlockedByDependency);
+        return effectiveScheduleData.tasks.filter((t) => t.isBlockedByDependency);
       case 'ALL':
       default:
-        return scheduleData.tasks;
+        return effectiveScheduleData.tasks;
     }
-  }, [scheduleData, filterMode]);
-
-  const handleCaptureBaseline = async () => {
-    if (!scheduleData?.contractId || !token) return;
-    setIsCapturingBaseline(true);
-    setBaselineStatusMessage(null);
-    try {
-      const res = await fetch(`/api/v1/contracts/${scheduleData.contractId}/schedule/baseline`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ label: 'Fiduciary Approved Baseline Snapshot' }),
-      });
-      if (!res.ok) {
-        const errJson = await res.json();
-        throw new Error(errJson.message || 'Failed to capture baseline');
-      }
-      const data = await res.json();
-      setBaselineStatusMessage(
-        `✓ Baseline snapshot captured for ${data.baselineMilestoneCount} milestones (Audit Hash: ${data.auditEntryHash.slice(0, 12)}...)`
-      );
-    } catch (err) {
-      setBaselineStatusMessage(err instanceof Error ? `Error: ${err.message}` : 'Baseline capture failed');
-    } finally {
-      setIsCapturingBaseline(false);
-    }
-  };
+  }, [effectiveScheduleData, filterMode]);
 
   const handleSimulateDelay = async () => {
-    if (!scheduleData?.contractId || !simMilestoneId) return;
+    if (!effectiveScheduleData?.contractId || !simMilestoneId) return;
     try {
       const res = await fetch(
-        `/api/v1/contracts/${scheduleData.contractId}/schedule/impact?milestoneId=${encodeURIComponent(simMilestoneId)}&delayDays=${simDelayDays}`,
+        `/api/v1/contracts/${effectiveScheduleData.contractId}/schedule/impact?milestoneId=${encodeURIComponent(simMilestoneId)}&delayDays=${simDelayDays}`,
         {
           headers: token ? { Authorization: `Bearer ${token}` } : {},
         }
@@ -114,79 +157,43 @@ export function TimelinePage({
 
   return (
     <div className="space-y-6 font-sans">
-      {/* Clean Header with Controls */}
+      {/* Crisp Header with Project Navigation */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-800 pb-4">
         <div>
           <div className="flex items-center gap-2.5">
             <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-teal-950/80 text-teal-300 border border-teal-800/80 font-mono">
-              CRITICAL PATH ENGINE v7.3
+              PROJECT SCHEDULE
             </span>
             <h1 className="text-xl font-bold text-white tracking-tight">
-              Intelligent Contract Execution Timeline
+              {effectiveScheduleData?.contractTitle ?? 'Contract Delivery Timeline'}
             </h1>
           </div>
           <p className="text-xs text-zinc-400 mt-1">
-            Finish-to-Start dependency tracking, baseline variance, sub-task tree decomposition, and human-approved recovery.
+            Milestone deadlines, dependencies, and delivery progress for your active contract.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {onBackToContracts && (
+            <button
+              type="button"
+              onClick={onBackToContracts}
+              className="px-3.5 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-semibold text-zinc-200 transition cursor-pointer"
+            >
+              &larr; Back to Contracts
+            </button>
+          )}
           {onNavigateToReviews && (
             <button
+              type="button"
               onClick={onNavigateToReviews}
-              className="px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-semibold text-zinc-300 hover:text-white transition"
-              title="Navigate to Human Review Workbench"
+              className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-zinc-950 transition cursor-pointer"
             >
-              ⚖️ Review Workbench
+              Open Escrow &amp; Payouts &rarr;
             </button>
           )}
-          {onNavigateToDisputes && (
-            <button
-              onClick={onNavigateToDisputes}
-              className="px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-semibold text-purple-300 hover:text-white transition"
-              title="Navigate to Dispute Evidence Pack"
-            >
-              🛡️ Dispute Pack
-            </button>
-          )}
-          {token && scheduleData && (
-            <button
-              disabled={isCapturingBaseline}
-              onClick={handleCaptureBaseline}
-              className="px-3 py-1.5 rounded-xl bg-indigo-950 hover:bg-indigo-900 border border-indigo-700 text-xs font-semibold text-indigo-200 transition disabled:opacity-50"
-              title="Freeze current schedule as an immutable audit-logged contract baseline"
-            >
-              {isCapturingBaseline ? 'Freezing...' : '📌 Capture Baseline'}
-            </button>
-          )}
-          <button
-            disabled={loading}
-            onClick={() => void onLoadControlTowerDemo()}
-            className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-zinc-950 shadow-md shadow-emerald-600/10 transition disabled:opacity-50"
-          >
-            Load 3-Milestone Demo
-          </button>
-          <button
-            disabled={loading}
-            onClick={() => void onAnalyzeScheduleRisk()}
-            className="px-3.5 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-zinc-300 hover:text-white transition disabled:opacity-50"
-          >
-            Run AI Schedule Advisor
-          </button>
         </div>
       </div>
-
-      {baselineStatusMessage && (
-        <div className="px-3 py-2 rounded-lg bg-indigo-950/60 border border-indigo-800 text-xs font-mono text-indigo-300 flex items-center justify-between">
-          <span>{baselineStatusMessage}</span>
-          <button
-            onClick={() => setBaselineStatusMessage(null)}
-            className="text-slate-400 hover:text-white text-xs"
-          >
-            ✕
-          </button>
-        </div>
-      )}
 
       {/* Filter Tabs & Timeline KPIs */}
       <div className="flex flex-wrap items-center justify-between gap-3 bg-zinc-950 border border-zinc-800 px-4 py-2.5 rounded-xl">
@@ -213,19 +220,19 @@ export function TimelinePage({
           ))}
         </div>
 
-        {scheduleData?.summary && (
+        {effectiveScheduleData?.summary && (
           <div className="flex items-center gap-3 text-[11px] font-mono text-zinc-400">
             <span>
-              Total: <strong className="text-white">{scheduleData.summary.totalMilestones}</strong>
+              Total: <strong className="text-white">{effectiveScheduleData.summary.totalMilestones}</strong>
             </span>
             <span>
-              Critical: <strong className="text-amber-400">{scheduleData.summary.criticalPathCount}</strong>
+              Critical: <strong className="text-amber-400">{effectiveScheduleData.summary.criticalPathCount}</strong>
             </span>
             <span>
-              Overdue: <strong className="text-rose-400">{scheduleData.summary.overdueCount}</strong>
+              Overdue: <strong className="text-rose-400">{effectiveScheduleData.summary.overdueCount}</strong>
             </span>
             <span>
-              Blocked: <strong className="text-purple-400">{scheduleData.summary.blockedByDependencyCount}</strong>
+              Blocked: <strong className="text-purple-400">{effectiveScheduleData.summary.blockedByDependencyCount}</strong>
             </span>
           </div>
         )}
@@ -234,14 +241,14 @@ export function TimelinePage({
       {/* Bryntum Gantt Chart Section */}
       <div className="rounded-2xl border border-zinc-800 bg-zinc-950 p-4 shadow-xl overflow-hidden">
         <BryntumGanttViewer
-          schedule={scheduleData}
+          schedule={effectiveScheduleData}
           tasks={displayedTasks}
           isLoading={loading}
         />
       </div>
 
       {/* Interactive Downstream Delay Impact Simulator */}
-      {scheduleData && scheduleData.tasks.length > 0 && (
+      {effectiveScheduleData && effectiveScheduleData.tasks.length > 0 && (
         <div className="bg-zinc-900/80 border border-zinc-800 rounded-2xl p-5 space-y-3 font-sans text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-2">
             <div className="flex items-center gap-2">
@@ -265,7 +272,7 @@ export function TimelinePage({
               className="px-3 py-1.5 rounded-lg bg-zinc-950 border border-zinc-700 text-xs text-white"
             >
               <option value="">Select a milestone to test delay impact...</option>
-              {scheduleData.tasks.map((t) => (
+              {effectiveScheduleData.tasks.map((t) => (
                 <option key={t.milestoneId} value={t.milestoneId}>
                   {t.name} ({t.milestoneId})
                 </option>
@@ -329,7 +336,7 @@ export function TimelinePage({
       )}
 
       {/* AI Schedule Recovery Proposals Section */}
-      {scheduleData && (
+      {effectiveScheduleData && effectiveScheduleData.proposals.length > 0 && (
         <div className="bg-zinc-900/80 border border-zinc-800 rounded-2xl p-6 space-y-4 shadow-lg">
           <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
             <div>
@@ -342,13 +349,8 @@ export function TimelinePage({
             </div>
           </div>
 
-          {scheduleData.proposals.length === 0 ? (
-            <div className="p-4 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-zinc-400 text-center font-mono">
-              No schedule shift proposals pending. Current schedule is aligned with baselines.
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {scheduleData.proposals.map((prop: ScheduleRecoveryProposal) => (
+          <div className="space-y-3">
+            {effectiveScheduleData.proposals.map((prop: ScheduleRecoveryProposal) => (
                 <div
                   key={prop.id}
                   className="p-4 rounded-xl bg-zinc-950 border border-zinc-800 space-y-3 font-mono text-xs"
@@ -409,8 +411,7 @@ export function TimelinePage({
                   )}
                 </div>
               ))}
-            </div>
-          )}
+          </div>
         </div>
       )}
     </div>
