@@ -9,6 +9,15 @@ import {
   type DeveloperShowcaseProfile,
 } from '../../utils/developerProfiles.ts';
 import { acceptLocalContract, getContractPartyNames } from '../../utils/localWorkflowStore.ts';
+import {
+  getMilestoneLayerBadge,
+  validateGithubProfileUrl,
+  validateHeadline,
+  validateHourlyRate,
+  validateHttpsUrl,
+  validateMeaningfulText,
+  validateSkillsList,
+} from '../../utils/inputValidation.ts';
 
 interface DeveloperWelcomeHomeProps {
   currentUser: User | null;
@@ -106,6 +115,7 @@ export function DeveloperWelcomeHome({
   const [profileSavedNotice, setProfileSavedNotice] = useState<string | null>(null);
   const [profileErrorNotice, setProfileErrorNotice] = useState<string | null>(null);
   const [showProfileEditor, setShowProfileEditor] = useState(assignedContracts.length === 0);
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     const saved = getDeveloperProfile(userId);
@@ -173,30 +183,28 @@ export function DeveloperWelcomeHome({
     );
   };
 
+  const headlineErr = validateHeadline(headline);
+  const hourlyRateErr = hourlyRate.trim() ? validateHourlyRate(hourlyRate) : null;
+  const skillsErr = validateSkillsList(skillsInput);
+  const githubUrlErr = githubUrl.trim() ? validateGithubProfileUrl(githubUrl, false) : null;
+  const portfolioUrlErr = portfolioUrl.trim()
+    ? validateHttpsUrl(portfolioUrl, false, 'Live Portfolio Website')
+    : null;
+  const bioErr = bio.trim()
+    ? validateMeaningfulText(bio, {
+        minChars: 15,
+        minWords: 3,
+        customErrorMessage: 'Please enter a clear, meaningful bio using real words (min 15 characters).',
+      })
+    : null;
+
   const validatePortfolioInputs = (): string | null => {
-    const cleanHead = headline.trim();
-    if (cleanHead.length < 5 || cleanHead.split(/\s+/).filter((w) => /[a-zA-Z]{2,}/.test(w)).length < 2) {
-      return 'Please enter a valid Professional Headline of at least 2 words (e.g., "Full-Stack & AI Systems Engineer").';
-    }
-    const parsedSkills = skillsInput
-      .split(',')
-      .map((s) => s.trim())
-      .filter((s) => s.length >= 2 && /[a-zA-Z]/.test(s));
-    if (parsedSkills.length === 0) {
-      return 'Please enter at least one valid technical skill (e.g., "React, TypeScript, Python").';
-    }
-    if (hourlyRate.trim()) {
-      const rateNum = Number(hourlyRate.replace(/[^0-9.-]/g, ''));
-      if (!Number.isFinite(rateNum) || rateNum <= 0 || rateNum > 10000) {
-        return 'Hourly Rate must be a valid positive amount (e.g., "$55/hr").';
-      }
-    }
-    if (githubUrl.trim() && !/^https?:\/\/(www\.)?github\.com\/[A-Za-z0-9_.-]+\/?$/i.test(githubUrl.trim())) {
-      return 'GitHub Profile URL must be a valid GitHub profile link (e.g., "https://github.com/your-username").';
-    }
-    if (portfolioUrl.trim() && !/^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(portfolioUrl.trim())) {
-      return 'Portfolio Website URL must start with https:// or http://.';
-    }
+    if (headlineErr) return headlineErr;
+    if (skillsErr) return skillsErr;
+    if (hourlyRateErr) return hourlyRateErr;
+    if (githubUrlErr) return githubUrlErr;
+    if (portfolioUrlErr) return portfolioUrlErr;
+    if (bioErr) return bioErr;
     return null;
   };
 
@@ -208,9 +216,23 @@ export function DeveloperWelcomeHome({
       setProfileErrorNotice('Project Title must be at least 3 characters with valid words (e.g., "TrustChain AI Escrow").');
       return;
     }
-    if (newProjUrl.trim() && !/^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(newProjUrl.trim())) {
-      setProfileErrorNotice('Project GitHub / Live Demo URL must be a valid https:// or http:// link.');
-      return;
+    if (newProjUrl.trim()) {
+      const urlErr = validateHttpsUrl(newProjUrl, true, 'Project GitHub / Live Demo URL');
+      if (urlErr) {
+        setProfileErrorNotice(urlErr);
+        return;
+      }
+    }
+    if (newProjDesc.trim()) {
+      const descErr = validateMeaningfulText(newProjDesc, {
+        minChars: 15,
+        minWords: 3,
+        customErrorMessage: 'Please enter a clear, meaningful project description using real words.',
+      });
+      if (descErr) {
+        setProfileErrorNotice(descErr);
+        return;
+      }
     }
     const item: DeveloperPortfolioProject = {
       id: `proj_${Date.now().toString(36)}`,
@@ -244,6 +266,14 @@ export function DeveloperWelcomeHome({
 
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
+    setTouched({
+      headline: true,
+      hourlyRate: true,
+      skills: true,
+      githubUrl: true,
+      portfolioUrl: true,
+      bio: true,
+    });
     setProfileSavedNotice(null);
     const err = validatePortfolioInputs();
     if (err) {
@@ -295,6 +325,21 @@ export function DeveloperWelcomeHome({
             </div>
           </div>
         </div>
+      </section>
+
+      {/* DEVELOPER ONBOARDING & EMBARKO FULL-STACK DELIVERY RULE BANNER */}
+      <section className="rounded-2xl bg-[#f0fdf4] border border-emerald-200 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-xs">
+        <div className="flex items-start sm:items-center gap-3">
+          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[#059669] text-white uppercase shrink-0">
+            Delivery Rule
+          </span>
+          <p className="text-xs font-medium text-[#065F46] leading-relaxed">
+            <strong>Full-Stack App Contracts:</strong> Developers must deploy new full-stack builds live on Embarko (<code className="font-mono font-bold">.embarko.app</code>) alongside GitHub PR proof for automated live-preview verification.
+          </p>
+        </div>
+        <span className="text-[11px] font-mono text-[#059669] font-semibold shrink-0">
+          Mode 1: GitHub PR · Mode 2: GitHub PR + Live Embarko
+        </span>
       </section>
 
       {/* 2. ACTIVE CONTRACT CARD (12-COLUMN STRUCTURED GRID, ZERO FAKE DATA) */}
@@ -497,22 +542,32 @@ export function DeveloperWelcomeHome({
                   <div className="text-[11px] font-mono uppercase tracking-wider text-[#64748B]">
                     Milestone Breakdown ({milestoneCount} {milestoneCount === 1 ? 'Milestone' : 'Milestones'})
                   </div>
-                  {contractMilestones.map((m, idx) => (
-                    <div
-                      key={m.id}
-                      className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] flex items-center justify-between gap-3"
-                    >
-                      <div className="min-w-0">
-                        <div className="text-xs font-semibold text-[#0F172A] truncate">
-                          {idx + 1}. {m.title}
+                  {contractMilestones.map((m, idx) => {
+                    const badge = getMilestoneLayerBadge(m.title, m.sequenceOrder ?? idx + 1);
+                    return (
+                      <div
+                        key={m.id}
+                        className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] flex items-center justify-between gap-3"
+                      >
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold border ${badge.colorClass}`}
+                            >
+                              {badge.label}
+                            </span>
+                            <div className="text-xs font-semibold text-[#0F172A] truncate">
+                              {m.title}
+                            </div>
+                          </div>
+                          <div className="text-xs text-[#475569] truncate">{m.description}</div>
                         </div>
-                        <div className="text-xs text-[#475569] truncate">{m.description}</div>
+                        <span className="text-sm font-bold text-[#0F172A] tabular-nums shrink-0">
+                          {formatMoney(m.agreedAmountCents)}
+                        </span>
                       </div>
-                      <span className="text-sm font-bold text-[#0F172A] tabular-nums shrink-0">
-                        {formatMoney(m.agreedAmountCents)}
-                      </span>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
 
@@ -578,15 +633,25 @@ export function DeveloperWelcomeHome({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1">
                 <label className="block text-xs font-semibold text-[#0F172A]">
-                  Professional Headline
+                  Professional Headline <span className="text-rose-600">*</span>
                 </label>
                 <input
                   type="text"
                   value={headline}
-                  onChange={(e) => setHeadline(e.target.value)}
+                  onChange={(e) => {
+                    setHeadline(e.target.value);
+                    setTouched((prev) => ({ ...prev, headline: true }));
+                  }}
                   placeholder="e.g. Full-Stack React Native & Node.js Engineer"
-                  className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8F0] text-sm text-[#0F172A] focus:outline-none focus:border-[#059669]"
+                  className={`w-full px-3.5 py-2.5 rounded-lg border text-sm text-[#0F172A] focus:outline-none ${
+                    (touched.headline || headline.length > 0) && headlineErr
+                      ? 'border-rose-500 bg-rose-50/30 focus:border-rose-600'
+                      : 'border-[#E2E8F0] focus:border-[#059669]'
+                  }`}
                 />
+                {(touched.headline || headline.length > 0) && headlineErr && (
+                  <p className="text-[11px] font-medium text-rose-600 pt-0.5">⚠️ {headlineErr}</p>
+                )}
               </div>
 
               <div className="space-y-1">
@@ -605,14 +670,26 @@ export function DeveloperWelcomeHome({
               </div>
 
               <div className="space-y-1">
-                <label className="block text-xs font-semibold text-[#0F172A]">Hourly Rate</label>
+                <label className="block text-xs font-semibold text-[#0F172A]">
+                  Hourly Rate ($5 – $500)
+                </label>
                 <input
                   type="text"
                   value={hourlyRate}
-                  onChange={(e) => setHourlyRate(e.target.value)}
+                  onChange={(e) => {
+                    setHourlyRate(e.target.value);
+                    setTouched((prev) => ({ ...prev, hourlyRate: true }));
+                  }}
                   placeholder="e.g. $65/hr"
-                  className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8F0] text-sm text-[#0F172A] focus:outline-none focus:border-[#059669]"
+                  className={`w-full px-3.5 py-2.5 rounded-lg border text-sm text-[#0F172A] focus:outline-none ${
+                    (touched.hourlyRate || hourlyRate.length > 0) && hourlyRateErr
+                      ? 'border-rose-500 bg-rose-50/30 focus:border-rose-600'
+                      : 'border-[#E2E8F0] focus:border-[#059669]'
+                  }`}
                 />
+                {(touched.hourlyRate || hourlyRate.length > 0) && hourlyRateErr && (
+                  <p className="text-[11px] font-medium text-rose-600 pt-0.5">⚠️ {hourlyRateErr}</p>
+                )}
               </div>
 
               <div className="space-y-1">
@@ -642,37 +719,67 @@ export function DeveloperWelcomeHome({
                 <input
                   type="url"
                   value={githubUrl}
-                  onChange={(e) => setGithubUrl(e.target.value)}
+                  onChange={(e) => {
+                    setGithubUrl(e.target.value);
+                    setTouched((prev) => ({ ...prev, githubUrl: true }));
+                  }}
                   placeholder="https://github.com/your-username"
-                  className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8F0] text-sm text-[#0F172A] focus:outline-none focus:border-[#059669]"
+                  className={`w-full px-3.5 py-2.5 rounded-lg border text-sm text-[#0F172A] focus:outline-none ${
+                    (touched.githubUrl || githubUrl.length > 0) && githubUrlErr
+                      ? 'border-rose-500 bg-rose-50/30 focus:border-rose-600'
+                      : 'border-[#E2E8F0] focus:border-[#059669]'
+                  }`}
                 />
+                {(touched.githubUrl || githubUrl.length > 0) && githubUrlErr && (
+                  <p className="text-[11px] font-medium text-rose-600 pt-0.5">⚠️ {githubUrlErr}</p>
+                )}
               </div>
 
               <div className="space-y-1">
                 <label className="block text-xs font-semibold text-[#0F172A]">
-                  Live Portfolio Website
+                  Live Portfolio / Embarko Website
                 </label>
                 <input
                   type="url"
                   value={portfolioUrl}
-                  onChange={(e) => setPortfolioUrl(e.target.value)}
-                  placeholder="https://your-portfolio.dev"
-                  className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8F0] text-sm text-[#0F172A] focus:outline-none focus:border-[#059669]"
+                  onChange={(e) => {
+                    setPortfolioUrl(e.target.value);
+                    setTouched((prev) => ({ ...prev, portfolioUrl: true }));
+                  }}
+                  placeholder="https://your-portfolio.embarko.app"
+                  className={`w-full px-3.5 py-2.5 rounded-lg border text-sm text-[#0F172A] focus:outline-none ${
+                    (touched.portfolioUrl || portfolioUrl.length > 0) && portfolioUrlErr
+                      ? 'border-rose-500 bg-rose-50/30 focus:border-rose-600'
+                      : 'border-[#E2E8F0] focus:border-[#059669]'
+                  }`}
                 />
+                {(touched.portfolioUrl || portfolioUrl.length > 0) && portfolioUrlErr && (
+                  <p className="text-[11px] font-medium text-rose-600 pt-0.5">⚠️ {portfolioUrlErr}</p>
+                )}
               </div>
             </div>
 
             <div className="space-y-1">
               <label className="block text-xs font-semibold text-[#0F172A]">
-                Skills (comma-separated)
+                Skills (comma-separated, at least 2) <span className="text-rose-600">*</span>
               </label>
               <input
                 type="text"
                 value={skillsInput}
-                onChange={(e) => setSkillsInput(e.target.value)}
+                onChange={(e) => {
+                  setSkillsInput(e.target.value);
+                  setTouched((prev) => ({ ...prev, skills: true }));
+                }}
                 placeholder="React Native, TypeScript, Node.js, PayPal API, SQLite"
-                className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8F0] text-sm text-[#0F172A] focus:outline-none focus:border-[#059669]"
+                className={`w-full px-3.5 py-2.5 rounded-lg border text-sm text-[#0F172A] focus:outline-none ${
+                  (touched.skills || skillsInput.length > 0) && skillsErr
+                    ? 'border-rose-500 bg-rose-50/30 focus:border-rose-600'
+                    : 'border-[#E2E8F0] focus:border-[#059669]'
+                }`}
               />
+              {(touched.skills || skillsInput.length > 0) && skillsErr && (
+                <p className="text-[11px] font-medium text-rose-600 pt-0.5">⚠️ {skillsErr}</p>
+              )}
             </div>
 
             <div className="space-y-1">
@@ -680,10 +787,20 @@ export function DeveloperWelcomeHome({
               <textarea
                 rows={3}
                 value={bio}
-                onChange={(e) => setBio(e.target.value)}
+                onChange={(e) => {
+                  setBio(e.target.value);
+                  setTouched((prev) => ({ ...prev, bio: true }));
+                }}
                 placeholder="Summarize your engineering experience, shipped products, and core strengths."
-                className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8F0] text-sm text-[#0F172A] focus:outline-none focus:border-[#059669]"
+                className={`w-full px-3.5 py-2.5 rounded-lg border text-sm text-[#0F172A] focus:outline-none ${
+                  (touched.bio || bio.length > 0) && bioErr
+                    ? 'border-rose-500 bg-rose-50/30 focus:border-rose-600'
+                    : 'border-[#E2E8F0] focus:border-[#059669]'
+                }`}
               />
+              {(touched.bio || bio.length > 0) && bioErr && (
+                <p className="text-[11px] font-medium text-rose-600 pt-0.5">⚠️ {bioErr}</p>
+              )}
             </div>
 
             {/* ADD SHOWCASE PROJECTS SECTION */}

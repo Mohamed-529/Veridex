@@ -10,6 +10,12 @@ import {
   type DeveloperShowcaseProfile,
 } from '../utils/developerProfiles.ts';
 import { getContractPartyNames, saveLocalContract } from '../utils/localWorkflowStore.ts';
+import {
+  generateFunctionalMilestonesForPrompt,
+  getMilestoneLayerBadge,
+  validateMeaningfulText,
+  type MilestoneDeliveryMode,
+} from '../utils/inputValidation.ts';
 
 interface DeveloperProfile {
   id: string;
@@ -319,23 +325,14 @@ export function MarketplacePage({
   const [submittedEvidenceStatus, setSubmittedEvidenceStatus] = useState<'IDLE' | 'ANALYZING' | 'PASS' | 'TRANSPARENT_FAIL'>('IDLE');
 
   const [specInputError, setSpecInputError] = useState<string | null>(null);
+  const [deliveryMode, setDeliveryMode] = useState<MilestoneDeliveryMode>('EXISTING_CODEBASE');
 
   const validateProjectPrompt = (raw: string): string | null => {
-    const trimmed = raw.trim();
-    if (!trimmed) {
-      return 'Please describe the software project you want to build.';
-    }
-    if (trimmed.length < 12) {
-      return 'Project description is too short. Please enter at least 12 characters (3+ words) describing your requirements.';
-    }
-    const words = trimmed.split(/\s+/).filter((w) => /[a-zA-Z]{2,}/.test(w));
-    if (words.length < 3) {
-      return 'Please enter at least 3 meaningful words (e.g., "Build an AI milestone verification API with PayPal escrow").';
-    }
-    if (/^(.)\1{6,}$/i.test(trimmed.replace(/\s+/g, ''))) {
-      return 'Please enter a valid software requirement instead of repeated characters.';
-    }
-    return null;
+    return validateMeaningfulText(raw, {
+      minChars: 15,
+      minWords: 3,
+      customErrorMessage: 'Please enter a clear, meaningful project description using real words.',
+    });
   };
 
   // AI Requirement Engineering Generation
@@ -359,109 +356,45 @@ export function MarketplacePage({
           ? customHeadline.charAt(0).toUpperCase() + customHeadline.slice(1)
           : 'Full-Stack Verifiable SaaS Application';
 
-      const isFintech = cleanedPrompt.toLowerCase().includes('payment') || cleanedPrompt.toLowerCase().includes('escrow') || cleanedPrompt.toLowerCase().includes('fintech');
-      const isAi = cleanedPrompt.toLowerCase().includes('ai') || cleanedPrompt.toLowerCase().includes('agent') || cleanedPrompt.toLowerCase().includes('summary');
+      const isFintech =
+        cleanedPrompt.toLowerCase().includes('payment') ||
+        cleanedPrompt.toLowerCase().includes('escrow') ||
+        cleanedPrompt.toLowerCase().includes('fintech');
+      const isAi =
+        cleanedPrompt.toLowerCase().includes('ai') ||
+        cleanedPrompt.toLowerCase().includes('agent') ||
+        cleanedPrompt.toLowerCase().includes('summary');
 
-      let spec: GeneratedSpec;
-      if (isFintech) {
-        spec = {
-          title: formattedCustomTitle,
-          summary: `Contract specification for "${cleanedPrompt}". Integrates pre-authorization holds, webhook replay guards, and SHA-256 audit ledger.`,
-          techStack: ['TypeScript', 'Node.js v24', 'PayPal API v2', 'SQLite WAL', 'HMAC-SHA256'],
-          estimatedTotalUsd: 5500,
-          milestones: [
-            {
-              sequenceOrder: 1,
-              title: 'Milestone 1: Authorization Hold & Webhook Ingestion',
-              description: 'Implement PayPal Orders v2 pre-authorization hold with idempotency keys and signature validation.',
-              agreedAmountUsd: 2500,
-              estimatedDays: 10,
-              acceptanceCriteria: [
-                { id: 'AC-1', title: 'Idempotent Pre-Auth Endpoint', requiredProofType: 'PULL_REQUEST' },
-                { id: 'AC-2', title: 'Automated CI Test Suite >= 85%', requiredProofType: 'CI_TESTS' },
-              ],
-            },
-            {
-              sequenceOrder: 2,
-              title: 'Milestone 2: Deterministic Policy Engine & Disbursement',
-              description: 'Mathematical settlement rules engine strictly preventing over-capture and applying contract caps.',
-              agreedAmountUsd: 3000,
-              estimatedDays: 14,
-              acceptanceCriteria: [
-                { id: 'AC-3', title: 'Zero Critical Vulnerability Scan', requiredProofType: 'SECURITY_SCAN' },
-                { id: 'AC-4', title: 'End-to-End Payout Integration Tests', requiredProofType: 'CI_TESTS' },
-              ],
-            },
-          ],
-        };
-      } else if (isAi) {
-        spec = {
-          title: formattedCustomTitle,
-          summary: `Contract specification for "${cleanedPrompt}". Deploys verifiable multi-agent evaluation and automated test coverage gates.`,
-          techStack: ['Python 3.12', 'Gemini Flash API', 'FastAPI', 'PyTest', 'Docker'],
-          estimatedTotalUsd: 4800,
-          milestones: [
-            {
-              sequenceOrder: 1,
-              title: 'Milestone 1: Audio Ingestion & Diarization Pipeline',
-              description: 'High-throughput stream processing with speaker separation and timestamp alignment.',
-              agreedAmountUsd: 2200,
-              estimatedDays: 9,
-              acceptanceCriteria: [
-                { id: 'AC-1', title: 'Diarization Microservice PR', requiredProofType: 'PULL_REQUEST' },
-                { id: 'AC-2', title: 'Unit Tests >= 80% Statement Coverage', requiredProofType: 'CI_TESTS' },
-              ],
-            },
-            {
-              sequenceOrder: 2,
-              title: 'Milestone 2: Agentic Synthesis & Evidence Seal',
-              description: 'Multi-agent summarization pipeline with cryptographic checksum verification.',
-              agreedAmountUsd: 2600,
-              estimatedDays: 12,
-              acceptanceCriteria: [
-                { id: 'AC-3', title: 'Clean Vulnerability & Dependency Scan', requiredProofType: 'SECURITY_SCAN' },
-                { id: 'AC-4', title: 'E2E Meeting Transcript Test Suite', requiredProofType: 'CI_TESTS' },
-              ],
-            },
-          ],
-        };
-      } else {
-        spec = {
-          title: formattedCustomTitle,
-          summary: `Contract specification for "${cleanedPrompt}". Translates requirements into verifiable engineering milestones and acceptance criteria.`,
-          techStack: ['React', 'TypeScript', 'Node.js', 'REST API', 'Jest / Vitest'],
-          estimatedTotalUsd: 4200,
-          milestones: [
-            {
-              sequenceOrder: 1,
-              title: 'Milestone 1: Architecture, Data Models & Authentication',
-              description: 'Database schema, core REST endpoints, and authenticated session management.',
-              agreedAmountUsd: 2000,
-              estimatedDays: 8,
-              acceptanceCriteria: [
-                { id: 'AC-1', title: 'Feature PR with Passing CI Tests', requiredProofType: 'CI_TESTS' },
-                { id: 'AC-2', title: 'OpenAPI 3.0 Documentation Seeding', requiredProofType: 'PULL_REQUEST' },
-              ],
-            },
-            {
-              sequenceOrder: 2,
-              title: 'Milestone 2: Production UI & Verification Pipeline',
-              description: 'Production frontend deployment, telemetry ingestion, and release readiness check.',
-              agreedAmountUsd: 2200,
-              estimatedDays: 10,
-              acceptanceCriteria: [
-                { id: 'AC-3', title: 'Automated Security Audit Report', requiredProofType: 'SECURITY_SCAN' },
-                { id: 'AC-4', title: 'Zero Critical Vulnerabilities', requiredProofType: 'CI_TESTS' },
-              ],
-            },
-          ],
-        };
-      }
+      const generatedMilestones = generateFunctionalMilestonesForPrompt(cleanedPrompt);
+      const totalUsd = generatedMilestones.reduce((s, m) => s + m.agreedAmountUsd, 0);
+
+      const spec: GeneratedSpec = {
+        title: formattedCustomTitle,
+        summary: `Contract specification for "${cleanedPrompt}". Translates plain-English requirements into verifiable functional layers with automated CI & security verification.`,
+        techStack: isFintech
+          ? ['TypeScript', 'Node.js v24', 'PayPal API v2', 'SQLite WAL', 'HMAC-SHA256']
+          : isAi
+          ? ['Python 3.12', 'Gemini Flash API', 'FastAPI', 'PyTest', 'Docker']
+          : ['React', 'TypeScript', 'Node.js', 'REST API', 'Vitest'],
+        estimatedTotalUsd: totalUsd,
+        milestones: generatedMilestones.map((m) => ({
+          sequenceOrder: m.sequenceOrder,
+          title: m.title,
+          description: m.description,
+          agreedAmountUsd: m.agreedAmountUsd,
+          estimatedDays: m.estimatedDays,
+          acceptanceCriteria: m.acceptanceCriteria.map((ac) => ({
+            id: ac.id,
+            title: ac.title,
+            requiredProofType: ac.requiredProofType,
+          })),
+        })),
+      };
 
       setGeneratedSpec(spec);
       setIsGenerating(false);
       setActiveStep(2);
-    }, 800);
+    }, 650);
   };
 
   // Deploy Contract
@@ -577,7 +510,8 @@ export function MarketplacePage({
         saveLocalContract(
           createdContract,
           currentUser?.name ?? 'Client',
-          selectedDeveloper.name
+          selectedDeveloper.name,
+          deliveryMode
         );
         setCreatedContractSuccess(createdContract.id);
         setActiveStep(4);
@@ -588,7 +522,8 @@ export function MarketplacePage({
         saveLocalContract(
           createdContract,
           currentUser?.name ?? 'Client',
-          selectedDeveloper.name
+          selectedDeveloper.name,
+          deliveryMode
         );
         setCreatedContractSuccess(createdContract.id);
         setActiveStep(4);
@@ -643,7 +578,8 @@ export function MarketplacePage({
       saveLocalContract(
         createdContract,
         currentUser?.name ?? 'Client',
-        selectedDeveloper.name
+        selectedDeveloper.name,
+        deliveryMode
       );
       setCreatedContractSuccess(createdContract.id);
       setActiveStep(4);
@@ -808,6 +744,48 @@ export function MarketplacePage({
                 </div>
               </div>
 
+              {/* Milestone Scope Selector (Mode 1 vs Mode 2) */}
+              <div className="p-4 rounded-2xl bg-[#f6f5f0] border border-[rgba(11,31,23,0.08)] space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-[#0b1f17]">
+                    Milestone Delivery Mode (Required Proof Scope):
+                  </span>
+                  <span className="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-white text-[#2f7a50] border border-[rgba(47,122,80,0.2)] font-semibold">
+                    {deliveryMode === 'FULL_STACK_APP' ? 'MODE 2 · GITHUB PR + LIVE EMBARKO' : 'MODE 1 · GITHUB PR ONLY'}
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setDeliveryMode('EXISTING_CODEBASE')}
+                    className={`p-3 rounded-xl border text-left transition cursor-pointer ${
+                      deliveryMode === 'EXISTING_CODEBASE'
+                        ? 'bg-[#0b1f17] text-white border-[#0b1f17] shadow-xs'
+                        : 'bg-white text-[#0b1f17] border-[rgba(11,31,23,0.12)] hover:border-[#2f7a50]'
+                    }`}
+                  >
+                    <div className="text-xs font-bold">Mode 1 — Existing Codebase / Feature Update</div>
+                    <div className={`text-[11px] mt-0.5 ${deliveryMode === 'EXISTING_CODEBASE' ? 'text-[#c8f542]' : 'text-[#6b7f75]'}`}>
+                      Requires GitHub Repository URL + PR URL + Commit SHA + Branch (no Embarko URL needed).
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDeliveryMode('FULL_STACK_APP')}
+                    className={`p-3 rounded-xl border text-left transition cursor-pointer ${
+                      deliveryMode === 'FULL_STACK_APP'
+                        ? 'bg-[#0b1f17] text-white border-[#0b1f17] shadow-xs'
+                        : 'bg-white text-[#0b1f17] border-[rgba(11,31,23,0.12)] hover:border-[#2f7a50]'
+                    }`}
+                  >
+                    <div className="text-xs font-bold">Mode 2 — New Full-Stack Application Build</div>
+                    <div className={`text-[11px] mt-0.5 ${deliveryMode === 'FULL_STACK_APP' ? 'text-[#c8f542]' : 'text-[#6b7f75]'}`}>
+                      Requires GitHub Repo + PR + Commit SHA AND a mandatory Live Embarko URL (https://*.embarko.app).
+                    </div>
+                  </button>
+                </div>
+              </div>
+
               {/* Prompt Input */}
               <div className="space-y-3">
                 <label className="block text-xs font-semibold text-[#0b1f17]">
@@ -827,20 +805,22 @@ export function MarketplacePage({
                       ? 'e.g. A marketplace where clients pre-authorize escrow holds in bank and developers get paid instantly when GitHub PR tests and security checks pass with zero disputes.'
                       : 'openapi: 3.0.0\ninfo:\n  title: Core Auth Microservice\n  version: 1.0.0\npaths:\n  /auth/verify:\n    post:\n      summary: Check SLSA Provenance'
                   }
-                  className="w-full p-4 rounded-2xl border border-[rgba(11,31,23,0.12)] bg-[#fdfdfc] text-xs sm:text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[#0b1f17] transition"
+                  className={`w-full p-4 rounded-2xl border bg-[#fdfdfc] text-xs sm:text-sm font-mono focus:outline-none transition ${
+                    promptInput.trim().length > 0 && validateProjectPrompt(promptInput)
+                      ? 'border-[#dc2626] ring-2 ring-[#dc2626]/20'
+                      : 'border-[rgba(11,31,23,0.12)] focus:ring-2 focus:ring-[#0b1f17]'
+                  }`}
                 />
 
-                {specInputError && (
+                {(specInputError || (promptInput.trim().length > 0 && validateProjectPrompt(promptInput))) && (
                   <div className="p-3 rounded-xl bg-[#fdf2f2] border border-[#fca5a5] text-[#991b1b] text-xs font-semibold">
-                    ⚠️ {specInputError}
+                    ⚠️ {specInputError || validateProjectPrompt(promptInput)}
                   </div>
                 )}
 
                 <div className="flex flex-wrap justify-between items-center gap-2">
                   <span className="text-[11px] text-[#6b7f75]">
-                    {promptInput.trim().length > 0 && validateProjectPrompt(promptInput)
-                      ? `⚠️ ${validateProjectPrompt(promptInput)}`
-                      : 'Gemini 2.5 Flash automatically decomposes requirements into acceptance criteria (enter 3+ words).'}
+                    Gemini 2.5 Flash automatically decomposes requirements into functional milestone layers (min 15 chars, 3+ real words).
                   </span>
                   <button
                     disabled={isGenerating || Boolean(validateProjectPrompt(promptInput))}
@@ -865,7 +845,7 @@ export function MarketplacePage({
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[rgba(11,31,23,0.06)] pb-4">
                     <div>
                       <span className="text-[10px] font-mono text-[#2f7a50] font-bold">
-                        ✓ AI REQUIREMENT ENGINEERING COMPLETE
+                        ✓ AI REQUIREMENT ENGINEERING COMPLETE ({generatedSpec.milestones.length} FUNCTIONAL LAYERS)
                       </span>
                       <h3 className="text-base font-bold text-[#0b1f17]">{generatedSpec.title}</h3>
                       <p className="text-xs text-[#3d5248] mt-0.5">{generatedSpec.summary}</p>
@@ -879,18 +859,28 @@ export function MarketplacePage({
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {generatedSpec.milestones.map((ms) => (
-                      <div key={ms.sequenceOrder} className="p-4 rounded-xl bg-white border border-[rgba(11,31,23,0.06)] space-y-2">
-                        <div className="flex justify-between items-center">
-                          <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#0b1f17] text-white font-bold">
-                            Milestone 0{ms.sequenceOrder}
-                          </span>
-                          <span className="text-xs font-bold text-[#2f7a50]">${ms.agreedAmountUsd} USD</span>
+                    {generatedSpec.milestones.map((ms) => {
+                      const badge = getMilestoneLayerBadge(ms.title, ms.sequenceOrder);
+                      return (
+                        <div key={ms.sequenceOrder} className="p-4 rounded-xl bg-white border border-[rgba(11,31,23,0.06)] space-y-2">
+                          <div className="flex justify-between items-center gap-2">
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#0b1f17] text-white font-bold">
+                                Milestone 0{ms.sequenceOrder}
+                              </span>
+                              <span
+                                className={`text-[10px] font-mono px-2.5 py-0.5 rounded-full font-semibold border ${badge.colorClass}`}
+                              >
+                                {badge.label}
+                              </span>
+                            </div>
+                            <span className="text-xs font-bold text-[#2f7a50]">${ms.agreedAmountUsd} USD</span>
+                          </div>
+                          <div className="text-xs font-bold text-[#0b1f17]">{ms.title}</div>
+                          <div className="text-[11px] text-[#3d5248]">{ms.description}</div>
                         </div>
-                        <div className="text-xs font-bold text-[#0b1f17]">{ms.title}</div>
-                        <div className="text-[11px] text-[#3d5248]">{ms.description}</div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               )}

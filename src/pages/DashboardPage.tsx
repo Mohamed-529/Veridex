@@ -4,6 +4,7 @@ import { IntelligenceControlRoomDashboard } from '../components/dashboard/Intell
 import type { FinancialLedgerRow, ContractScheduleResponse, User, Contract } from '../types/domain.ts';
 import { isDemoSandboxUser } from '../utils/developerProfiles.ts';
 import { getContractPartyNames } from '../utils/localWorkflowStore.ts';
+import { getMilestoneLayerBadge } from '../utils/inputValidation.ts';
 
 interface DashboardPageProps {
   currentUser: User | null;
@@ -230,6 +231,7 @@ export function DashboardPage({
             const isApproved =
               row.milestoneStatus === 'APPROVED' || row.stateMachineStatus === 'APPROVED';
             const isPendingReview = row.stateMachineStatus === 'PENDING_REVIEW';
+            const layerBadge = getMilestoneLayerBadge(row.milestoneTitle, row.sequenceOrder);
 
             return (
               <div
@@ -240,10 +242,17 @@ export function DashboardPage({
                 }}
                 className="p-5 rounded-[22px] bg-white border border-[#0b1f17]/10 hover:border-[#2f7a50]/40 transition cursor-pointer space-y-3 group shadow-[0_1px_rgba(11,31,23,0.04),0_12px_24px_-16px_rgba(11,31,23,0.08)]"
               >
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-[#f6f5f0] text-[#3d5248] border border-[#0b1f17]/10 font-semibold">
-                    Milestone {row.sequenceOrder}
-                  </span>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-[#f6f5f0] text-[#3d5248] border border-[#0b1f17]/10 font-semibold">
+                      Milestone {row.sequenceOrder}
+                    </span>
+                    <span
+                      className={`text-[10px] font-mono px-2.5 py-0.5 rounded-full font-semibold border ${layerBadge.colorClass}`}
+                    >
+                      {layerBadge.label}
+                    </span>
+                  </div>
                   <span
                     className={`text-[10px] font-mono px-2.5 py-0.5 rounded-full font-semibold border ${
                       isApproved

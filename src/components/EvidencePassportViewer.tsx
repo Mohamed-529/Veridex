@@ -10,6 +10,7 @@ import type {
   EvidencePassport,
   PassportVerificationStatus,
 } from '../types/domain';
+import { validateHttpsUrl } from '../utils/inputValidation.ts';
 
 interface EvidencePassportViewerProps {
   passport: EvidencePassport | null;
@@ -54,6 +55,11 @@ export function EvidencePassportViewer({
   const [customHealthEndpoint, setCustomHealthEndpoint] = useState<string>('/api/health');
   const [validatingRuntime, setValidatingRuntime] = useState<boolean>(false);
   const [expandedCriteria, setExpandedCriteria] = useState<Record<string, boolean>>({});
+  const [runtimeUrlError, setRuntimeUrlError] = useState<string | null>(null);
+
+  const previewUrlValidationErr = customPreviewUrl.trim()
+    ? validateHttpsUrl(customPreviewUrl, true, 'Live Preview URL')
+    : null;
 
   const toggleCriterion = (id: string) => {
     setExpandedCriteria((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -61,8 +67,13 @@ export function EvidencePassportViewer({
 
   const handleRunSmokeTest = async () => {
     if (!onValidateRuntime) return;
-    const url = customPreviewUrl || passport?.runtimeValidation.previewUrl || '';
-    if (!url) return;
+    setRuntimeUrlError(null);
+    const url = customPreviewUrl.trim() || passport?.runtimeValidation.previewUrl || '';
+    const err = validateHttpsUrl(url, true, 'Live Preview URL');
+    if (err) {
+      setRuntimeUrlError(err);
+      return;
+    }
     setValidatingRuntime(true);
     try {
       await onValidateRuntime(url, customHealthEndpoint);
@@ -510,9 +521,16 @@ export function EvidencePassportViewer({
               <input
                 type="text"
                 value={customPreviewUrl}
-                onChange={(e) => setCustomPreviewUrl(e.target.value)}
-                placeholder="https://preview-app.example.com"
-                className="flex-1 min-w-[240px] px-3.5 py-2 rounded-xl bg-white border border-[rgba(11,31,23,0.12)] text-[#0b1f17] font-mono text-xs outline-none focus:border-[#2f7a50]"
+                onChange={(e) => {
+                  setCustomPreviewUrl(e.target.value);
+                  if (runtimeUrlError) setRuntimeUrlError(null);
+                }}
+                placeholder="https://veridex.embarko.app"
+                className={`flex-1 min-w-[240px] px-3.5 py-2 rounded-xl bg-white border text-[#0b1f17] font-mono text-xs outline-none ${
+                  runtimeUrlError || previewUrlValidationErr
+                    ? 'border-rose-500 ring-1 ring-rose-500/30'
+                    : 'border-[rgba(11,31,23,0.12)] focus:border-[#2f7a50]'
+                }`}
               />
               <input
                 type="text"
@@ -522,13 +540,18 @@ export function EvidencePassportViewer({
                 className="w-32 px-3.5 py-2 rounded-xl bg-white border border-[rgba(11,31,23,0.12)] text-[#0b1f17] font-mono text-xs outline-none focus:border-[#2f7a50]"
               />
               <button
-                disabled={validatingRuntime}
+                disabled={validatingRuntime || Boolean(previewUrlValidationErr)}
                 onClick={handleRunSmokeTest}
                 className="px-4 py-2 rounded-full bg-[#0b1f17] hover:bg-[#1a382c] font-medium text-white transition disabled:opacity-50 text-xs shadow-sm"
               >
                 {validatingRuntime ? 'Executing...' : 'Run Smoke Check'}
               </button>
             </div>
+            {(runtimeUrlError || previewUrlValidationErr) && (
+              <p className="text-[11px] font-semibold text-rose-600">
+                ⚠️ {runtimeUrlError || previewUrlValidationErr}
+              </p>
+            )}
 
             {/* Security Checks Report */}
             <div className="p-3.5 rounded-xl bg-white border border-[rgba(11,31,23,0.08)] font-mono text-[11px] space-y-1 text-[#3d5248]">

@@ -2,6 +2,12 @@ import React, { useState } from 'react';
 import type { User } from '../../types/domain.ts';
 import { SiteFooter } from '../layout/SiteFooter.tsx';
 import { VeridexLogo } from '../brand/VeridexLogo.tsx';
+import {
+  validateEmailAddress,
+  validateFullName,
+  validatePhoneNumber,
+  validateStrongPassword,
+} from '../../utils/inputValidation.ts';
 
 interface FullScreenLoginPageProps {
   onAuthenticated: (token: string, user: User) => void;
@@ -102,18 +108,36 @@ export function FullScreenLoginPage({
   const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState('');
   const [username, setUsername] = useState('');
+  const [phoneNumber, setPhoneNumber] = useState('');
   const [country, setCountry] = useState('India');
   const [emailUpdates, setEmailUpdates] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
 
   // Status & feedback
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
+  const emailError = validateEmailAddress(email);
+  const passwordError =
+    authMode === 'CREATE_ACCOUNT'
+      ? validateStrongPassword(password)
+      : password.length < 1
+      ? 'Password is required.'
+      : null;
+  const nameError = authMode === 'CREATE_ACCOUNT' ? validateFullName(username) : null;
+  const phoneError = authMode === 'CREATE_ACCOUNT' ? validatePhoneNumber(phoneNumber, false) : null;
+
+  const isAuthFormValid =
+    authMode === 'CREATE_ACCOUNT'
+      ? !emailError && !passwordError && !nameError && !phoneError
+      : !emailError && !passwordError;
+
   const switchMode = (nextMode: 'CREATE_ACCOUNT' | 'SIGN_IN') => {
     setAuthMode(nextMode);
     setErrorMsg(null);
+    setTouched({});
     if (nextMode === 'CREATE_ACCOUNT') {
       setSuccessMsg(null);
     }
@@ -123,29 +147,31 @@ export function FullScreenLoginPage({
     e.preventDefault();
     setErrorMsg(null);
     setSuccessMsg(null);
+    setTouched({ email: true, password: true, username: true, phone: true });
 
     const normalizedEmail = email.trim().toLowerCase();
     const trimmedName = username.trim();
 
-    // Client-side validation
-    if (!isValidEmail(normalizedEmail)) {
-      setErrorMsg('Please enter a valid email address.');
+    if (emailError) {
+      setErrorMsg(emailError);
       return;
     }
 
     if (authMode === 'CREATE_ACCOUNT') {
-      if (!isValidPassword(password)) {
-        setErrorMsg(
-          'Password should be at least 15 characters OR at least 8 characters including a number and a lowercase letter.'
-        );
+      if (passwordError) {
+        setErrorMsg(passwordError);
         return;
       }
-      if (trimmedName.length < 2) {
-        setErrorMsg('Username must be at least 2 characters.');
+      if (nameError) {
+        setErrorMsg(nameError);
         return;
       }
-    } else if (!password) {
-      setErrorMsg('Please enter your password.');
+      if (phoneError) {
+        setErrorMsg(phoneError);
+        return;
+      }
+    } else if (passwordError) {
+      setErrorMsg(passwordError);
       return;
     }
 
@@ -518,7 +544,7 @@ export function FullScreenLoginPage({
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} noValidate className="space-y-4">
             {/* Email */}
             <div className="space-y-1">
               <label htmlFor="veridex-email" className="block text-sm font-medium text-[#1f2328]">
@@ -530,10 +556,20 @@ export function FullScreenLoginPage({
                 required
                 autoComplete="email"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  setTouched((prev) => ({ ...prev, email: true }));
+                }}
                 placeholder="Email"
-                className="w-full px-3 py-2 text-sm rounded-md border border-[#d0d7de] bg-white text-[#1f2328] placeholder:text-[#8c959f] focus:outline-none focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20 transition"
+                className={`w-full px-3 py-2 text-sm rounded-md border bg-white text-[#1f2328] placeholder:text-[#8c959f] focus:outline-none transition ${
+                  (touched.email || email.length > 0) && emailError
+                    ? 'border-[#cf222e] focus:border-[#cf222e] focus:ring-2 focus:ring-[#cf222e]/20'
+                    : 'border-[#d0d7de] focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20'
+                }`}
               />
+              {(touched.email || email.length > 0) && emailError && (
+                <p className="text-[11px] font-medium text-[#cf222e] pt-0.5">⚠️ {emailError}</p>
+              )}
             </div>
 
             {/* Password */}
@@ -556,22 +592,33 @@ export function FullScreenLoginPage({
                 required
                 autoComplete={authMode === 'CREATE_ACCOUNT' ? 'new-password' : 'current-password'}
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  setTouched((prev) => ({ ...prev, password: true }));
+                }}
                 placeholder="Password"
-                className="w-full px-3 py-2 text-sm rounded-md border border-[#d0d7de] bg-white text-[#1f2328] placeholder:text-[#8c959f] focus:outline-none focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20 transition"
+                className={`w-full px-3 py-2 text-sm rounded-md border bg-white text-[#1f2328] placeholder:text-[#8c959f] focus:outline-none transition ${
+                  (touched.password || password.length > 0) && passwordError
+                    ? 'border-[#cf222e] focus:border-[#cf222e] focus:ring-2 focus:ring-[#cf222e]/20'
+                    : 'border-[#d0d7de] focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20'
+                }`}
               />
-              {authMode === 'CREATE_ACCOUNT' && (
-                <p className="text-[11px] text-[#59636e] leading-snug pt-0.5">
-                  Password should be at least 15 characters OR at least 8 characters including a number and a lowercase letter.
-                </p>
+              {(touched.password || password.length > 0) && passwordError ? (
+                <p className="text-[11px] font-medium text-[#cf222e] pt-0.5">⚠️ {passwordError}</p>
+              ) : (
+                authMode === 'CREATE_ACCOUNT' && (
+                  <p className="text-[11px] text-[#59636e] leading-snug pt-0.5">
+                    Minimum 8 characters with at least 1 uppercase, 1 lowercase, 1 number, and 1 special character.
+                  </p>
+                )
               )}
             </div>
 
-            {/* Username / Full Name (Sign Up only) */}
+            {/* Full Name (Sign Up only) */}
             {authMode === 'CREATE_ACCOUNT' && (
               <div className="space-y-1">
                 <label htmlFor="veridex-username" className="block text-sm font-medium text-[#1f2328]">
-                  Username<span className="text-[#cf222e] ml-0.5">*</span>
+                  Full Name<span className="text-[#cf222e] ml-0.5">*</span>
                 </label>
                 <input
                   id="veridex-username"
@@ -579,13 +626,54 @@ export function FullScreenLoginPage({
                   required
                   autoComplete="name"
                   value={username}
-                  onChange={(e) => setUsername(e.target.value)}
+                  onChange={(e) => {
+                    setUsername(e.target.value);
+                    setTouched((prev) => ({ ...prev, username: true }));
+                  }}
                   placeholder="Username or Full Name"
-                  className="w-full px-3 py-2 text-sm rounded-md border border-[#d0d7de] bg-white text-[#1f2328] placeholder:text-[#8c959f] focus:outline-none focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20 transition"
+                  className={`w-full px-3 py-2 text-sm rounded-md border bg-white text-[#1f2328] placeholder:text-[#8c959f] focus:outline-none transition ${
+                    (touched.username || username.length > 0) && nameError
+                      ? 'border-[#cf222e] focus:border-[#cf222e] focus:ring-2 focus:ring-[#cf222e]/20'
+                      : 'border-[#d0d7de] focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20'
+                  }`}
                 />
-                <p className="text-[11px] text-[#59636e] leading-snug pt-0.5">
-                  Username may contain alphanumeric characters, spaces, or single hyphens (min. 2 characters).
-                </p>
+                {(touched.username || username.length > 0) && nameError ? (
+                  <p className="text-[11px] font-medium text-[#cf222e] pt-0.5">⚠️ {nameError}</p>
+                ) : (
+                  <p className="text-[11px] text-[#59636e] leading-snug pt-0.5">
+                    Letters and spaces only (2–50 characters, no numbers or special symbols).
+                  </p>
+                )}
+              </div>
+            )}
+
+            {/* Phone Number (Sign Up optional / validated 10 digits) */}
+            {authMode === 'CREATE_ACCOUNT' && (
+              <div className="space-y-1">
+                <label htmlFor="veridex-phone" className="block text-sm font-medium text-[#1f2328]">
+                  Phone Number <span className="text-xs font-normal text-[#59636e]">(10 digits)</span>
+                </label>
+                <input
+                  id="veridex-phone"
+                  type="tel"
+                  inputMode="numeric"
+                  maxLength={10}
+                  value={phoneNumber}
+                  onChange={(e) => {
+                    const digitsOnly = e.target.value.replace(/[^0-9a-zA-Z]/g, '');
+                    setPhoneNumber(digitsOnly);
+                    setTouched((prev) => ({ ...prev, phone: true }));
+                  }}
+                  placeholder="9876543210"
+                  className={`w-full px-3 py-2 text-sm rounded-md border bg-white text-[#1f2328] placeholder:text-[#8c959f] focus:outline-none transition ${
+                    (touched.phone || phoneNumber.length > 0) && phoneError
+                      ? 'border-[#cf222e] focus:border-[#cf222e] focus:ring-2 focus:ring-[#cf222e]/20'
+                      : 'border-[#d0d7de] focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20'
+                  }`}
+                />
+                {(touched.phone || phoneNumber.length > 0) && phoneError && (
+                  <p className="text-[11px] font-medium text-[#cf222e] pt-0.5">⚠️ {phoneError}</p>
+                )}
               </div>
             )}
 

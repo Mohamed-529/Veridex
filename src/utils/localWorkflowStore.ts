@@ -5,6 +5,7 @@ import type {
   HumanApprovalRecord,
   PayPalTransactionRecord,
 } from '../types/domain.ts';
+import type { MilestoneDeliveryMode } from './inputValidation.ts';
 
 const CONTRACTS_KEY = 'veridex_custom_contracts_v1';
 const MILESTONE_STATE_KEY = 'veridex_milestone_workflow_v1';
@@ -14,13 +15,20 @@ export interface StoredContractMeta {
   clientName: string;
   developerName: string;
   developerAccepted?: boolean;
+  deliveryMode?: MilestoneDeliveryMode;
+  liveEmbarkoUrl?: string;
 }
 
 export interface StoredMilestoneWorkflow {
-  submission?: EvidenceSubmission;
+  submission?: EvidenceSubmission & {
+    deliveryMode?: MilestoneDeliveryMode;
+    liveEmbarkoUrl?: string;
+  };
   evaluation?: EvaluationRun;
   approval?: HumanApprovalRecord;
   paypalTx?: PayPalTransactionRecord;
+  deliveryMode?: MilestoneDeliveryMode;
+  liveEmbarkoUrl?: string;
 }
 
 function readJson<T>(key: string, fallback: T): T {
@@ -56,6 +64,8 @@ export function getContractPartyNames(contractId: string): {
   clientName: string;
   developerName: string;
   developerAccepted: boolean;
+  deliveryMode: MilestoneDeliveryMode;
+  liveEmbarkoUrl?: string;
 } | null {
   const found = getAllLocalContractMetas().find((m) => m.contract.id === contractId);
   if (!found) return null;
@@ -63,7 +73,27 @@ export function getContractPartyNames(contractId: string): {
     clientName: found.clientName,
     developerName: found.developerName,
     developerAccepted: Boolean(found.developerAccepted),
+    deliveryMode: found.deliveryMode ?? 'EXISTING_CODEBASE',
+    liveEmbarkoUrl: found.liveEmbarkoUrl,
   };
+}
+
+export function setContractDeliveryMode(
+  contractId: string,
+  deliveryMode: MilestoneDeliveryMode,
+  liveEmbarkoUrl?: string
+): void {
+  const current = getAllLocalContractMetas();
+  const next = current.map((m) =>
+    m.contract.id === contractId
+      ? {
+          ...m,
+          deliveryMode,
+          liveEmbarkoUrl: liveEmbarkoUrl ?? m.liveEmbarkoUrl,
+        }
+      : m
+  );
+  writeJson(CONTRACTS_KEY, next);
 }
 
 export function acceptLocalContract(contractId: string): void {
@@ -77,16 +107,19 @@ export function acceptLocalContract(contractId: string): void {
 export function saveLocalContract(
   contract: Contract,
   clientName: string,
-  developerName: string
+  developerName: string,
+  deliveryMode: MilestoneDeliveryMode = 'EXISTING_CODEBASE'
 ): void {
   const current = getAllLocalContractMetas();
   const idx = current.findIndex((m) => m.contract.id === contract.id);
   const prevAccepted = idx >= 0 ? current[idx].developerAccepted : false;
+  const prevMode = idx >= 0 ? current[idx].deliveryMode : undefined;
   const entry: StoredContractMeta = {
     contract,
     clientName,
     developerName,
     developerAccepted: prevAccepted,
+    deliveryMode: deliveryMode || prevMode || 'EXISTING_CODEBASE',
   };
   const next = idx >= 0 ? current.map((m, i) => (i === idx ? entry : m)) : [entry, ...current];
   writeJson(CONTRACTS_KEY, next);

@@ -9,6 +9,7 @@ import type {
   DisputePackVerificationResult,
   DisputeTimelineEvent,
 } from '../types/domain';
+import { validateMeaningfulText } from '../utils/inputValidation.ts';
 
 interface DisputeEvidencePackViewerProps {
   disputePack: DisputeEvidencePack | null;
@@ -73,6 +74,15 @@ export function DisputeEvidencePackViewer({
   const [disputeReason, setDisputeReason] = useState<string>('');
   const [showGenerateForm, setShowGenerateForm] = useState<boolean>(false);
   const [expandedEventId, setExpandedEventId] = useState<string | null>(null);
+  const [disputeReasonErr, setDisputeReasonErr] = useState<string | null>(null);
+
+  const liveReasonErr = disputeReason.trim()
+    ? validateMeaningfulText(disputeReason, {
+        minChars: 15,
+        minWords: 3,
+        customErrorMessage: 'Please enter a clear, meaningful dispute reason using real words (min 15 chars).',
+      })
+    : null;
 
   const handleVerify = async () => {
     setVerifying(true);
@@ -86,6 +96,11 @@ export function DisputeEvidencePackViewer({
 
   const handleGenerateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (liveReasonErr) {
+      setDisputeReasonErr(liveReasonErr);
+      return;
+    }
+    setDisputeReasonErr(null);
     await onGeneratePack(disputeReason.trim() || undefined);
     setShowGenerateForm(false);
     setDisputeReason('');
@@ -179,11 +194,23 @@ export function DisputeEvidencePackViewer({
           </p>
           <input
             type="text"
-            placeholder="Dispute reason / arbitration notes (optional)..."
+            placeholder="Dispute reason / arbitration notes (optional, min 15 chars if provided)..."
             value={disputeReason}
-            onChange={(e) => setDisputeReason(e.target.value)}
-            className="w-full bg-slate-900 border border-slate-700 rounded px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-rose-500"
+            onChange={(e) => {
+              setDisputeReason(e.target.value);
+              if (disputeReasonErr) setDisputeReasonErr(null);
+            }}
+            className={`w-full bg-slate-900 border rounded px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none ${
+              disputeReasonErr || liveReasonErr
+                ? 'border-rose-500 ring-1 ring-rose-500/40'
+                : 'border-slate-700 focus:border-rose-500'
+            }`}
           />
+          {(disputeReasonErr || liveReasonErr) && (
+            <p className="text-[11px] font-semibold text-rose-400">
+              ⚠️ {disputeReasonErr || liveReasonErr}
+            </p>
+          )}
           <div className="flex justify-end gap-2">
             <button
               type="button"
@@ -194,8 +221,8 @@ export function DisputeEvidencePackViewer({
             </button>
             <button
               type="submit"
-              disabled={loading}
-              className="px-4 py-1 bg-rose-600 hover:bg-rose-500 text-xs font-semibold rounded text-white"
+              disabled={loading || Boolean(liveReasonErr)}
+              className="px-4 py-1 bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-xs font-semibold rounded text-white"
             >
               {loading ? 'Assembling Records...' : 'Assemble & Cryptographically Anchor Pack'}
             </button>
