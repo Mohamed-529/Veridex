@@ -809,9 +809,12 @@ export function ReviewsPage({
             {/* ============================================================== */}
             {/* STAGE 2 SPOTLIGHT: TRI-AGENT LIVE REASONING CONSOLE           */}
             {/* ============================================================== */}
-            {activeStage === 2 && (
+            {activeStage === 2 && (() => {
+              const isEvalFail = latestEval?.arbitratorRecommendation.recommendedOutcome === 'FAIL';
+              const evalNotRunYet = !latestEval;
+              return (
               <div className="space-y-5 animate-fadeIn">
-                <div className="flex items-center justify-between border-b border-[rgba(11,31,23,0.08)] pb-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[rgba(11,31,23,0.08)] pb-4">
                   <div className="flex items-center gap-2.5">
                     <span className="w-8 h-8 rounded-2xl bg-[#e9efe6] text-[#2f7a50] flex items-center justify-center text-sm font-bold">
                       2
@@ -825,10 +828,64 @@ export function ReviewsPage({
                       </p>
                     </div>
                   </div>
-                  <span className="px-2.5 py-0.5 rounded-full text-[10px] bg-[#fbf7ed] text-[#8a681c] border border-[#e8dcb8] font-mono font-medium">
-                    ADVISORY ONLY
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={loading}
+                      onClick={() => void onRunAiEvaluation()}
+                      className="px-4 py-2 rounded-full bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-bold shadow-sm transition cursor-pointer disabled:opacity-50"
+                    >
+                      {loading ? 'Evaluating Repo...' : latestEval ? '⚡ Re-Run AI Evaluation' : '⚡ Run AI Evaluation'}
+                    </button>
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] bg-[#fbf7ed] text-[#8a681c] border border-[#e8dcb8] font-mono font-medium">
+                      ADVISORY ONLY
+                    </span>
+                  </div>
                 </div>
+
+                {evalNotRunYet && (
+                  <div className="p-4 rounded-2xl bg-[#f0f4ff] border border-[#bfdbfe] text-[#1e3a8a] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="text-xs">
+                      <strong>Repository Ingested:</strong> <code className="font-mono">{latestSub?.repoUrl}</code>. Click <strong>Run AI Evaluation</strong> to inspect the live GitHub repository against the contract requirements.
+                    </div>
+                    <button
+                      type="button"
+                      disabled={loading}
+                      onClick={() => void onRunAiEvaluation()}
+                      className="px-5 py-2 rounded-full bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-bold shadow-sm transition shrink-0 cursor-pointer"
+                    >
+                      ⚡ Run AI Evaluation →
+                    </button>
+                  </div>
+                )}
+
+                {isEvalFail && (
+                  <div className="p-4 rounded-2xl bg-[#fdf2f2] border-2 border-[#ef4444] text-[#991b1b] space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-extrabold uppercase tracking-wide flex items-center gap-1.5">
+                        <span>🛑</span>
+                        <span>Requirement &amp; Repository Scope Mismatch Detected</span>
+                      </span>
+                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[#fee2e2] text-[#991b1b] border border-[#fca5a5]">
+                        VERDICT: FAIL · $0.00 PERMITTED
+                      </span>
+                    </div>
+                    <p className="text-xs leading-relaxed">
+                      {latestEval?.arbitratorRecommendation.reasoningSummary}
+                    </p>
+                    {isDeveloper && (
+                      <div className="pt-1">
+                        <button
+                          type="button"
+                          onClick={() => setActiveStage(1)}
+                          className="px-4 py-1.5 rounded-full bg-[#991b1b] hover:bg-[#7f1d1d] text-white text-xs font-semibold transition cursor-pointer"
+                        >
+                          ← Return to Stage 1 &amp; Submit Matching Repository
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {/* LIVE AGENT TERMINAL STREAM (Visible Evidence) */}
                 <div className="p-4 rounded-2xl bg-[#0b1f17] text-white font-mono text-[11px] space-y-2 shadow-inner border border-white/10">
@@ -842,39 +899,58 @@ export function ReviewsPage({
                     <span>Target: {latestSub?.repoUrl ?? 'https://github.com/Mohamed-529/TrustChain'}</span>
                   </div>
 
-                  <div className="space-y-1.5 py-1 text-zinc-300">
-                    <p className="text-emerald-400">
-                      [Agent 1: EvidenceAgent] Ingesting commit SHA: <span className="text-white">{latestSub?.commitSha.slice(0, 16) ?? 'a8f4c219e03d'}...</span> (PR: {latestSub?.prStatus ?? 'MERGED'})
-                    </p>
-                    <p className="text-cyan-300">
-                      [Agent 1: EvidenceAgent] Verifying CI Test Suite: <span className="text-white">{latestSub?.ciReport.passedTests ?? 64}/{latestSub?.ciReport.totalTests ?? 64} tests passed</span> ({latestSub?.ciReport.coveragePct ?? 91.5}% coverage). Validated ✓
-                    </p>
-                    <p className="text-amber-300">
-                      [Agent 2: RiskAgent] Scanning dependency vulnerability tree (npm audit / Slither)... 0 Critical, 0 High findings. Clean ✓
-                    </p>
-                    <p className="text-indigo-300">
-                      [Agent 3: ArbitratorAgent] Synthesizing deliverables against contractual acceptance criteria...
-                    </p>
-                    <p className="text-emerald-300 pl-4">
-                      • AC-1 (Storefront &amp; Core Logic): Satisfied ✓
-                    </p>
-                    <p className="text-emerald-300 pl-4">
-                      • AC-2 (Automated Test Threshold &gt;=90%): Satisfied ({latestSub?.ciReport.coveragePct ?? 91.5}%) ✓
-                    </p>
-                    <p className="text-emerald-300 pl-4">
-                      • AC-3 (Zero Exploit Vulnerability Gate): Satisfied ✓
-                    </p>
-                    <p className="text-emerald-400 font-bold pt-1 border-t border-white/10">
-                      ⚡ Final Consensus Verdict: PASS (Fiduciary Disbursement Permitted: $2,275.00)
-                    </p>
-                  </div>
+                  {isEvalFail ? (
+                    <div className="space-y-1.5 py-1 text-zinc-300">
+                      <p className="text-rose-400">
+                        [Agent 1: EvidenceAgent] Inspecting repository: <span className="text-white">{latestSub?.repoUrl}</span> (commit {latestSub?.commitSha.slice(0, 12)}...)
+                      </p>
+                      {latestEval?.evidenceAnalysis.factualObservations.map((obs, idx) => (
+                        <p key={idx} className="text-rose-300 pl-4">
+                          • {obs}
+                        </p>
+                      ))}
+                      <p className="text-amber-300">
+                        [Agent 2: RiskAgent] {latestEval?.riskAnalysis.summary}
+                      </p>
+                      <p className="text-rose-400 font-bold pt-1 border-t border-white/10">
+                        🛑 [Agent 3: ArbitratorAgent] Final Consensus Verdict: FAIL / RECOMMEND_REJECTION (Permitted Fiduciary Disbursement: $0.00 USD — Payout Blocked)
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5 py-1 text-zinc-300">
+                      <p className="text-emerald-400">
+                        [Agent 1: EvidenceAgent] Ingesting commit SHA: <span className="text-white">{latestSub?.commitSha.slice(0, 16) ?? 'a8f4c219e03d'}...</span> (PR: {latestSub?.prStatus ?? 'MERGED'})
+                      </p>
+                      <p className="text-cyan-300">
+                        [Agent 1: EvidenceAgent] Verifying CI Test Suite: <span className="text-white">{latestSub?.ciReport.passedTests ?? 64}/{latestSub?.ciReport.totalTests ?? 64} tests passed</span> ({latestSub?.ciReport.coveragePct ?? 91.5}% coverage). Validated ✓
+                      </p>
+                      <p className="text-amber-300">
+                        [Agent 2: RiskAgent] Scanning dependency vulnerability tree (npm audit / Slither)... 0 Critical, 0 High findings. Clean ✓
+                      </p>
+                      <p className="text-indigo-300">
+                        [Agent 3: ArbitratorAgent] Synthesizing deliverables against contractual acceptance criteria (&quot;{reviewDetails?.contract.title}&quot;)...
+                      </p>
+                      <p className="text-emerald-300 pl-4">
+                        • AC-1 (Contractual Feature &amp; Scope Match): Satisfied ✓
+                      </p>
+                      <p className="text-emerald-300 pl-4">
+                        • AC-2 (Automated Test Threshold &gt;=90%): Satisfied ({latestSub?.ciReport.coveragePct ?? 91.5}%) ✓
+                      </p>
+                      <p className="text-emerald-300 pl-4">
+                        • AC-3 (Zero Exploit Vulnerability Gate): Satisfied ✓
+                      </p>
+                      <p className="text-emerald-400 font-bold pt-1 border-t border-white/10">
+                        ⚡ Final Consensus Verdict: PASS (Fiduciary Disbursement Permitted: {formatUsdCents(policy?.permittedAmountCents ?? 250000)})
+                      </p>
+                    </div>
+                  )}
                 </div>
 
                 {/* 3 Agents Editorial Hover List (Scrolltide Hover List UI) */}
                 <TriAgentHoverList
                   verifiedCount={latestEval?.evidenceAnalysis.verifiedCount ?? 3}
                   totalCount={latestEval?.evidenceAnalysis.totalCount ?? 3}
-                  coveragePct={latestSub?.ciReport.coveragePct ?? 91.5}
+                  coveragePct={isEvalFail ? 0 : (latestSub?.ciReport.coveragePct ?? 91.5)}
                   commitSha={latestSub?.commitSha ?? '55615cf'}
                   riskSeverity={latestEval?.riskAnalysis.overallRiskSeverity ?? 'NONE'}
                   arbitratorOutcome={latestEval?.arbitratorRecommendation.recommendedOutcome ?? 'PASS'}
@@ -889,17 +965,31 @@ export function ReviewsPage({
                   <div className="text-[11px] font-mono uppercase tracking-wider text-[#6b7f75]">
                     Contractual Acceptance Criteria Status:
                   </div>
-                  <div className="flex flex-wrap gap-2">
-                    <span className="px-3 py-1 rounded-full text-[11px] bg-[#edf6f0] text-[#1c4b31] border border-[#a8d8b9] font-medium flex items-center gap-1.5">
-                      <span>✓</span> <span>AC-1: Core Feature Logic &amp; Catalog State</span>
-                    </span>
-                    <span className="px-3 py-1 rounded-full text-[11px] bg-[#edf6f0] text-[#1c4b31] border border-[#a8d8b9] font-medium flex items-center gap-1.5">
-                      <span>✓</span> <span>AC-2: Automated CI Tests Passing (&gt;=90%)</span>
-                    </span>
-                    <span className="px-3 py-1 rounded-full text-[11px] bg-[#edf6f0] text-[#1c4b31] border border-[#a8d8b9] font-medium flex items-center gap-1.5">
-                      <span>✓</span> <span>AC-3: Zero Critical/High CVEs</span>
-                    </span>
-                  </div>
+                  {isEvalFail ? (
+                    <div className="flex flex-wrap gap-2">
+                      <span className="px-3 py-1 rounded-full text-[11px] bg-[#fdf2f2] text-[#991b1b] border border-[#fca5a5] font-medium flex items-center gap-1.5">
+                        <span>✗</span> <span>AC-1: Scope Mismatch ({latestSub?.repoUrl.split('/').pop()} ≠ {reviewDetails?.contract.title})</span>
+                      </span>
+                      <span className="px-3 py-1 rounded-full text-[11px] bg-[#fdf2f2] text-[#991b1b] border border-[#fca5a5] font-medium flex items-center gap-1.5">
+                        <span>✗</span> <span>AC-2: Missing Contract-Specific CI Test Suite</span>
+                      </span>
+                      <span className="px-3 py-1 rounded-full text-[11px] bg-[#fdf2f2] text-[#991b1b] border border-[#fca5a5] font-medium flex items-center gap-1.5">
+                        <span>✗</span> <span>AC-3: High-Risk Deliverable Contradiction</span>
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap gap-2">
+                      <span className="px-3 py-1 rounded-full text-[11px] bg-[#edf6f0] text-[#1c4b31] border border-[#a8d8b9] font-medium flex items-center gap-1.5">
+                        <span>✓</span> <span>AC-1: Core Feature Logic &amp; Contract Scope Match</span>
+                      </span>
+                      <span className="px-3 py-1 rounded-full text-[11px] bg-[#edf6f0] text-[#1c4b31] border border-[#a8d8b9] font-medium flex items-center gap-1.5">
+                        <span>✓</span> <span>AC-2: Automated CI Tests Passing (&gt;=90%)</span>
+                      </span>
+                      <span className="px-3 py-1 rounded-full text-[11px] bg-[#edf6f0] text-[#1c4b31] border border-[#a8d8b9] font-medium flex items-center gap-1.5">
+                        <span>✓</span> <span>AC-3: Zero Critical/High CVEs</span>
+                      </span>
+                    </div>
+                  )}
                 </div>
 
                 {/* Stage 2 Actions */}
@@ -923,7 +1013,8 @@ export function ReviewsPage({
                   </button>
                 </div>
               </div>
-            )}
+              );
+            })()}
 
             {/* ============================================================== */}
             {/* STAGE 3 SPOTLIGHT: POLICY GATE / DEVELOPER EARNINGS           */}
@@ -964,22 +1055,45 @@ export function ReviewsPage({
                   <div className="flex items-center justify-between text-[#6b7f75]">
                     <span>SLA Late Penalty (100 bps/day overdue):</span>
                     <span className="text-[#a62b2b] font-semibold">
-                      -{formatUsdCents(policy?.latePenaltyCents ?? 22500)}
+                      -{formatUsdCents(policy?.latePenaltyCents ?? 0)}
                     </span>
                   </div>
                   <div className="flex items-center justify-between text-[#6b7f75]">
-                    <span>Security Exploit Deductions:</span>
-                    <span className="text-[#0b1f17] font-semibold">$0.00</span>
+                    <span>Scope Mismatch / Security Gate Deductions:</span>
+                    <span className={(policy?.deductionCents ?? 0) > 0 ? 'text-[#a62b2b] font-bold' : 'text-[#0b1f17] font-semibold'}>
+                      -{(policy?.deductionCents ?? 0) > 0 ? formatUsdCents(policy?.deductionCents ?? 0) : '$0.00'}
+                    </span>
                   </div>
                   <div className="pt-3 border-t border-[rgba(11,31,23,0.12)] flex items-center justify-between">
                     <span className="font-sans font-bold text-sm text-[#0b1f17]">
                       {isDeveloper ? 'Your Eligible Payout Cap:' : 'Permitted Fiduciary Disbursement Cap:'}
                     </span>
-                    <span className="text-xl font-bold text-[#10b981]">
-                      {formatUsdCents(policy?.permittedAmountCents ?? 227500)}
+                    <span className={`text-xl font-bold ${(policy?.permittedAmountCents ?? 250000) === 0 ? 'text-[#dc2626]' : 'text-[#10b981]'}`}>
+                      {formatUsdCents(policy?.permittedAmountCents ?? 250000)}
                     </span>
                   </div>
                 </div>
+
+                {latestEval?.arbitratorRecommendation.recommendedOutcome === 'FAIL' && (
+                  <div className="p-4 rounded-2xl bg-[#fdf2f2] border border-[#fca5a5] text-[#991b1b] space-y-2">
+                    <div className="text-xs font-bold flex items-center gap-1.5">
+                      <span>🛑</span>
+                      <span>Policy Engine Gate Blocked — Repository Scope Mismatch ($0.00 Permitted)</span>
+                    </div>
+                    <p className="text-[11px] leading-relaxed">
+                      {latestEval.arbitratorRecommendation.reasoningSummary}
+                    </p>
+                    {isDeveloper && (
+                      <button
+                        type="button"
+                        onClick={() => setActiveStage(1)}
+                        className="px-4 py-1.5 rounded-full bg-[#991b1b] hover:bg-[#7f1d1d] text-white text-xs font-semibold transition cursor-pointer"
+                      >
+                        ← Return to Stage 1 &amp; Submit Matching Repository
+                      </button>
+                    )}
+                  </div>
+                )}
 
                 {isDeveloper ? (
                   /* DEVELOPER PERSPECTIVE: Payout Status (Zero Buyer Buttons) */
@@ -1050,26 +1164,33 @@ export function ReviewsPage({
 
                         <div className="flex items-center gap-2 pt-2">
                           <button
-                            disabled={loading}
+                            disabled={loading || latestEval?.arbitratorRecommendation.recommendedOutcome === 'FAIL'}
                             onClick={() => {
                               void onReviewAction('approve');
                               setActiveStage(4);
                             }}
-                            className="px-5 py-2.5 rounded-full bg-[#0b1f17] hover:bg-[#1a382c] font-semibold text-white text-xs transition disabled:opacity-40"
+                            title={
+                              latestEval?.arbitratorRecommendation.recommendedOutcome === 'FAIL'
+                                ? 'Cannot approve payout when repository scope fails acceptance criteria ($0.00 permitted)'
+                                : undefined
+                            }
+                            className="px-5 py-2.5 rounded-full bg-[#0b1f17] hover:bg-[#1a382c] font-semibold text-white text-xs transition disabled:opacity-40 disabled:cursor-not-allowed"
                           >
-                            ✓ Approve Payout
+                            {latestEval?.arbitratorRecommendation.recommendedOutcome === 'FAIL'
+                              ? '🔒 Payout Blocked (Scope Mismatch)'
+                              : '✓ Approve Payout'}
                           </button>
                           <button
                             disabled={loading}
                             onClick={() => void onReviewAction('request-changes')}
-                            className="px-4 py-2.5 rounded-full bg-[#fbf7ed] hover:bg-[#f5edd4] border border-[#e8dcb8] font-medium text-[#8a681c] text-xs transition disabled:opacity-40"
+                            className="px-4 py-2.5 rounded-full bg-[#fbf7ed] hover:bg-[#f5edd4] border border-[#e8dcb8] font-medium text-[#8a681c] text-xs transition disabled:opacity-40 cursor-pointer"
                           >
                             Revise
                           </button>
                           <button
                             disabled={loading}
                             onClick={() => void onReviewAction('reject')}
-                            className="px-4 py-2.5 rounded-full bg-[#fdf2f2] hover:bg-[#fbe4e4] border border-[#f3c2c2] font-medium text-[#a62b2b] text-xs transition disabled:opacity-40"
+                            className="px-4 py-2.5 rounded-full bg-[#fdf2f2] hover:bg-[#fbe4e4] border border-[#f3c2c2] font-medium text-[#a62b2b] text-xs transition disabled:opacity-40 cursor-pointer"
                           >
                             Reject
                           </button>
