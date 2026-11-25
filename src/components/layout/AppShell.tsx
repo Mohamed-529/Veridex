@@ -69,13 +69,11 @@ export function AppShell({
         { path: '/marketplace', label: 'Developer Directory' },
         { path: '/dashboard', label: 'Contracts' },
         { path: '/reviews', label: 'Escrow & Payouts' },
-        { path: '/profile', label: 'Profile' },
       ]
     : [
         { path: '/marketplace', label: 'Workspace' },
         { path: '/reviews', label: 'Submit Delivery' },
         { path: '/trust', label: 'Evidence Passport' },
-        { path: '/profile', label: 'Profile' },
       ];
 
   const personas = [
