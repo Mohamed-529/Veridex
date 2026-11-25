@@ -107,18 +107,17 @@ export function DisputeEvidencePackViewer({
   };
 
   return (
-    <section className="bg-slate-900 border border-slate-800 rounded-lg p-5 space-y-5 text-slate-200">
-      {/* Top Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
+    <section className="bg-white border border-[#E2E8F0] rounded-2xl p-6 space-y-5 text-[#0F172A]">
+      {/* Top Header (Clean white card, soft emerald accents, zero internal debug labels like PROMPT 4/8 or Schema) */}
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E2E8F0] pb-4">
         <div>
           <div className="flex items-center gap-2">
-            <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-rose-950 text-rose-300 border border-rose-800">
-              PROMPT 4/8 • DISPUTE EVIDENCE PACK
+            <span className="px-2.5 py-0.5 rounded-[6px] text-xs font-medium bg-emerald-50 text-[#059669] border border-emerald-200 font-mono">
+              SHA-256 ARBITRATION RECORD
             </span>
-            <span className="text-[11px] text-slate-400">Schema: mpai-dispute-pack-v1</span>
           </div>
-          <h2 className="text-xl font-bold text-white mt-1">Dispute Evidence & Arbitration Pack</h2>
-          <p className="text-xs text-slate-400 mt-0.5 max-w-2xl">
+          <h2 className="text-xl font-bold text-[#0F172A] mt-1">Dispute Evidence &amp; Arbitration Pack</h2>
+          <p className="text-xs text-[#475569] mt-0.5 max-w-2xl">
             Traceable engineering evidence record aggregating milestone criteria, GitHub commits, CI
             telemetry, Evidence Passport, immutable audit replay, advisory AI synthesis, and human
             approvals.
@@ -132,7 +131,7 @@ export function DisputeEvidencePackViewer({
               type="button"
               onClick={() => setShowGenerateForm(true)}
               disabled={loading}
-              className="px-3.5 py-1.5 bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white font-semibold text-xs rounded shadow"
+              className="px-4 py-2 bg-[#059669] hover:bg-[#047857] disabled:opacity-50 text-white font-semibold text-xs rounded-[10px] shadow-xs cursor-pointer"
             >
               Generate Dispute Evidence Pack
             </button>
@@ -144,7 +143,7 @@ export function DisputeEvidencePackViewer({
                 type="button"
                 onClick={handleVerify}
                 disabled={loading || verifying}
-                className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs font-semibold rounded border border-slate-700 text-slate-200 flex items-center gap-1.5"
+                className="px-3.5 py-2 bg-[#F8FAFC] hover:bg-[#F1F5F9] text-xs font-semibold rounded-[10px] border border-[#E2E8F0] text-[#0F172A] flex items-center gap-1.5 cursor-pointer"
               >
                 {verifying ? 'Verifying...' : 'Verify Cryptographic Integrity'}
               </button>
@@ -152,7 +151,7 @@ export function DisputeEvidencePackViewer({
                 type="button"
                 onClick={onExportPack}
                 disabled={loading}
-                className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold rounded text-white shadow"
+                className="px-3.5 py-2 bg-[#059669] hover:bg-[#047857] text-xs font-semibold rounded-[10px] text-white shadow-xs cursor-pointer"
               >
                 Export Portable JSON
               </button>
@@ -160,7 +159,7 @@ export function DisputeEvidencePackViewer({
                 type="button"
                 onClick={() => setShowGenerateForm(true)}
                 disabled={loading}
-                className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs font-medium rounded border border-slate-700 text-slate-300"
+                className="px-3.5 py-2 bg-[#F8FAFC] hover:bg-[#F1F5F9] text-xs font-medium rounded-[10px] border border-[#E2E8F0] text-[#334155] cursor-pointer"
               >
                 Re-generate Pack
               </button>
@@ -173,21 +172,21 @@ export function DisputeEvidencePackViewer({
       {showGenerateForm && (
         <form
           onSubmit={handleGenerateSubmit}
-          className="bg-slate-950 border border-slate-700 rounded-lg p-4 space-y-3"
+          className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-4 space-y-3"
         >
           <div className="flex justify-between items-center">
-            <h4 className="text-sm font-semibold text-white">
+            <h4 className="text-sm font-semibold text-[#0F172A]">
               Generate Tamper-Evident Dispute Pack
             </h4>
             <button
               type="button"
               onClick={() => setShowGenerateForm(false)}
-              className="text-xs text-slate-400 hover:text-white"
+              className="text-xs text-[#475569] hover:text-[#0F172A]"
             >
               Cancel
             </button>
           </div>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-[#475569]">
             This will compile all current records, compute non-circular SHA-256 digests, and anchor a
             new immutable audit record. This operation is strictly read-only regarding contract
             finances.
@@ -200,14 +199,14 @@ export function DisputeEvidencePackViewer({
               setDisputeReason(e.target.value);
               if (disputeReasonErr) setDisputeReasonErr(null);
             }}
-            className={`w-full bg-slate-900 border rounded px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none ${
+            className={`w-full bg-white border rounded-[8px] px-3 py-2 text-xs text-[#0F172A] placeholder-[#64748B] focus:outline-none ${
               disputeReasonErr || liveReasonErr
                 ? 'border-rose-500 ring-1 ring-rose-500/40'
-                : 'border-slate-700 focus:border-rose-500'
+                : 'border-[#E2E8F0] focus:border-[#059669]'
             }`}
           />
           {(disputeReasonErr || liveReasonErr) && (
-            <p className="text-[11px] font-semibold text-rose-400">
+            <p className="text-[11px] font-semibold text-rose-600">
               ⚠️ {disputeReasonErr || liveReasonErr}
             </p>
           )}
@@ -215,14 +214,14 @@ export function DisputeEvidencePackViewer({
             <button
               type="button"
               onClick={() => setShowGenerateForm(false)}
-              className="px-3 py-1 bg-slate-800 text-xs rounded text-slate-300"
+              className="px-3.5 py-1.5 bg-white border border-[#E2E8F0] text-xs rounded-[8px] text-[#334155] cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={loading || Boolean(liveReasonErr)}
-              className="px-4 py-1 bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-xs font-semibold rounded text-white"
+              className="px-4 py-1.5 bg-[#059669] hover:bg-[#047857] disabled:opacity-50 text-xs font-semibold rounded-[8px] text-white cursor-pointer"
             >
               {loading ? 'Assembling Records...' : 'Assemble & Cryptographically Anchor Pack'}
             </button>

@@ -415,9 +415,9 @@ export const DEFAULT_BRYNTUM_DEPENDENCIES: ContractScheduleDependency[] = [
 
 function formatUsdCents(cents: number | null | undefined): string {
   if (typeof cents !== 'number' || Number.isNaN(cents)) {
-    return '$0.00';
+    return '₹0.00';
   }
-  return '$' + (cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2 });
+  return '₹' + (cents / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 });
 }
 
 function normalizeDateStr(isoStr: string | null | undefined): string {
@@ -440,58 +440,77 @@ const GANTT_COLUMNS: GridColumnConfig[] = [
   {
     text: 'Health',
     field: 'scheduleHealth',
-    width: 125,
+    width: 130,
+    htmlEncode: false,
     renderer: (renderData: any) => {
       const record = renderData?.record;
       const h =
         record?.scheduleHealth ??
         (record?.get ? record.get('scheduleHealth') : 'ON_TRACK') ??
         'ON_TRACK';
-      const color =
+      const label =
         h === 'COMPLETED'
-          ? '#10b981'
+          ? 'Completed'
           : h === 'OVERDUE'
-            ? '#f43f5e'
-            : h === 'AT_RISK'
-              ? '#f59e0b'
-              : h === 'BLOCKED_BY_DEPENDENCY'
-                ? '#a855f7'
-                : '#3b82f6';
-      return `<span style="font-weight:700;color:${color};text-transform:uppercase;font-size:10px;">${h}</span>`;
+          ? 'Overdue'
+          : h === 'AT_RISK'
+          ? 'At Risk'
+          : h === 'BLOCKED_BY_DEPENDENCY'
+          ? 'Blocked'
+          : 'On Track';
+      const color =
+        h === 'COMPLETED' || h === 'ON_TRACK'
+          ? '#059669'
+          : h === 'OVERDUE'
+          ? '#dc2626'
+          : h === 'AT_RISK'
+          ? '#d97706'
+          : '#7c3aed';
+      const bg =
+        h === 'COMPLETED' || h === 'ON_TRACK'
+          ? '#ecfdf5'
+          : h === 'OVERDUE'
+          ? '#fef2f2'
+          : h === 'AT_RISK'
+          ? '#fffbeb'
+          : '#f5f3ff';
+      return `<span style="font-weight:600;color:${color};background:${bg};border:1px solid ${color}40;padding:2px 8px;border-radius:9999px;font-size:11px;">${label}</span>`;
     },
   },
   {
     text: 'Payment Status',
     field: 'paymentStatus',
     width: 130,
+    htmlEncode: false,
     renderer: (renderData: any) => {
       const record = renderData?.record;
       const ps =
         record?.paymentStatus ??
         (record?.get ? record.get('paymentStatus') : 'NOT_READY') ??
         'NOT_READY';
-      let color = '#94a3b8';
-      let bg = '#1e293b';
+      let color = '#334155';
+      let bg = '#F1F5F9';
       if (ps === 'CAPTURED' || ps === 'SIMULATED_CAPTURED') {
-        color = '#34d399';
-        bg = '#064e3b';
+        color = '#059669';
+        bg = '#ecfdf5';
       } else if (ps === 'AUTHORIZED' || ps === 'SIMULATED_AUTHORIZED') {
-        color = '#fbbf24';
-        bg = '#78350f';
+        color = '#b45309';
+        bg = '#fffbeb';
       } else if (ps === 'ORDER_CREATED') {
-        color = '#38bdf8';
-        bg = '#0c4a6e';
+        color = '#0369a1';
+        bg = '#f0f9ff';
       } else if (ps === 'REQUIRES_RECONCILIATION') {
-        color = '#f87171';
-        bg = '#7f1d1d';
+        color = '#dc2626';
+        bg = '#fef2f2';
       }
-      return `<span style="font-family:monospace;font-size:10px;font-weight:700;padding:2px 6px;border-radius:4px;color:${color};background:${bg};border:1px solid ${color}40;">${ps}</span>`;
+      return `<span style="font-family:monospace;font-size:11px;font-weight:600;padding:2px 8px;border-radius:6px;color:${color};background:${bg};border:1px solid ${color}35;">${ps}</span>`;
     },
   },
   {
     text: 'Budget',
     field: 'agreedAmountCents',
-    width: 100,
+    width: 110,
+    htmlEncode: false,
     renderer: (renderData: any) => {
       const record = renderData?.record;
       const cents =
@@ -499,13 +518,14 @@ const GANTT_COLUMNS: GridColumnConfig[] = [
         (record?.get ? record.get('agreedAmountCents') : 0) ??
         0;
       if (cents === 0) return `<span style="color:#64748b;font-family:monospace;">—</span>`;
-      return `<span style="font-family:monospace;font-weight:600;color:#e2e8f0;">${formatUsdCents(cents)}</span>`;
+      return `<span style="font-family:monospace;font-weight:700;color:#0F172A;">${formatUsdCents(cents)}</span>`;
     },
   },
   {
     text: 'Variance',
     field: 'baselineVarianceDays',
     width: 80,
+    htmlEncode: false,
     renderer: (renderData: any) => {
       const record = renderData?.record;
       const v =
@@ -513,9 +533,9 @@ const GANTT_COLUMNS: GridColumnConfig[] = [
         (record?.get ? record.get('baselineVarianceDays') : 0) ??
         0;
       if (v > 0) {
-        return `<span style="color:#f43f5e;font-weight:700;font-family:monospace;">+${v}d</span>`;
+        return `<span style="color:#dc2626;font-weight:700;font-family:monospace;">+${v}d</span>`;
       }
-      return `<span style="color:#64748b;font-family:monospace;">0d</span>`;
+      return `<span style="color:#334155;font-family:monospace;">0d</span>`;
     },
   },
 ];
@@ -685,14 +705,14 @@ export const BryntumGanttViewer: React.FC<BryntumGanttViewerProps> = ({
 
   return (
     <div className="space-y-2">
-      {/* Gantt Viewport Toolbar */}
+      {/* Gantt Viewport Toolbar (Light surface #F8FAFC, dark #0F172A text) */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-        <div className="flex items-center gap-1.5 text-xs text-slate-400">
-          <span className="font-mono text-[11px] text-slate-300">Timeline Controls:</span>
+        <div className="flex items-center gap-1.5 text-xs text-[#475569]">
+          <span className="font-mono text-xs text-[#0F172A] font-medium">Timeline Controls:</span>
           <button
             type="button"
             onClick={handleZoomIn}
-            className="px-2 py-1 rounded bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-800 text-[11px] font-mono transition"
+            className="px-2.5 py-1 rounded-[6px] bg-[#F8FAFC] hover:bg-[#F1F5F9] text-[#0F172A] border border-[#E2E8F0] text-xs font-mono transition cursor-pointer"
             title="Zoom In Timeline"
           >
             Zoom +
@@ -700,7 +720,7 @@ export const BryntumGanttViewer: React.FC<BryntumGanttViewerProps> = ({
           <button
             type="button"
             onClick={handleZoomOut}
-            className="px-2 py-1 rounded bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-800 text-[11px] font-mono transition"
+            className="px-2.5 py-1 rounded-[6px] bg-[#F8FAFC] hover:bg-[#F1F5F9] text-[#0F172A] border border-[#E2E8F0] text-xs font-mono transition cursor-pointer"
             title="Zoom Out Timeline"
           >
             Zoom -
@@ -708,16 +728,16 @@ export const BryntumGanttViewer: React.FC<BryntumGanttViewerProps> = ({
           <button
             type="button"
             onClick={handleZoomToFit}
-            className="px-2 py-1 rounded bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-800 text-[11px] font-mono transition"
+            className="px-2.5 py-1 rounded-[6px] bg-[#F8FAFC] hover:bg-[#F1F5F9] text-[#0F172A] border border-[#E2E8F0] text-xs font-mono transition cursor-pointer"
             title="Fit Entire Timeline to Width"
           >
             Fit Timeline
           </button>
-          <span className="text-slate-600">|</span>
+          <span className="text-[#CBD5E1]">|</span>
           <button
             type="button"
             onClick={handleExpandAll}
-            className="px-2 py-1 rounded bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-800 text-[11px] font-mono transition"
+            className="px-2.5 py-1 rounded-[6px] bg-[#F8FAFC] hover:bg-[#F1F5F9] text-[#0F172A] border border-[#E2E8F0] text-xs font-mono transition cursor-pointer"
             title="Expand All Milestone Execution Tasks"
           >
             Expand Tasks
@@ -725,16 +745,16 @@ export const BryntumGanttViewer: React.FC<BryntumGanttViewerProps> = ({
           <button
             type="button"
             onClick={handleCollapseAll}
-            className="px-2 py-1 rounded bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-800 text-[11px] font-mono transition"
+            className="px-2.5 py-1 rounded-[6px] bg-[#F8FAFC] hover:bg-[#F1F5F9] text-[#0F172A] border border-[#E2E8F0] text-xs font-mono transition cursor-pointer"
             title="Collapse Execution Tasks to Milestone Level"
           >
             Collapse
           </button>
         </div>
 
-        <div className="flex items-center gap-2 text-[11px] font-mono text-slate-400">
+        <div className="flex items-center gap-3 text-xs font-mono text-[#334155]">
           <span className="inline-flex items-center gap-1">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block" /> Completed
+            <span className="w-2.5 h-2.5 rounded-full bg-[#059669] inline-block" /> Completed
           </span>
           <span className="inline-flex items-center gap-1">
             <span className="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block" /> At Risk
@@ -750,7 +770,7 @@ export const BryntumGanttViewer: React.FC<BryntumGanttViewerProps> = ({
 
       {/* Main Bryntum Gantt Root */}
       <div
-        className="bryntum-gantt-root rounded-lg border border-slate-800 overflow-hidden bg-slate-950 shadow-2xl"
+        className="bryntum-gantt-root rounded-xl border border-[#E2E8F0] overflow-hidden bg-white"
         style={{ height, width: '100%' }}
       >
         <BryntumGantt

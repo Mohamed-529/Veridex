@@ -155,7 +155,7 @@ const VETTED_DEVELOPERS: DeveloperProfile[] = [
   },
 ];
 
-type IntakeOptionTab = 'IDEA' | 'FILE' | 'LINKS';
+type IntakeOptionTab = 'IDEA' | 'FILE';
 
 export function MarketplacePage({
   token,
@@ -207,6 +207,12 @@ export function MarketplacePage({
   const [isGenerating, setIsGenerating] = useState(false);
   const [generatedSpec, setGeneratedSpec] = useState<GeneratedSpec | null>(null);
   const [specInputError, setSpecInputError] = useState<string | null>(null);
+  const [pendingScopeSuggestion, setPendingScopeSuggestion] = useState<{
+    originalPrompt: string;
+    detectedUrls: string[];
+    missingLayers: string[];
+    suggestedFullPrompt: string;
+  } | null>(null);
 
   // Developer Directory Selection & Confirmation Lock
   const [hasPickedDeveloper, setHasPickedDeveloper] = useState(false);
@@ -328,12 +334,7 @@ export function MarketplacePage({
   const isStep1InputReady =
     intakeTab === 'IDEA'
       ? !promptValidationErr
-      : intakeTab === 'FILE'
-      ? Boolean(uploadedFileName)
-      : Boolean(figmaUrl.trim() || referenceWebsiteUrl.trim() || githubRepoUrl.trim()) &&
-        !figmaUrlErr &&
-        !refUrlErr &&
-        !ghUrlErr;
+      : Boolean(uploadedFileName);
 
   const handleFileChange = async (file: File) => {
     setUploadedFileName(file.name);
@@ -384,134 +385,41 @@ export function MarketplacePage({
     });
   };
 
-  // AI Requirement Engineering Generation (Strictly reflects Client input across all 3 options: IDEA, FILE, LINKS — zero unrequested filler)
-  const handleGenerateSpec = () => {
-    if (!isStep1InputReady) {
-      setSpecInputError(
-        intakeTab === 'IDEA'
-          ? promptValidationErr
-          : intakeTab === 'FILE'
-          ? 'Please select a specification file (.md, .txt, .json, .yaml, .pdf) first.'
-          : figmaUrlErr || refUrlErr || ghUrlErr || 'Please enter at least one valid HTTPS link.'
-      );
-      return;
-    }
-    setSpecInputError(null);
+  // Build final spec from a confirmed requirement text (detecting any embedded links automatically)
+  const buildSpecFromConfirmedText = (rawSourceText: string, overrideTitle?: string) => {
     setIsGenerating(true);
-
+    setPendingScopeSuggestion(null);
     setTimeout(() => {
-      let formattedTitle = '';
-      let clientExactSummary = '';
-      let requirementSourceForMilestones = '';
+      const cleanText = rawSourceText.trim();
+      const detectedLinks = cleanText.match(/https?:\/\/[^\s,)]+/gi) ?? [];
+      const firstClause = cleanText
+        .replace(/https?:\/\/[^\s,)]+/gi, '')
+        .split(/[.!?\r\n,;]/)[0]
+        .replace(/^(build|create|develop|design|make)\s+(an?\s+|the\s+)?/i, '')
+        .trim();
 
-      if (intakeTab === 'IDEA') {
-        const cleanIdea = promptInput.trim();
-        const firstClause = cleanIdea
-          .split(/[.!?\r\n,;]/)[0]
-          .replace(/^(build|create|develop|design|make)\s+(an?\s+|the\s+)?/i, '')
-          .trim();
-        formattedTitle =
-          firstClause.length >= 4
-            ? firstClause.charAt(0).toUpperCase() + firstClause.slice(1)
-            : cleanIdea.slice(0, 60);
-        clientExactSummary = cleanIdea;
-        requirementSourceForMilestones = cleanIdea;
-      } else if (intakeTab === 'FILE') {
-        const rawText = (uploadedFileText || '').trim();
-        const baseFileTitle = (uploadedFileName || 'Project Spec')
-          .replace(/\.[^/.]+$/, '')
-          .replace(/[-_]+/g, ' ')
-          .trim();
+      let formattedTitle =
+        overrideTitle ||
+        (firstClause.length >= 4
+          ? firstClause.charAt(0).toUpperCase() + firstClause.slice(1)
+          : 'Software Milestone Contract');
 
-        if (rawText.startsWith('{')) {
-          try {
-            const parsedJson = JSON.parse(rawText);
-            formattedTitle =
-              parsedJson.title ||
-              parsedJson.info?.title ||
-              parsedJson.name ||
-              baseFileTitle;
-            clientExactSummary =
-              parsedJson.description ||
-              parsedJson.info?.description ||
-              parsedJson.summary ||
-              (Array.isArray(parsedJson.requirements)
-                ? parsedJson.requirements.join('. ')
-                : rawText.slice(0, 280));
-            requirementSourceForMilestones = `${formattedTitle}. ${clientExactSummary}`;
-          } catch {
-            formattedTitle = baseFileTitle;
-            clientExactSummary = rawText.slice(0, 280) || baseFileTitle;
-            requirementSourceForMilestones = rawText || baseFileTitle;
-          }
-        } else {
-          const lines = rawText
-            .split(/\r?\n/)
-            .map((l) => l.trim())
-            .filter(Boolean);
-          const headingLine = lines.find((l) => l.startsWith('#'))?.replace(/^#+\s*/, '');
-          formattedTitle =
-            headingLine ||
-            (baseFileTitle.charAt(0).toUpperCase() + baseFileTitle.slice(1));
-          const bodyLines = lines
-            .filter((l) => !l.startsWith('#'))
-            .map((l) => l.replace(/^[-*•]\s*/, ''))
-            .join(' · ');
-          clientExactSummary = bodyLines.slice(0, 300) || formattedTitle;
-          requirementSourceForMilestones = rawText || formattedTitle;
+      if (formattedTitle.length < 4 && detectedLinks[0]) {
+        try {
+          const u = new URL(detectedLinks[0]);
+          const slug = u.pathname.split('/').filter(Boolean).pop() || u.hostname;
+          formattedTitle = slug.replace(/[-_]+/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
+        } catch {
+          // keep fallback
         }
-      } else {
-        // LINKS tab: derive project title, summary, and milestones strictly from the pasted URLs
-        const fUrl = figmaUrl.trim();
-        const rUrl = referenceWebsiteUrl.trim();
-        const gUrl = githubRepoUrl.trim();
-
-        const extractSlugName = (urlStr: string): string => {
-          try {
-            const u = new URL(urlStr);
-            const parts = u.pathname.split('/').filter(Boolean);
-            const last = parts[parts.length - 1] || u.hostname.replace(/^www\./, '');
-            return last.replace(/\.git$/i, '').replace(/[-_]+/g, ' ').trim();
-          } catch {
-            return urlStr;
-          }
-        };
-
-        const primaryUrl = gUrl || fUrl || rUrl;
-        const slugTitle = extractSlugName(primaryUrl);
-        formattedTitle =
-          slugTitle.length >= 3
-            ? slugTitle.charAt(0).toUpperCase() + slugTitle.slice(1)
-            : 'Linked Software Build';
-
-        const linkDescriptions: string[] = [];
-        const milestoneHints: string[] = [];
-
-        if (fUrl) {
-          linkDescriptions.push(`Figma UI design (${fUrl})`);
-          milestoneHints.push(`Implement responsive Frontend UI screens from Figma design (${extractSlugName(fUrl)})`);
-        }
-        if (rUrl) {
-          linkDescriptions.push(`Reference web specification (${rUrl})`);
-          milestoneHints.push(`Implement core application workflow matching reference specification (${extractSlugName(rUrl)})`);
-        }
-        if (gUrl) {
-          linkDescriptions.push(`GitHub repository target (${gUrl})`);
-          milestoneHints.push(`Implement backend API & repository deliverables for ${extractSlugName(gUrl)}`);
-        }
-
-        clientExactSummary = linkDescriptions.join(' · ');
-        requirementSourceForMilestones = milestoneHints.join('. ');
       }
 
-      const generatedMilestones = generateFunctionalMilestonesForPrompt(
-        requirementSourceForMilestones
-      );
+      const generatedMilestones = generateFunctionalMilestonesForPrompt(cleanText);
       const totalUsd = generatedMilestones.reduce((s, m) => s + m.agreedAmountUsd, 0);
 
       setGeneratedSpec({
         title: formattedTitle,
-        summary: clientExactSummary,
+        summary: cleanText,
         techStack: ['React', 'TypeScript', 'FastAPI', 'SQLite'],
         baseTotalUsd: totalUsd,
         estimatedTotalUsd: totalUsd,
@@ -529,7 +437,60 @@ export function MarketplacePage({
         })),
       });
       setIsGenerating(false);
-    }, 450);
+    }, 300);
+  };
+
+  // AI Requirement Engineering Generation (Detects pasted links inside text, checks if scope is partial, and asks client confirmation before fixing milestones & budget)
+  const handleGenerateSpec = () => {
+    if (!isStep1InputReady) {
+      setSpecInputError(
+        intakeTab === 'IDEA'
+          ? promptValidationErr
+          : 'Please select a specification file (.md, .txt, .json, .yaml, .pdf) first.'
+      );
+      return;
+    }
+    setSpecInputError(null);
+
+    if (intakeTab === 'FILE') {
+      const rawText = (uploadedFileText || uploadedFileName || 'Project Spec').trim();
+      const baseFileTitle = (uploadedFileName || 'Project Spec')
+        .replace(/\.[^/.]+$/, '')
+        .replace(/[-_]+/g, ' ')
+        .trim();
+      buildSpecFromConfirmedText(rawText, baseFileTitle.charAt(0).toUpperCase() + baseFileTitle.slice(1));
+      return;
+    }
+
+    const cleanIdea = promptInput.trim();
+    const detectedUrls = cleanIdea.match(/https?:\/\/[^\s,)]+/gi) ?? [];
+    const lower = cleanIdea.toLowerCase();
+
+    const hasUi = /\b(ui|ux|frontend|front-end|react|screen|page|dashboard|form|button|design|css|html|mobile|figma)\b/.test(lower);
+    const hasBackend = /\b(api|backend|back-end|server|endpoint|route|rest|fastapi|express|node|auth|login|payment|webhook)\b/.test(lower);
+    const hasDbOrTest = /\b(db|database|sql|sqlite|postgres|mongo|schema|table|test|ci|security|deploy)\b/.test(lower);
+
+    const missingLayers: string[] = [];
+    if (!hasUi) missingLayers.push('Responsive Frontend UI screens & interactive user flows');
+    if (!hasBackend) missingLayers.push('Backend REST API endpoints, business validation & auth logic');
+    if (!hasDbOrTest) missingLayers.push('Persistent database storage, automated CI tests & security checks');
+
+    // If requirements are brief or missing standard functional layers, ask the Client to confirm whether to include default layers or keep their exact input
+    if (missingLayers.length > 0 && cleanIdea.length < 180) {
+      const linkNote =
+        detectedUrls.length > 0
+          ? ` (Verified Reference Links: ${detectedUrls.join(', ')})`
+          : '';
+      setPendingScopeSuggestion({
+        originalPrompt: cleanIdea,
+        detectedUrls,
+        missingLayers,
+        suggestedFullPrompt: `${cleanIdea}${linkNote}. Include: ${missingLayers.join('; ')}.`,
+      });
+      return;
+    }
+
+    buildSpecFromConfirmedText(cleanIdea);
   };
 
   // Finalize Existing Unassigned Contract OR Deploy New Contract (with optional "Assign Later")
@@ -864,12 +825,11 @@ export function MarketplacePage({
                         Define software scope
                       </h2>
 
-                      {/* 3 Clean Client Requirement Options (Zero emojis, 8px control radius) */}
+                      {/* 2 Clean Client Requirement Options (Paste Links removed — links can be pasted directly inside Describe Idea) */}
                       <div className="inline-flex p-1 rounded-[10px] bg-[#f4f4f5] border border-[#171717]/[0.08]">
                         {[
-                          { id: 'IDEA' as const, label: 'Describe Idea' },
+                          { id: 'IDEA' as const, label: 'Describe Idea (or Paste Links)' },
                           { id: 'FILE' as const, label: 'Upload PRD / File' },
-                          { id: 'LINKS' as const, label: 'Paste Links' },
                         ].map((opt) => (
                           <button
                             key={opt.id}
@@ -877,6 +837,7 @@ export function MarketplacePage({
                             onClick={() => {
                               setIntakeTab(opt.id);
                               setSpecInputError(null);
+                              setPendingScopeSuggestion(null);
                             }}
                             className={`px-3.5 py-1.5 rounded-[8px] text-xs font-medium transition-colors cursor-pointer ${
                               intakeTab === opt.id
@@ -958,8 +919,9 @@ export function MarketplacePage({
                           onChange={(e) => {
                             setPromptInput(e.target.value);
                             if (specInputError) setSpecInputError(null);
+                            if (pendingScopeSuggestion) setPendingScopeSuggestion(null);
                           }}
-                          placeholder="Describe the application or feature you want built (min 15 characters, 3+ real words)..."
+                          placeholder="Describe the application or feature you want built (you can also paste any Figma, GitHub, or reference links directly here)..."
                           className={`w-full p-4 rounded-2xl border bg-[#fdfdfc] text-xs sm:text-sm outline-none transition ${
                             promptInput.trim().length > 0 && promptValidationErr
                               ? 'border-[#dc2626] ring-2 ring-[#dc2626]/20'
@@ -989,8 +951,7 @@ export function MarketplacePage({
                             if (f) void handleFileChange(f);
                           }}
                         />
-                        <div className="text-2xl">📄</div>
-                        <div className="text-xs font-bold text-[#0b1f17]">
+                        <div className="text-xs font-medium text-[#171717]">
                           {uploadedFileName
                             ? `Loaded Spec: ${uploadedFileName}`
                             : 'Click to upload PRD / OpenAPI (.md, .txt, .json, .yaml, .pdf)'}
@@ -998,49 +959,60 @@ export function MarketplacePage({
                       </div>
                     )}
 
-                    {intakeTab === 'LINKS' && (
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <div>
-                          <input
-                            type="url"
-                            value={figmaUrl}
-                            onChange={(e) => setFigmaUrl(e.target.value)}
-                            placeholder="Figma URL (https://figma.com/...)"
-                            className={`w-full p-3 rounded-xl border bg-[#fdfdfc] text-xs outline-none ${
-                              figmaUrlErr ? 'border-[#dc2626]' : 'border-[rgba(11,31,23,0.12)] focus:border-[#0b1f17]'
-                            }`}
-                          />
-                          {figmaUrlErr && (
-                            <p className="text-[11px] font-semibold text-[#dc2626] pt-1">⚠️ {figmaUrlErr}</p>
-                          )}
+                    {/* CLIENT SCOPE CONFIRMATION CARD (When requirements are partial or contain links) */}
+                    {pendingScopeSuggestion && (
+                      <div className="p-5 rounded-2xl bg-[#f0fdf4] border border-[#059669]/30 space-y-3.5 text-xs">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-medium text-[#065F46] text-sm">
+                            Confirm Project Requirements Before Fixing Budget &amp; Milestones
+                          </span>
+                          <span className="px-2.5 py-0.5 rounded-[6px] bg-white border border-[#059669]/30 text-[#059669] font-mono">
+                            Client Confirmation Required
+                          </span>
                         </div>
-                        <div>
-                          <input
-                            type="url"
-                            value={referenceWebsiteUrl}
-                            onChange={(e) => setReferenceWebsiteUrl(e.target.value)}
-                            placeholder="Reference URL (https://...)"
-                            className={`w-full p-3 rounded-xl border bg-[#fdfdfc] text-xs outline-none ${
-                              refUrlErr ? 'border-[#dc2626]' : 'border-[rgba(11,31,23,0.12)] focus:border-[#0b1f17]'
-                            }`}
-                          />
-                          {refUrlErr && (
-                            <p className="text-[11px] font-semibold text-[#dc2626] pt-1">⚠️ {refUrlErr}</p>
-                          )}
+
+                        {pendingScopeSuggestion.detectedUrls.length > 0 && (
+                          <div className="p-3 rounded-[10px] bg-white border border-[#059669]/20 space-y-1">
+                            <div className="font-medium text-[#0F172A]">
+                              Detected Reference Links in Your Input:
+                            </div>
+                            <div className="font-mono text-[#059669] break-all">
+                              {pendingScopeSuggestion.detectedUrls.join(' · ')}
+                            </div>
+                          </div>
+                        )}
+
+                        <div className="space-y-1.5">
+                          <p className="text-[#334155]">
+                            Your input is brief. Would you like to include recommended default engineering layers so your contract is complete, or proceed strictly with your exact text only?
+                          </p>
+                          <ul className="pl-4 list-disc text-[#0F172A] space-y-1">
+                            {pendingScopeSuggestion.missingLayers.map((layer) => (
+                              <li key={layer}>{layer}</li>
+                            ))}
+                          </ul>
                         </div>
-                        <div>
-                          <input
-                            type="url"
-                            value={githubRepoUrl}
-                            onChange={(e) => setGithubRepoUrl(e.target.value)}
-                            placeholder="GitHub Repo URL (https://github.com/...)"
-                            className={`w-full p-3 rounded-xl border bg-[#fdfdfc] text-xs outline-none ${
-                              ghUrlErr ? 'border-[#dc2626]' : 'border-[rgba(11,31,23,0.12)] focus:border-[#0b1f17]'
-                            }`}
-                          />
-                          {ghUrlErr && (
-                            <p className="text-[11px] font-semibold text-[#dc2626] pt-1">⚠️ {ghUrlErr}</p>
-                          )}
+
+                        <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPromptInput(pendingScopeSuggestion.suggestedFullPrompt);
+                              buildSpecFromConfirmedText(pendingScopeSuggestion.suggestedFullPrompt);
+                            }}
+                            className="px-4 py-2 rounded-[10px] bg-[#059669] hover:bg-[#047857] text-white font-medium cursor-pointer"
+                          >
+                            ✓ Confirm with Recommended Default Layers &amp; Fix Budget
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              buildSpecFromConfirmedText(pendingScopeSuggestion.originalPrompt)
+                            }
+                            className="px-4 py-2 rounded-[10px] bg-white hover:bg-[#f4f4f5] border border-[#171717]/15 text-[#171717] font-medium cursor-pointer"
+                          >
+                            Use My Exact Input Only &amp; Fix Budget
+                          </button>
                         </div>
                       </div>
                     )}

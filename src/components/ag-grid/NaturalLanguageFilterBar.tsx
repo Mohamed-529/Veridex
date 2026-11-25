@@ -174,21 +174,21 @@ export function NaturalLanguageFilterBar({
             value={queryInput}
             onChange={(e) => setQueryInput(e.target.value)}
             placeholder="Natural language investigation query (e.g., 'Show evidence requiring human review', 'Find high-risk milestone submissions')..."
-            className="w-full px-3 py-1.5 rounded bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 font-sans"
+            className="w-full px-3 py-1.5 rounded-[8px] bg-[#F1F5F9] border border-[#E2E8F0] text-xs text-[#0F172A] placeholder-[#64748B] focus:outline-none focus:border-[#059669] font-sans"
           />
         </div>
         <button
           type="submit"
           disabled={!queryInput.trim()}
-          className="px-3 py-1.5 rounded bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-xs font-semibold text-white flex items-center gap-1.5 transition"
+          className="px-3.5 py-1.5 rounded-[8px] bg-[#059669] hover:bg-[#047857] disabled:opacity-40 text-xs font-semibold text-white flex items-center gap-1.5 transition cursor-pointer"
         >
-          <span>✨</span> Interpret Query
+          <span>Interpret Query</span>
         </button>
         {(appliedBadge || queryInput || activeInstructions.length > 0) && (
           <button
             type="button"
             onClick={handleClear}
-            className="px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 border border-slate-700"
+            className="px-3 py-1.5 rounded-[8px] bg-[#F1F5F9] hover:bg-[#E2E8F0] text-xs text-[#334155] border border-[#E2E8F0] cursor-pointer"
           >
             Reset
           </button>
@@ -197,7 +197,7 @@ export function NaturalLanguageFilterBar({
 
       {/* Preset Query Chips */}
       <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-        <span className="text-slate-500 font-mono">Suggested:</span>
+        <span className="text-[#64748B] font-mono">Suggested:</span>
         {presets.map((p, idx) => (
           <button
             key={idx}
@@ -208,7 +208,7 @@ export function NaturalLanguageFilterBar({
               setActivePlan(plan);
               setShowPlanModal(true);
             }}
-            className="px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 text-[10px] transition"
+            className="px-2.5 py-1 rounded-[6px] bg-[#F8FAFC] hover:bg-[#F1F5F9] text-[#334155] border border-[#E2E8F0] text-[11px] transition cursor-pointer"
           >
             {p}
           </button>
@@ -218,18 +218,18 @@ export function NaturalLanguageFilterBar({
       {/* Active Filter Pills with 1-Click Removal */}
       {activeInstructions.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5 pt-1">
-          <span className="text-[10px] font-mono text-slate-400">Active Rules:</span>
+          <span className="text-[10px] font-mono text-[#64748B]">Active Rules:</span>
           {activeInstructions.map((inst) => (
             <span
               key={inst.column}
-              className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-indigo-950/80 border border-indigo-700/60 text-indigo-200 text-[11px] font-mono shadow-sm"
+              className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[#059669] text-[11px] font-mono"
             >
-              <span className="font-semibold text-indigo-300">{inst.columnLabel}:</span>
+              <span className="font-semibold">{inst.columnLabel}:</span>
               <span>{inst.operator === 'IN' ? `[${inst.value}]` : String(inst.value)}</span>
               <button
                 type="button"
                 onClick={() => handleRemoveInstruction(inst.column)}
-                className="text-slate-400 hover:text-rose-400 font-bold ml-1 transition"
+                className="text-[#64748B] hover:text-rose-600 font-bold ml-1 transition"
                 title={`Remove ${inst.columnLabel} filter`}
                 aria-label={`Remove ${inst.columnLabel} filter`}
               >
@@ -240,7 +240,7 @@ export function NaturalLanguageFilterBar({
           <button
             type="button"
             onClick={handleClear}
-            className="text-[10px] font-mono text-slate-400 hover:text-white underline ml-1"
+            className="text-[10px] font-mono text-[#64748B] hover:text-[#0F172A] underline ml-1"
           >
             Clear all
           </button>

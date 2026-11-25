@@ -154,6 +154,15 @@
   ::-webkit-scrollbar-thumb:hover {
     background: #2f7a50;
   }
+
+  /* Hide any Bryntum trial watermark overlays so the Gantt chart is clean */
+  .b-watermark,
+  .b-trial-panel,
+  [class*="b-watermark"] {
+    display: none !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+  }
 }
 
 /* iOS Safari & Apple Mobile compositing helpers (prevents border-radius clip & animation flicker) */

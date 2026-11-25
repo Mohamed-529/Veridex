@@ -34,18 +34,18 @@ export function IntelligencePage({
 }: IntelligencePageProps) {
   return (
     <div className="space-y-6 font-sans">
-      {/* Crisp Project-Focused Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-800 pb-4">
+      {/* Crisp Project-Focused Header (Bold Dark Slate #0F172A on Light Surface) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#E2E8F0] pb-4">
         <div>
           <div className="flex items-center gap-2.5">
-            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-950/80 text-amber-300 border border-amber-800/80 font-mono">
+            <span className="px-2.5 py-0.5 rounded-[6px] text-xs font-medium bg-[#F1F5F9] text-[#059669] border border-[#E2E8F0] font-mono">
               PROJECT LEDGER
             </span>
-            <h1 className="text-xl font-bold text-white tracking-tight">
+            <h1 className="text-2xl font-bold text-[#0F172A] tracking-tight">
               Financial Decision Ledger
             </h1>
           </div>
-          <p className="text-xs text-zinc-400 mt-1">
+          <p className="text-xs text-[#475569] mt-1">
             Milestone budgets, AI permitted caps, approvals, and settlement status for your project.
           </p>
         </div>
@@ -55,7 +55,7 @@ export function IntelligencePage({
             <button
               type="button"
               onClick={onBackToContracts}
-              className="px-3.5 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-semibold text-zinc-200 transition cursor-pointer"
+              className="px-3.5 py-2 rounded-[10px] bg-white hover:bg-[#F8FAFC] border border-[#E2E8F0] text-xs font-medium text-[#0F172A] transition-colors cursor-pointer"
             >
               &larr; Back to Contracts
             </button>
@@ -64,7 +64,7 @@ export function IntelligencePage({
             <button
               type="button"
               onClick={onOpenReviews}
-              className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-zinc-950 transition cursor-pointer"
+              className="px-4 py-2 rounded-[10px] bg-[#059669] hover:bg-[#047857] text-xs font-medium text-white transition-colors cursor-pointer"
             >
               Open Escrow &amp; Payouts &rarr;
             </button>
@@ -73,7 +73,7 @@ export function IntelligencePage({
       </div>
 
       {/* Primary AG Grid Table Component */}
-      <div className="rounded-2xl border border-zinc-800 bg-zinc-950 overflow-hidden shadow-xl">
+      <div className="rounded-2xl border border-[#E2E8F0] bg-white overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
         <MilestoneIntelligenceGrid
           ledgerRows={ledgerRows}
           token={token}

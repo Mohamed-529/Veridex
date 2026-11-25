@@ -101,6 +101,7 @@ export function upsertDeveloperProfile(profile: DeveloperShowcaseProfile): Devel
       : [profile, ...all];
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    void import('./cloudSyncAndResilience.ts').then((m) => m.pushKeyToCloudSync(STORAGE_KEY, next));
   } catch {
     // Ignore storage quota errors
   }
@@ -152,6 +153,7 @@ export function saveUserFullProfile(profile: UserFullProfile): UserFullProfile {
     const map: Record<string, UserFullProfile> = raw ? JSON.parse(raw) : {};
     map[profile.userId] = profile;
     window.localStorage.setItem(USER_PROFILES_KEY, JSON.stringify(map));
+    void import('./cloudSyncAndResilience.ts').then((m) => m.pushKeyToCloudSync(USER_PROFILES_KEY, map));
   } catch {
     // Ignore quota errors
   }

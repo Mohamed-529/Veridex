@@ -6,6 +6,7 @@ import type {
   PayPalTransactionRecord,
 } from '../types/domain.ts';
 import type { MilestoneDeliveryMode } from './inputValidation.ts';
+import { pushKeyToCloudSync } from './cloudSyncAndResilience.ts';
 
 const CONTRACTS_KEY = 'veridex_custom_contracts_v1';
 const MILESTONE_STATE_KEY = 'veridex_milestone_workflow_v1';
@@ -123,6 +124,7 @@ function writeJson<T>(key: string, value: T): void {
   try {
     if (typeof window === 'undefined') return;
     window.localStorage.setItem(key, JSON.stringify(value));
+    void pushKeyToCloudSync(key, value);
   } catch {
     // Ignore storage quota errors
   }

@@ -2,6 +2,12 @@ import type {
   DeepCodeFinding,
   DeepCodeInspectionReport,
 } from './localWorkflowStore.ts';
+import {
+  checkRateLimit,
+  getCachedCommitAudit,
+  setCachedCommitAudit,
+  withCircuitBreaker,
+} from './cloudSyncAndResilience.ts';
 
 const GENERIC_STOP_WORDS = new Set([
   'the', 'and', 'for', 'with', 'from', 'that', 'this', 'build', 'create', 'develop',
@@ -136,6 +142,24 @@ export async function runStrictDeepCodeVerification(params: {
   milestoneTitle: string;
   milestoneDescription: string;
 }): Promise<DeepCodeInspectionReport> {
+  // 1. Check Commit SHA Audit Cache first (Instant reload & GitHub API rate-limit guard)
+  const cachedReport = getCachedCommitAudit(
+    params.repoUrl,
+    params.commitSha,
+    params.contractTitle
+  );
+  if (cachedReport) {
+    return cachedReport;
+  }
+
+  // 2. Enforce Sliding-Window Rate Limit (max 8 deep evaluations per 30s)
+  const rl = checkRateLimit('ai_deep_evaluation', 8, 30_000);
+  if (!rl.allowed) {
+    throw new Error(
+      `Rate limit exceeded for AI evaluation. Please wait ${rl.retryAfterSec}s before running another repository scan.`
+    );
+  }
+
   const nowIso = new Date().toISOString();
   const ghMatch = params.repoUrl.trim().match(/github\.com\/([^/\s]+)\/([^/\s#?]+)/i);
   const repoOwner = ghMatch?.[1] ?? 'unknown';
@@ -613,7 +637,7 @@ export async function runStrictDeepCodeVerification(params: {
   const passedZeroTolerance = findings.length === 0 && missingConcepts.length === 0;
   const completenessPct = passedZeroTolerance ? 100 : Math.min(99, rawPct);
 
-  return {
+  const finalReport: DeepCodeInspectionReport = {
     repoOwner,
     repoName,
     branch,
@@ -628,4 +652,16 @@ export async function runStrictDeepCodeVerification(params: {
     findings,
     inspectedAt: nowIso,
   };
+
+  // Cache by (repoUrl, commitSha, contractTitle) via Circuit Breaker protection
+  await withCircuitBreaker(
+    'github_commit_cache',
+    async () => {
+      setCachedCommitAudit(params.repoUrl, params.commitSha, params.contractTitle, finalReport);
+      return finalReport;
+    },
+    () => finalReport
+  );
+
+  return finalReport;
 }

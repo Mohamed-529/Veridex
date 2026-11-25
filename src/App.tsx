@@ -126,6 +126,7 @@ import {
 } from './utils/localWorkflowStore.ts';
 import { runStrictDeepCodeVerification } from './utils/deepCodeVerifier.ts';
 import { ProjectLiveChatModal } from './components/chat/ProjectLiveChatModal.tsx';
+import { hydrateCrossDeviceWorkspace } from './utils/cloudSyncAndResilience.ts';
 
 function computeDeterministicHexDigest(input: string): string {
   let h1 = 0x811c9dc5;
@@ -704,6 +705,16 @@ function AppContent() {
       });
     }
   }, [token, currentUser, selectedContractId, selectedMilestoneId]);
+
+  // Cross-device cloud hydration so accounts/profiles/contracts sync across Phone & Laptop
+  useEffect(() => {
+    void hydrateCrossDeviceWorkspace().then(() => {
+      const localList = getLocalContracts();
+      if (localList.length > 0) {
+        setContracts((prev) => (prev.length === 0 ? localList : prev));
+      }
+    });
+  }, [currentPath, currentUser?.id]);
 
   // Show the full-screen 4-direction flying Veridex Eagle briefly during page loads
   const [isPageTransitioning, setIsPageTransitioning] = useState(false);

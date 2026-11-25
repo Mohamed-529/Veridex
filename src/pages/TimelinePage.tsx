@@ -156,19 +156,19 @@ export function TimelinePage({
   };
 
   return (
-    <div className="space-y-6 font-sans">
-      {/* Crisp Header with Project Navigation */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-800 pb-4">
+    <div className="space-y-6 font-sans text-[#0F172A]">
+      {/* Crisp Header with Project Navigation (Bold Dark Slate #0F172A on Light Surface) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#E2E8F0] pb-4">
         <div>
           <div className="flex items-center gap-2.5">
-            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-teal-950/80 text-teal-300 border border-teal-800/80 font-mono">
+            <span className="px-2.5 py-0.5 rounded-[6px] text-xs font-medium bg-[#F1F5F9] text-[#059669] border border-[#E2E8F0] font-mono">
               PROJECT SCHEDULE
             </span>
-            <h1 className="text-xl font-bold text-white tracking-tight">
+            <h1 className="text-2xl font-bold text-[#0F172A] tracking-tight">
               {effectiveScheduleData?.contractTitle ?? 'Contract Delivery Timeline'}
             </h1>
           </div>
-          <p className="text-xs text-zinc-400 mt-1">
+          <p className="text-xs text-[#475569] mt-1">
             Milestone deadlines, dependencies, and delivery progress for your active contract.
           </p>
         </div>
@@ -178,7 +178,7 @@ export function TimelinePage({
             <button
               type="button"
               onClick={onBackToContracts}
-              className="px-3.5 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-semibold text-zinc-200 transition cursor-pointer"
+              className="px-3.5 py-2 rounded-[10px] bg-white hover:bg-[#F8FAFC] border border-[#E2E8F0] text-xs font-medium text-[#0F172A] transition cursor-pointer"
             >
               &larr; Back to Contracts
             </button>
@@ -187,7 +187,7 @@ export function TimelinePage({
             <button
               type="button"
               onClick={onNavigateToReviews}
-              className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-zinc-950 transition cursor-pointer"
+              className="px-4 py-2 rounded-[10px] bg-[#059669] hover:bg-[#047857] text-xs font-medium text-white transition cursor-pointer"
             >
               Open Escrow &amp; Payouts &rarr;
             </button>
@@ -195,18 +195,18 @@ export function TimelinePage({
         </div>
       </div>
 
-      {/* Filter Tabs & Timeline KPIs */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-zinc-950 border border-zinc-800 px-4 py-2.5 rounded-xl">
+      {/* Filter Tabs & Timeline KPIs (Light Toolbar #F8FAFC background, #0F172A text, #059669 active tab) */}
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-[#F8FAFC] border border-[#E2E8F0] px-4 py-3 rounded-xl">
         <div className="flex items-center gap-1.5 text-xs">
-          <span className="text-zinc-500 font-mono text-[11px] mr-1">Filter View:</span>
+          <span className="text-[#475569] font-mono text-xs mr-1">Filter View:</span>
           {(['ALL', 'CRITICAL', 'AT_RISK', 'BLOCKED'] as const).map((mode) => (
             <button
               key={mode}
               onClick={() => setFilterMode(mode)}
-              className={`px-2.5 py-1 rounded-lg text-xs font-medium transition ${
+              className={`px-3 py-1.5 rounded-[8px] text-xs font-medium transition cursor-pointer ${
                 filterMode === mode
-                  ? 'bg-teal-900/60 text-teal-200 border border-teal-700/80 font-semibold'
-                  : 'bg-zinc-900 text-zinc-400 hover:text-zinc-200 border border-zinc-800'
+                  ? 'bg-[#059669] text-white font-semibold'
+                  : 'bg-white text-[#334155] hover:text-[#0F172A] border border-[#E2E8F0]'
               }`}
             >
               {mode === 'ALL'
@@ -221,25 +221,25 @@ export function TimelinePage({
         </div>
 
         {effectiveScheduleData?.summary && (
-          <div className="flex items-center gap-3 text-[11px] font-mono text-zinc-400">
+          <div className="flex items-center gap-4 text-xs font-mono text-[#475569]">
             <span>
-              Total: <strong className="text-white">{effectiveScheduleData.summary.totalMilestones}</strong>
+              Total: <strong className="text-[#0F172A]">{effectiveScheduleData.summary.totalMilestones}</strong>
             </span>
             <span>
-              Critical: <strong className="text-amber-400">{effectiveScheduleData.summary.criticalPathCount}</strong>
+              Critical: <strong className="text-amber-700">{effectiveScheduleData.summary.criticalPathCount}</strong>
             </span>
             <span>
-              Overdue: <strong className="text-rose-400">{effectiveScheduleData.summary.overdueCount}</strong>
+              Overdue: <strong className="text-rose-700">{effectiveScheduleData.summary.overdueCount}</strong>
             </span>
             <span>
-              Blocked: <strong className="text-purple-400">{effectiveScheduleData.summary.blockedByDependencyCount}</strong>
+              Blocked: <strong className="text-purple-700">{effectiveScheduleData.summary.blockedByDependencyCount}</strong>
             </span>
           </div>
         )}
       </div>
 
       {/* Bryntum Gantt Chart Section */}
-      <div className="rounded-2xl border border-zinc-800 bg-zinc-950 p-4 shadow-xl overflow-hidden">
+      <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] overflow-hidden">
         <BryntumGanttViewer
           schedule={effectiveScheduleData}
           tasks={displayedTasks}
@@ -249,15 +249,14 @@ export function TimelinePage({
 
       {/* Interactive Downstream Delay Impact Simulator */}
       {effectiveScheduleData && effectiveScheduleData.tasks.length > 0 && (
-        <div className="bg-zinc-900/80 border border-zinc-800 rounded-2xl p-5 space-y-3 font-sans text-xs">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-2">
+        <div className="bg-white border border-[#E2E8F0] rounded-2xl p-5 space-y-3 font-sans text-xs shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] pb-2">
             <div className="flex items-center gap-2">
-              <span className="text-base">⚡</span>
-              <h3 className="font-bold text-white text-sm">
+              <h3 className="font-bold text-[#0F172A] text-sm">
                 Downstream Dependency Delay Impact Analyzer
               </h3>
             </div>
-            <span className="text-[10px] font-mono text-zinc-500 uppercase">
+            <span className="text-xs font-mono text-[#64748B]">
               Predictive Finish-to-Start Simulation
             </span>
           </div>
@@ -269,7 +268,7 @@ export function TimelinePage({
                 setSimMilestoneId(e.target.value);
                 setSimResult(null);
               }}
-              className="px-3 py-1.5 rounded-lg bg-zinc-950 border border-zinc-700 text-xs text-white"
+              className="px-3 py-1.5 rounded-[8px] bg-[#F8FAFC] border border-[#E2E8F0] text-xs text-[#0F172A]"
             >
               <option value="">Select a milestone to test delay impact...</option>
               {effectiveScheduleData.tasks.map((t) => (
@@ -280,36 +279,36 @@ export function TimelinePage({
             </select>
 
             <div className="flex items-center gap-1.5">
-              <span className="text-zinc-400 font-mono text-[11px]">Hypothetical Delay:</span>
+              <span className="text-[#475569] font-mono text-xs">Hypothetical Delay:</span>
               <input
                 type="number"
                 min="1"
                 max="60"
                 value={simDelayDays}
                 onChange={(e) => setSimDelayDays(parseInt(e.target.value, 10) || 1)}
-                className="w-16 px-2 py-1.5 rounded-lg bg-zinc-950 border border-zinc-700 text-xs text-white font-mono text-center"
+                className="w-16 px-2 py-1.5 rounded-[8px] bg-[#F8FAFC] border border-[#E2E8F0] text-xs text-[#0F172A] font-mono text-center"
               />
-              <span className="text-zinc-400 font-mono text-[11px]">days</span>
+              <span className="text-[#475569] font-mono text-xs">days</span>
             </div>
 
             <button
               onClick={handleSimulateDelay}
               disabled={!simMilestoneId}
-              className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-xs font-semibold text-white transition"
+              className="px-3.5 py-1.5 rounded-[8px] bg-[#059669] hover:bg-[#047857] disabled:opacity-40 text-xs font-semibold text-white transition cursor-pointer"
             >
               Simulate Cascade
             </button>
           </div>
 
           {simResult && (
-            <div className="p-3 rounded-xl bg-zinc-950 border border-zinc-800 space-y-2 mt-2 font-mono text-[11px]">
+            <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-2 mt-2 font-mono text-xs text-[#0F172A]">
               <div className="flex flex-wrap items-center gap-4">
-                <span className={simResult.criticalPathAffected ? 'text-rose-400 font-bold' : 'text-emerald-400'}>
+                <span className={simResult.criticalPathAffected ? 'text-rose-700 font-bold' : 'text-[#059669]'}>
                   {simResult.criticalPathAffected
                     ? '⚠️ Critical Path Impacted'
                     : '✓ Critical Path Unaffected'}
                 </span>
-                <span className={simResult.contractDeadlineExceeded ? 'text-rose-400 font-bold' : 'text-slate-300'}>
+                <span className={simResult.contractDeadlineExceeded ? 'text-rose-700 font-bold' : 'text-[#334155]'}>
                   {simResult.contractDeadlineExceeded
                     ? '⚠️ Final Contract Completion Date Delayed'
                     : '✓ Final Contract Completion Date Safe'}
@@ -317,18 +316,18 @@ export function TimelinePage({
               </div>
               {simResult.impactedMilestones.length > 0 ? (
                 <div className="space-y-1 pt-1">
-                  <div className="text-zinc-400">Affected Downstream Dependent Milestones:</div>
+                  <div className="text-[#475569]">Affected Downstream Dependent Milestones:</div>
                   {simResult.impactedMilestones.map((im) => (
-                    <div key={im.milestoneId} className="flex items-center justify-between text-zinc-300 pl-2">
+                    <div key={im.milestoneId} className="flex items-center justify-between text-[#0F172A] pl-2">
                       <span>• {im.title} ({im.milestoneId})</span>
-                      <span className="text-amber-400">
+                      <span className="text-amber-700">
                         {im.originalDeadline.slice(0, 10)} → {im.newProjectedDeadline.slice(0, 10)} (+{im.daysShifted}d)
                       </span>
                     </div>
                   ))}
                 </div>
               ) : (
-                <div className="text-zinc-500 italic">No downstream milestones depend on this task.</div>
+                <div className="text-[#64748B]">No downstream milestones depend on this task.</div>
               )}
             </div>
           )}

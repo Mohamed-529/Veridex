@@ -108,8 +108,8 @@ export function MilestoneIntelligenceGrid({
             }}
             className={`w-6 h-6 flex items-center justify-center rounded text-xs transition ${
               isExpanded
-                ? 'bg-indigo-600 text-white font-bold'
-                : 'bg-slate-800 hover:bg-slate-700 text-slate-300'
+                ? 'bg-[#059669] text-white font-bold'
+                : 'bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#334155]'
             }`}
             title={isExpanded ? 'Collapse evidence details' : 'Expand evidence details (Master/Detail)'}
             aria-label={isExpanded ? 'Collapse details' : 'Expand details'}
@@ -118,7 +118,7 @@ export function MilestoneIntelligenceGrid({
           </button>
           {isSelected && (
             <span
-              className="w-1.5 h-1.5 rounded-full bg-emerald-400"
+              className="w-1.5 h-1.5 rounded-full bg-[#059669]"
               title="Currently selected in workbench"
             />
           )}
@@ -155,8 +155,8 @@ export function MilestoneIntelligenceGrid({
           if (!params.data) return null;
           return (
             <div className="flex flex-col justify-center h-full py-1">
-              <span className="font-semibold text-white truncate">{params.data.milestoneTitle}</span>
-              <span className="text-[10px] font-mono text-slate-400">
+              <span className="font-semibold text-[#0F172A] truncate">{params.data.milestoneTitle}</span>
+              <span className="text-[10px] font-mono text-[#64748B]">
                 #{params.data.sequenceOrder} • {params.data.milestoneId}
               </span>
             </div>
@@ -170,7 +170,7 @@ export function MilestoneIntelligenceGrid({
         flex: 1,
         sortable: true,
         filter: 'agTextColumnFilter',
-        cellClass: 'text-slate-300 font-sans text-xs',
+        cellClass: 'text-[#334155] font-sans text-xs font-medium',
       },
       {
         headerName: 'Developer',
@@ -180,8 +180,8 @@ export function MilestoneIntelligenceGrid({
         filter: 'agTextColumnFilter',
         cellRenderer: (params: ICellRendererParams) => {
           const dev = params.value;
-          if (!dev) return <span className="text-slate-500 font-mono text-xs">—</span>;
-          return <span className="font-mono text-xs text-slate-300 font-medium">{dev}</span>;
+          if (!dev) return <span className="text-[#64748B] font-mono text-xs">—</span>;
+          return <span className="font-mono text-xs text-[#334155] font-medium">{dev}</span>;
         },
       },
       {
@@ -195,30 +195,30 @@ export function MilestoneIntelligenceGrid({
           switch (type) {
             case 'CI_TESTS':
               return (
-                <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-sky-950 text-sky-300 border border-sky-800">
+                <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-sky-50 text-sky-800 border border-sky-200">
                   CI TESTS
                 </span>
               );
             case 'SECURITY_SCAN':
               return (
-                <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-purple-950 text-purple-300 border border-purple-800">
+                <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-purple-50 text-purple-800 border border-purple-200">
                   SEC SCAN
                 </span>
               );
             case 'PULL_REQUEST':
               return (
-                <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-indigo-950 text-indigo-300 border border-indigo-800">
+                <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-50 text-[#059669] border border-emerald-200">
                   PR REVIEW
                 </span>
               );
             case 'CODE_COMMIT':
               return (
-                <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-emerald-950 text-emerald-300 border border-emerald-800">
+                <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-50 text-[#059669] border border-emerald-200">
                   COMMIT
                 </span>
               );
             default:
-              return <span className="text-slate-500 text-xs font-mono">NONE</span>;
+              return <span className="text-[#64748B] text-xs font-mono">NONE</span>;
           }
         },
       },
@@ -230,10 +230,10 @@ export function MilestoneIntelligenceGrid({
         filter: 'agTextColumnFilter',
         cellRenderer: (params: ICellRendererParams) => {
           const val = params.value;
-          if (!val) return <span className="text-slate-500 text-xs font-mono">—</span>;
+          if (!val) return <span className="text-[#64748B] text-xs font-mono">—</span>;
           const d = new Date(val);
           return (
-            <span className="font-mono text-[11px] text-slate-300" title={val}>
+            <span className="font-mono text-[11px] text-[#334155]" title={val}>
               {isNaN(d.getTime())
                 ? val
                 : d.toLocaleDateString(undefined, {
@@ -256,20 +256,20 @@ export function MilestoneIntelligenceGrid({
           const status = (params.value as string) || 'UNVERIFIED_UNAVAILABLE';
           if (status === 'VERIFIED') {
             return (
-              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold font-mono bg-emerald-950 text-emerald-300 border border-emerald-800">
+              <span className="px-2 py-0.5 rounded text-[10px] font-bold font-mono bg-emerald-50 text-[#059669] border border-emerald-200">
                 VERIFIED
               </span>
             );
           }
           if (status === 'MISMATCH_DETECTED' || status === 'TAMPERED_PAYLOAD') {
             return (
-              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold font-mono bg-rose-950 text-rose-300 border border-rose-800">
+              <span className="px-2 py-0.5 rounded text-[10px] font-bold font-mono bg-rose-50 text-rose-700 border border-rose-200">
                 MISMATCH
               </span>
             );
           }
           return (
-            <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-slate-800 text-slate-400">
+            <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-[#F1F5F9] text-[#475569] border border-[#E2E8F0]">
               UNVERIFIED
             </span>
           );
@@ -299,9 +299,9 @@ export function MilestoneIntelligenceGrid({
         filter: 'agTextColumnFilter',
         cellRenderer: (params: ICellRendererParams) => {
           const rec = String(params.value ?? 'PENDING');
-          let color = 'text-amber-300';
-          if (rec === 'APPROVED' || rec === 'PASS') color = 'text-emerald-300';
-          if (rec === 'REJECTED' || rec === 'FAIL') color = 'text-rose-300';
+          let color = 'text-amber-700';
+          if (rec === 'APPROVED' || rec === 'PASS') color = 'text-[#059669]';
+          if (rec === 'REJECTED' || rec === 'FAIL') color = 'text-rose-600';
           return (
             <span
               className={`font-mono text-xs font-semibold ${color}`}
@@ -345,11 +345,11 @@ export function MilestoneIntelligenceGrid({
         cellRenderer: (params: ICellRendererParams) => {
           const val = params.value;
           if (val === null || val === undefined) {
-            return <span className="text-slate-500 font-mono">—</span>;
+            return <span className="text-[#64748B] font-mono">—</span>;
           }
           return (
-            <span className="font-mono text-xs font-semibold text-emerald-400">
-              ${(Number(val) / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+            <span className="font-mono text-xs font-semibold text-[#059669]">
+              ₹{(Number(val) / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
             </span>
           );
         },
@@ -369,7 +369,7 @@ export function MilestoneIntelligenceGrid({
         sortable: true,
         filter: 'agNumberColumnFilter',
         cellRenderer: (params: ICellRendererParams) => (
-          <span className="font-mono text-xs text-slate-300">{params.value} events</span>
+          <span className="font-mono text-xs text-[#334155]">{params.value} events</span>
         ),
       },
     ];
@@ -472,21 +472,21 @@ export function MilestoneIntelligenceGrid({
   return (
     <section
       id="milestone-intelligence-grid-section"
-      className="bg-slate-900 border border-slate-800 rounded-lg p-5 space-y-4 font-sans"
+      className="bg-white border border-[#E2E8F0] rounded-2xl p-5 space-y-4 font-sans text-[#0F172A]"
     >
       {/* Grid Toolbar & Natural Language Filter */}
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-indigo-950 text-indigo-300 border border-indigo-700 font-mono">
-                AG GRID COMMUNITY • V36.3.0
+              <span className="px-2 py-0.5 rounded-[6px] text-xs font-medium bg-[#F1F5F9] text-[#059669] border border-[#E2E8F0] font-mono">
+                AG GRID LEDGER
               </span>
-              <h2 className="text-base font-bold text-white">
-                Milestone Investigation & Settlement Intelligence Grid
+              <h2 className="text-base font-bold text-[#0F172A]">
+                Milestone Investigation &amp; Settlement Intelligence Grid
               </h2>
             </div>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p className="text-xs text-[#475569] mt-0.5">
               Interactive multi-column sorting, safe filtering, column state persistence, and full-width Master/Detail evidence drilldown.
             </p>
           </div>
@@ -499,7 +499,7 @@ export function MilestoneIntelligenceGrid({
                 value={quickSearchText}
                 onChange={handleQuickSearchChange}
                 placeholder="Instant filter..."
-                className="px-2.5 py-1.5 rounded bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 w-36 sm:w-44 font-sans"
+                className="px-3 py-1.5 rounded-[8px] bg-[#F1F5F9] border border-[#E2E8F0] text-xs text-[#0F172A] placeholder-[#64748B] focus:outline-none focus:border-[#059669] w-36 sm:w-44 font-sans"
                 title="Instant live filter across all columns"
               />
               {quickSearchText && (
@@ -509,7 +509,7 @@ export function MilestoneIntelligenceGrid({
                     setQuickSearchText('');
                     if (gridApi) gridApi.setGridOption('quickFilterText', '');
                   }}
-                  className="absolute right-2 top-1.5 text-slate-400 hover:text-white text-xs font-bold"
+                  className="absolute right-2 top-1.5 text-[#64748B] hover:text-[#0F172A] text-xs font-bold"
                 >
                   ✕
                 </button>
@@ -518,28 +518,28 @@ export function MilestoneIntelligenceGrid({
 
             <button
               onClick={handleAutoSizeColumns}
-              className="px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200"
+              className="px-3 py-1.5 rounded-[8px] bg-[#F1F5F9] hover:bg-[#E2E8F0] border border-[#E2E8F0] text-xs font-medium text-[#0F172A] cursor-pointer"
               title="Automatically fit column widths to cell content"
             >
               Auto-fit
             </button>
             <button
               onClick={handleExportCsv}
-              className="px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 flex items-center gap-1.5"
+              className="px-3 py-1.5 rounded-[8px] bg-[#F1F5F9] hover:bg-[#E2E8F0] border border-[#E2E8F0] text-xs font-medium text-[#0F172A] flex items-center gap-1.5 cursor-pointer"
               title="Export sanitized CSV excluding credentials and internal hashes (CWE-1236 guarded)"
             >
-              <span>📥</span> Export CSV
+              <span>Export CSV</span>
             </button>
             <button
               onClick={handleSaveLayout}
-              className="px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200"
+              className="px-3 py-1.5 rounded-[8px] bg-[#F1F5F9] hover:bg-[#E2E8F0] border border-[#E2E8F0] text-xs font-medium text-[#0F172A] cursor-pointer"
               title="Save current column order and widths to browser storage"
             >
               Save Layout
             </button>
             <button
               onClick={handleResetLayout}
-              className="px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-400 hover:text-white"
+              className="px-2.5 py-1.5 rounded-[8px] bg-[#F1F5F9] hover:bg-[#E2E8F0] border border-[#E2E8F0] text-xs text-[#475569] hover:text-[#0F172A] cursor-pointer"
               title="Reset column layout to default"
             >
               Reset
@@ -556,9 +556,9 @@ export function MilestoneIntelligenceGrid({
         />
       </div>
 
-      {/* Main AG Grid Container */}
+      {/* Main AG Grid Container (Light Quartz Theme) */}
       <div
-        className="ag-theme-quartz-dark w-full rounded-lg overflow-hidden border border-slate-800"
+        className="ag-theme-quartz w-full rounded-xl overflow-hidden border border-[#E2E8F0]"
         style={{ height: '410px' }}
       >
         <AgGridReact<FinancialLedgerRow>

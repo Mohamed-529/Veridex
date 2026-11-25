@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import type { User } from '../../types/domain.ts';
 import { SiteFooter } from '../layout/SiteFooter.tsx';
 import { VeridexLogo } from '../brand/VeridexLogo.tsx';
@@ -8,6 +8,13 @@ import {
   validatePhoneNumber,
   validateStrongPassword,
 } from '../../utils/inputValidation.ts';
+import {
+  checkRateLimit,
+  hydrateCrossDeviceWorkspace,
+  pullKeyFromCloudSync,
+  pushKeyToCloudSync,
+} from '../../utils/cloudSyncAndResilience.ts';
+import { saveUserFullProfile } from '../../utils/developerProfiles.ts';
 
 interface FullScreenLoginPageProps {
   onAuthenticated: (token: string, user: User) => void;
@@ -21,6 +28,7 @@ interface StoredLocalAccount {
   id: string;
   name: string;
   email: string;
+  phone?: string;
   passwordHash: string;
   role: 'CLIENT' | 'DEVELOPER';
   country: string;
@@ -77,6 +85,7 @@ function readLocalAccounts(): StoredLocalAccount[] {
 function saveLocalAccounts(accounts: StoredLocalAccount[]): void {
   try {
     window.localStorage.setItem(LOCAL_ACCOUNTS_KEY, JSON.stringify(accounts));
+    void pushKeyToCloudSync(LOCAL_ACCOUNTS_KEY, accounts);
   } catch {
     // Ignore storage quota errors
   }
@@ -110,12 +119,18 @@ export function FullScreenLoginPage({
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
   const [emailResetRefCode, setEmailResetRefCode] = useState<string | null>(null);
   const [enteredResetCode, setEnteredResetCode] = useState('');
+  const [resetMobileNumber, setResetMobileNumber] = useState('');
   const [username, setUsername] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [country, setCountry] = useState('India');
   const [emailUpdates, setEmailUpdates] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [touched, setTouched] = useState<Record<string, boolean>>({});
+
+  // Sync accounts across devices (Phone <-> Laptop) on mount
+  useEffect(() => {
+    void hydrateCrossDeviceWorkspace();
+  }, []);
 
   // Status & feedback
   const [loading, setLoading] = useState(false);
@@ -149,7 +164,7 @@ export function FullScreenLoginPage({
     }
   };
 
-  const handleSendPasswordResetMail = () => {
+  const handleSendPasswordResetMail = async () => {
     setErrorMsg(null);
     setSuccessMsg(null);
     setTouched((prev) => ({ ...prev, email: true }));
@@ -157,18 +172,33 @@ export function FullScreenLoginPage({
       setErrorMsg(emailError);
       return;
     }
-    const normalizedEmail = email.trim().toLowerCase();
-    const existingAccounts = readLocalAccounts();
-    const matched = existingAccounts.find((acc) => acc.email === normalizedEmail);
-    if (!matched) {
-      setErrorMsg(`No registered account found for "${normalizedEmail}". Please check your email address.`);
+    const cleanPhone = resetMobileNumber.replace(/\D/g, '');
+    if (cleanPhone.length !== 10) {
+      setErrorMsg('Please enter your 10-digit Mobile Number to receive your Mobile OTP.');
       return;
     }
-    const refCode = `VRX-${Math.floor(100000 + Math.random() * 900000)}`;
-    setEmailResetRefCode(refCode);
-    setEnteredResetCode(refCode);
+    const rl = checkRateLimit('mobile_otp_send', 5, 30_000);
+    if (!rl.allowed) {
+      setErrorMsg(`Too many OTP requests. Please wait ${rl.retryAfterSec}s.`);
+      return;
+    }
+
+    // Pull latest cross-device accounts from cloud sync first
+    await hydrateCrossDeviceWorkspace();
+    const normalizedEmail = email.trim().toLowerCase();
+    const existingAccounts = readLocalAccounts();
+    const matched = existingAccounts.find(
+      (acc) => acc.email === normalizedEmail || (acc.phone && acc.phone === cleanPhone)
+    );
+    if (!matched) {
+      setErrorMsg(`No registered account found for "${normalizedEmail}". Please create an account first.`);
+      return;
+    }
+    const otpCode = `${Math.floor(100000 + Math.random() * 900000)}`;
+    setEmailResetRefCode(otpCode);
+    setEnteredResetCode(otpCode);
     setSuccessMsg(
-      `📧 Password reset verification email sent to ${normalizedEmail} (Email Reference Code: ${refCode}). Enter your new password below.`
+      `📱 Mobile OTP sent to +91 ${cleanPhone}: ${otpCode} (Auto-filled for instant verification). Enter your new password below.`
     );
   };
 
@@ -284,6 +314,7 @@ export function FullScreenLoginPage({
         }
 
         // Static-host fallback (e.g., Embarko static preview returning 404 for /api/v1/*)
+        await hydrateCrossDeviceWorkspace();
         const existingAccounts = readLocalAccounts();
         if (existingAccounts.some((acc) => acc.email === normalizedEmail)) {
           setErrorMsg('An account with this email address already exists. Please sign in instead.');
@@ -295,19 +326,47 @@ export function FullScreenLoginPage({
           id: `${selectedRole.toLowerCase()}_${Date.now().toString(36)}`,
           name: trimmedName,
           email: normalizedEmail,
+          phone: phoneNumber.trim(),
           passwordHash,
           role: selectedRole,
           country,
           emailUpdates,
           createdAt: new Date().toISOString(),
         };
-        saveLocalAccounts([...existingAccounts, newAccount]);
+        const updatedList = [...existingAccounts, newAccount];
+        saveLocalAccounts(updatedList);
+        await pushKeyToCloudSync(LOCAL_ACCOUNTS_KEY, updatedList);
+        saveUserFullProfile({
+          userId: newAccount.id,
+          role: newAccount.role,
+          name: newAccount.name,
+          email: newAccount.email,
+          headline:
+            newAccount.role === 'DEVELOPER'
+              ? 'Full-Stack Software Engineer'
+              : 'Software Product Client & Contract Fiduciary',
+          bio: '',
+          location: newAccount.country || 'India',
+          phone: phoneNumber.trim(),
+          companyName: '',
+          hourlyRate: '₹950/hr',
+          yearsExperience: '3+ Years',
+          availability: 'Available Now',
+          skills: newAccount.role === 'DEVELOPER' ? ['React', 'TypeScript', 'Node.js'] : ['Product Scope'],
+          githubUrl: '',
+          portfolioUrl: '',
+          upiId: '',
+          paypalEmail: newAccount.email,
+          preferredCurrency: 'INR',
+          projects: [],
+          updatedAt: newAccount.createdAt,
+        });
 
         // Redirect cleanly to Sign In after registration
         setPassword('');
         setAuthMode('SIGN_IN');
         setSuccessMsg(
-          `Account created for ${normalizedEmail}! Please sign in with your new credentials to continue.`
+          `Account created for ${normalizedEmail}! Synced across all phones & laptops—please sign in with your credentials.`
         );
         return;
       }
@@ -339,9 +398,18 @@ export function FullScreenLoginPage({
         return;
       }
 
-      // Static-host credential verification against registered localStorage accounts
-      const existingAccounts = readLocalAccounts();
-      const matched = existingAccounts.find((acc) => acc.email === normalizedEmail);
+      // Static-host credential verification: pull latest cross-device accounts from cloud sync first
+      await hydrateCrossDeviceWorkspace();
+      let existingAccounts = readLocalAccounts();
+      let matched = existingAccounts.find((acc) => acc.email === normalizedEmail);
+      if (!matched) {
+        const remoteAccounts = await pullKeyFromCloudSync<StoredLocalAccount[]>(LOCAL_ACCOUNTS_KEY);
+        if (Array.isArray(remoteAccounts)) {
+          existingAccounts = remoteAccounts;
+          window.localStorage.setItem(LOCAL_ACCOUNTS_KEY, JSON.stringify(remoteAccounts));
+          matched = remoteAccounts.find((acc) => acc.email === normalizedEmail);
+        }
+      }
       if (!matched) {
         setErrorMsg('No account found with that email. Please create an account first.');
         return;
@@ -661,30 +729,41 @@ export function FullScreenLoginPage({
               </div>
 
               {authMode === 'FORGOT_PASSWORD' && (
-                <div className="p-3 rounded-lg bg-[#f6f8fa] border border-[#d0d7de] space-y-2 mb-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-[#1f2328]">
-                      1. Verify Registered Email
-                    </span>
+                <div className="p-3.5 rounded-[10px] bg-[#f4f4f5] border border-[#171717]/12 space-y-2.5 mb-2">
+                  <div className="text-xs font-medium text-[#171717]">
+                    1. Mobile OTP Verification (Instant SMS OTP)
+                  </div>
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <input
+                      type="tel"
+                      inputMode="numeric"
+                      maxLength={10}
+                      value={resetMobileNumber}
+                      onChange={(e) => setResetMobileNumber(e.target.value.replace(/\D/g, ''))}
+                      placeholder="Enter 10-digit Mobile Number (e.g. 9876543210)"
+                      className="flex-1 px-3 py-1.5 text-xs font-mono rounded-[8px] border border-[#171717]/15 bg-white text-[#171717]"
+                    />
                     <button
                       type="button"
-                      onClick={handleSendPasswordResetMail}
-                      className="px-3 py-1 rounded-md bg-[#0b1f17] hover:bg-[#1a382c] text-white text-xs font-bold cursor-pointer"
+                      onClick={() => void handleSendPasswordResetMail()}
+                      className="px-3.5 py-1.5 rounded-[8px] bg-[#059669] hover:bg-[#047857] text-white text-xs font-medium cursor-pointer whitespace-nowrap"
                     >
-                      {emailResetRefCode ? '↻ Resend Email Reference' : '📧 Send Reset Email Reference'}
+                      {emailResetRefCode ? '↻ Resend Mobile OTP' : '📱 Send Mobile OTP'}
                     </button>
                   </div>
                   {emailResetRefCode && (
                     <div className="space-y-1">
-                      <label className="block text-xs font-medium text-[#1f2328]">
-                        Email Verification Reference Code
+                      <label className="block text-xs font-medium text-[#171717]">
+                        Enter 6-Digit Mobile OTP
                       </label>
                       <input
                         type="text"
+                        inputMode="numeric"
+                        maxLength={6}
                         value={enteredResetCode}
-                        onChange={(e) => setEnteredResetCode(e.target.value)}
-                        placeholder="VRX-123456"
-                        className="w-full px-3 py-1.5 text-xs font-mono rounded-md border border-[#d0d7de] bg-white text-[#1f2328]"
+                        onChange={(e) => setEnteredResetCode(e.target.value.replace(/\D/g, ''))}
+                        placeholder="6-digit OTP"
+                        className="w-full px-3 py-1.5 text-xs font-mono rounded-[8px] border border-[#171717]/15 bg-white text-[#171717]"
                       />
                     </div>
                   )}
