@@ -24,6 +24,7 @@ interface DeveloperWelcomeHomeProps {
   contracts: Contract[];
   selectedContractId?: string;
   onSelectContract?: (contractId: string) => void;
+  onOpenLiveChat?: () => void;
 }
 
 const ACCEPTED_KEY = 'veridex_dev_accepted_contracts_v1';
@@ -63,6 +64,7 @@ export function DeveloperWelcomeHome({
   contracts,
   selectedContractId,
   onSelectContract,
+  onOpenLiveChat,
 }: DeveloperWelcomeHomeProps) {
   const navigate = useNavigate();
   const userId = currentUser?.id ?? '';
@@ -446,10 +448,10 @@ export function DeveloperWelcomeHome({
                     </button>
                     <button
                       type="button"
-                      onClick={() => setShowMessageBox((prev) => !prev)}
+                      onClick={() => (onOpenLiveChat ? onOpenLiveChat() : setShowMessageBox((prev) => !prev))}
                       className="px-4 py-2.5 min-h-[44px] rounded-lg bg-white hover:bg-[#F8FAFC] border border-[#E2E8F0] text-[#475569] text-sm font-medium transition cursor-pointer"
                     >
-                      Message Client
+                      💬 Live Project Chat
                     </button>
                   </>
                 ) : (
@@ -461,13 +463,15 @@ export function DeveloperWelcomeHome({
                     >
                       Submit Delivery &rarr;
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => navigate('/marketplace')}
-                      className="px-4 py-2.5 min-h-[44px] rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white text-sm font-semibold transition cursor-pointer"
-                    >
-                      Open Workspace
-                    </button>
+                    {onOpenLiveChat && (
+                      <button
+                        type="button"
+                        onClick={onOpenLiveChat}
+                        className="px-4 py-2.5 min-h-[44px] rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white text-sm font-semibold transition cursor-pointer"
+                      >
+                        💬 Live Project Chat
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => setShowMilestones((prev) => !prev)}

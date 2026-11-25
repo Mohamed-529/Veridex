@@ -3,7 +3,7 @@ import { useNavigate } from '../router/Router.tsx';
 import { IntelligenceControlRoomDashboard } from '../components/dashboard/IntelligenceControlRoomDashboard.tsx';
 import type { FinancialLedgerRow, ContractScheduleResponse, User, Contract } from '../types/domain.ts';
 import { isDemoSandboxUser } from '../utils/developerProfiles.ts';
-import { getContractPartyNames } from '../utils/localWorkflowStore.ts';
+import { getContractPartyNames, getContractSupportWarrantyStatus } from '../utils/localWorkflowStore.ts';
 import { getMilestoneLayerBadge } from '../utils/inputValidation.ts';
 
 interface DashboardPageProps {
@@ -214,6 +214,46 @@ export function DashboardPage({
                 <span>•</span>
                 <span>Client Fiduciary: <span className="text-[#0b1f17] font-semibold">{clientDisplayName}</span></span>
               </div>
+
+              {/* Source Code Lock & 45-Day Post-Payout Support Warranty Banner */}
+              {activeContract && (() => {
+                const warranty = getContractSupportWarrantyStatus(
+                  activeContract.id,
+                  activeContract.milestones
+                );
+                return (
+                  <div className="pt-2 flex flex-wrap items-center gap-2.5 text-xs">
+                    {warranty.isSettled ? (
+                      <>
+                        <span className="px-3 py-1.5 rounded-full bg-[#116329] text-white font-mono text-[11px] font-bold flex items-center gap-1.5 shadow-xs">
+                          <span>🛡️</span>
+                          <span>
+                            45-Day Post-Payout Support Active ({warranty.daysRemaining} days remaining)
+                          </span>
+                        </span>
+                        {warranty.unlockedRepoUrl && (
+                          <a
+                            href={warranty.unlockedRepoUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-3 py-1.5 rounded-full bg-white hover:bg-[#f6f5f0] text-[#0b1f17] border border-[#2f7a50] font-mono text-[11px] font-bold flex items-center gap-1.5 transition"
+                          >
+                            <span>🔓</span>
+                            <span>Full Source Code Unlocked: {warranty.unlockedRepoUrl} ↗</span>
+                          </a>
+                        )}
+                      </>
+                    ) : (
+                      <span className="px-3 py-1 rounded-full bg-amber-50 text-amber-900 border border-amber-300 font-mono text-[11px] font-semibold flex items-center gap-1.5">
+                        <span>🔒</span>
+                        <span>
+                          Source Code Locked Until Escrow Settlement (45-Day Support activates on SETTLED)
+                        </span>
+                      </span>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5 shrink-0">

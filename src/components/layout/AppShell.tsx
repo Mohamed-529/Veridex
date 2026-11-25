@@ -69,11 +69,13 @@ export function AppShell({
         { path: '/marketplace', label: 'Developer Directory' },
         { path: '/dashboard', label: 'Contracts' },
         { path: '/reviews', label: 'Escrow & Payouts' },
+        { path: '/profile', label: 'Profile' },
       ]
     : [
         { path: '/marketplace', label: 'Workspace' },
         { path: '/reviews', label: 'Submit Delivery' },
         { path: '/trust', label: 'Evidence Passport' },
+        { path: '/profile', label: 'Profile' },
       ];
 
   const personas = [
@@ -256,6 +258,16 @@ export function AppShell({
                       </>
                     )}
                     <div className="pt-1 mt-1 border-t border-[#E2E8F0] space-y-0.5">
+                      <button
+                        onClick={() => {
+                          navigate('/profile');
+                          setPersonaMenuOpen(false);
+                        }}
+                        className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-left text-xs text-[#0F172A] hover:bg-[#F1F5F9] transition font-semibold cursor-pointer"
+                      >
+                        <span>👤 My Profile &amp; Payouts</span>
+                        <span className="text-[10px] font-mono text-[#059669]">/#/profile</span>
+                      </button>
                       <button
                         onClick={() => {
                           onStartTour();

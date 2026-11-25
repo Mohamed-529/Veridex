@@ -8,7 +8,10 @@ import { isDemoSandboxUser } from '../utils/developerProfiles.ts';
 import {
   acceptLocalContract,
   getContractPartyNames,
+  getContractSupportWarrantyStatus,
+  getEscrowGatewayConfig,
   getLocalMilestoneState,
+  saveEscrowGatewayConfig,
   setContractDeliveryMode,
 } from '../utils/localWorkflowStore.ts';
 import {
@@ -73,6 +76,7 @@ interface ReviewsPageProps {
   onOpenAiInspector: () => void;
   onOpenPassport: () => void;
   onOpenDisputePack: () => void;
+  onOpenLiveChat?: () => void;
 }
 
 function formatUsdCents(cents: number | null | undefined): string {
@@ -107,10 +111,13 @@ export function ReviewsPage({
   onOpenAiInspector,
   onOpenPassport,
   onOpenDisputePack,
+  onOpenLiveChat,
 }: ReviewsPageProps) {
   const navigate = useNavigate();
   const [isInspectorOpen, setIsInspectorOpen] = useState(false);
   const [activeStage, setActiveStage] = useState<1 | 2 | 3 | 4>(1);
+  const [gatewayConfig, setGatewayConfig] = useState(() => getEscrowGatewayConfig());
+  const [showGatewaySettings, setShowGatewaySettings] = useState(false);
 
   const isDemoUser = isDemoSandboxUser(currentUser);
   const activeContract =
@@ -1056,9 +1063,24 @@ export function ReviewsPage({
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
                         <div>
                           <span className="text-[#6b7f75] block">Repository:</span>
-                          <span className="text-[#0b1f17] font-semibold truncate block" title={latestSub.repoUrl}>
-                            {latestSub.repoUrl}
-                          </span>
+                          {!isDeveloper && !isCaptured ? (
+                            <span
+                              className="text-amber-800 font-mono font-bold truncate block"
+                              title="Full repository link unlocks automatically once payment reaches SETTLED in Stage 4"
+                            >
+                              🔒 https://github.com/••••••/•••••• (Locked until SETTLED)
+                            </span>
+                          ) : (
+                            <a
+                              href={latestSub.repoUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-[#059669] hover:underline font-semibold truncate block"
+                              title={latestSub.repoUrl}
+                            >
+                              🔓 {latestSub.repoUrl} ↗
+                            </a>
+                          )}
                         </div>
                         <div>
                           <span className="text-[#6b7f75] block">Commit SHA:</span>
@@ -1067,6 +1089,41 @@ export function ReviewsPage({
                           </span>
                         </div>
                       </div>
+
+                      {!isDeveloper && !isCaptured && (
+                        <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-medium flex items-center gap-2">
+                          <span>🔒</span>
+                          <span>
+                            <strong>Source Code Protected:</strong> Full GitHub repository link and source ZIP download remain masked until escrow settlement reaches <strong>SETTLED</strong> in Stage 4.
+                          </span>
+                        </div>
+                      )}
+
+                      {isCaptured && (
+                        <div className="p-3 rounded-xl bg-[#edf6f0] border border-[#2f7a50] text-[#116329] text-[11px] flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-bold flex items-center gap-1.5">
+                            <span>🛡️</span>
+                            <span>
+                              45-Day Post-Payout Support Active (
+                              {activeContract
+                                ? getContractSupportWarrantyStatus(
+                                    activeContract.id,
+                                    activeContract.milestones
+                                  ).daysRemaining
+                                : 45}{' '}
+                              days remaining)
+                            </span>
+                          </span>
+                          <a
+                            href={`${latestSub.repoUrl.replace(/\/$/, '')}/archive/refs/heads/${latestSub.branch || 'main'}.zip`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-3 py-1 rounded-full bg-[#059669] hover:bg-[#047857] text-white font-bold text-[10px]"
+                          >
+                            ⬇️ Download Full Source (.ZIP)
+                          </a>
+                        </div>
+                      )}
 
                       {latestSub.developerNotes && (
                         <div className="pt-2 border-t border-[rgba(11,31,23,0.06)] text-[11px] text-[#3d5248] italic">
@@ -1248,7 +1305,13 @@ export function ReviewsPage({
                         Repository Ready for Tri-Agent Audit
                       </div>
                       <div>
-                        Submitted Repository: <code className="font-mono font-semibold">{latestSub?.repoUrl}</code>. Click <strong>⚡ Run AI Evaluation</strong> to execute the live Evidence, Risk, and Arbitrator agents against your contract requirements.
+                        Submitted Repository:{' '}
+                        <code className="font-mono font-semibold">
+                          {!isDeveloper && !isCaptured
+                            ? '🔒 https://github.com/••••••/•••••• (Locked until SETTLED)'
+                            : latestSub?.repoUrl}
+                        </code>
+                        . Click <strong>⚡ Run AI Evaluation</strong> to execute the Zero-Tolerance Deep Source Code &amp; Diff Audit against every requirement in your contract.
                       </div>
                     </div>
                     <button
@@ -1299,7 +1362,12 @@ export function ReviewsPage({
                       <span className="w-2.5 h-2.5 rounded-full bg-emerald-500/80 inline-block" />
                       <span className="text-emerald-400 font-semibold ml-1">Live Multi-Agent Telemetry Stream</span>
                     </div>
-                    <span>Target: {latestSub?.repoUrl ?? 'https://github.com/Mohamed-529/TrustChain'}</span>
+                    <span>
+                      Target:{' '}
+                      {!isDeveloper && !isCaptured
+                        ? '🔒 github.com/••••••/•••••• (Source Locked)'
+                        : latestSub?.repoUrl ?? 'Awaiting submission'}
+                    </span>
                   </div>
 
                   {isEvalFail ? (
@@ -1393,6 +1461,125 @@ export function ReviewsPage({
                     onOpenAiInspector();
                   }}
                 />
+
+                {/* ZERO-TOLERANCE DEEP SOURCE CODE & DIFF INSPECTION REPORT */}
+                {localMilestoneState?.deepCodeReport && (() => {
+                  const dr = localMilestoneState.deepCodeReport;
+                  return (
+                    <div className="p-5 rounded-2xl bg-[#f6f5f0] border border-[rgba(11,31,23,0.12)] space-y-4 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[rgba(11,31,23,0.08)] pb-3">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-extrabold bg-[#0b1f17] text-[#c8f542]">
+                              DEEP SOURCE CODE &amp; DIFF AUDIT
+                            </span>
+                            <span className="font-bold text-[#0b1f17]">
+                              Zero-Tolerance File &amp; Requirement Inspection
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-[#6b7f75] mt-0.5">
+                            Inspected {dr.inspectedFiles.length} actual source files ({dr.totalFilesInRepo} total repo files
+                            {dr.prDiffFilesCount > 0 ? ` · ${dr.prDiffFilesCount} PR diff files` : ''}) against every Client prompt requirement.
+                          </p>
+                        </div>
+                        <span
+                          className={`px-3 py-1 rounded-full text-[11px] font-mono font-extrabold border ${
+                            dr.passedZeroTolerance
+                              ? 'bg-[#edf6f0] text-[#116329] border-[#2f7a50]'
+                              : 'bg-[#fdf2f2] text-[#991b1b] border-[#ef4444]'
+                          }`}
+                        >
+                          {dr.passedZeroTolerance
+                            ? '✓ 100% CODE VERIFIED (0 MISSING)'
+                            : `✗ FAILED (${dr.findings.length} ISSUE${dr.findings.length === 1 ? '' : 'S'} FLAGGED)`}
+                        </span>
+                      </div>
+
+                      {/* 5-Layer Architectural Code Matrix */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+                        {dr.layerChecks.map((lc) => (
+                          <div
+                            key={lc.layer}
+                            className={`p-3 rounded-xl border space-y-1 ${
+                              !lc.required
+                                ? 'bg-white/70 border-gray-200 text-gray-600'
+                                : lc.passed
+                                ? 'bg-white border-emerald-300 text-[#0b1f17]'
+                                : 'bg-rose-50 border-rose-300 text-rose-950'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-1">
+                              <span className="text-[11px] font-bold">{lc.layer}</span>
+                              <span className="text-[10px] font-mono font-bold">
+                                {!lc.required ? 'N/A' : lc.passed ? '✓ PASS' : '✗ FAIL'}
+                              </span>
+                            </div>
+                            <p className="text-[10px] leading-snug opacity-85">
+                              {lc.evidenceSummary}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+
+                      {/* Inspected Source Files List */}
+                      {dr.inspectedFiles.length > 0 && (
+                        <div className="space-y-1.5">
+                          <div className="text-[10px] font-mono uppercase tracking-wider text-[#6b7f75] font-bold">
+                            Inspected Source Code Files ({dr.inspectedFiles.length}):
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {dr.inspectedFiles.map((f) => (
+                              <span
+                                key={f.path}
+                                className={`px-2.5 py-1 rounded-lg text-[10px] font-mono border ${
+                                  f.status === 'VERIFIED'
+                                    ? 'bg-white border-[#a8d8b9] text-[#116329]'
+                                    : 'bg-rose-50 border-rose-300 text-rose-900 font-bold'
+                                }`}
+                              >
+                                {f.status === 'VERIFIED' ? '✓' : '⚠'} {f.path} ({f.lineCount}L)
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Exact Line-by-Line Missing Features / Stub / Security Findings */}
+                      {dr.findings.length > 0 && (
+                        <div className="p-4 rounded-xl bg-[#fdf2f2] border border-[#fca5a5] space-y-2.5">
+                          <div className="text-xs font-extrabold text-[#991b1b] flex items-center justify-between">
+                            <span>🛑 Exact Line-by-Line Missing Functionality &amp; Code Audit Findings:</span>
+                            <span className="text-[10px] font-mono">ZERO-TOLERANCE GATE TRIPPED</span>
+                          </div>
+                          <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                            {dr.findings.map((fd, idx) => (
+                              <div
+                                key={idx}
+                                className="p-2.5 rounded-lg bg-white border border-rose-200 text-[11px] space-y-1"
+                              >
+                                <div className="flex flex-wrap items-center justify-between gap-2 font-mono">
+                                  <span className="font-bold text-rose-800">
+                                    [{fd.category}] {fd.requirementRef}
+                                  </span>
+                                  <span className="px-2 py-0.5 rounded bg-rose-100 text-rose-900 text-[10px] font-bold">
+                                    {fd.file}
+                                    {fd.line ? `:L${fd.line}` : ''}
+                                  </span>
+                                </div>
+                                <p className="text-[#0b1f17]">{fd.detail}</p>
+                                {fd.codeSnippet && (
+                                  <pre className="p-1.5 rounded bg-zinc-900 text-rose-300 font-mono text-[10px] overflow-x-auto">
+                                    {fd.codeSnippet}
+                                  </pre>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 {/* Acceptance Criteria Status Chips */}
                 <div className="p-4 rounded-2xl bg-white border border-[rgba(11,31,23,0.08)] space-y-2">
@@ -1646,11 +1833,18 @@ export function ReviewsPage({
                               : '✓ Approve Payout'}
                           </button>
                           <button
-                            disabled={loading || Boolean(rationaleErr)}
-                            onClick={() => void handleValidatedReviewAction('request-changes')}
-                            className="px-4 py-2.5 rounded-full bg-[#fbf7ed] hover:bg-[#f5edd4] border border-[#e8dcb8] font-medium text-[#8a681c] text-xs transition disabled:opacity-40 cursor-pointer"
+                            type="button"
+                            onClick={() => {
+                              if (onOpenLiveChat) {
+                                onOpenLiveChat();
+                              } else {
+                                void handleValidatedReviewAction('request-changes');
+                              }
+                            }}
+                            className="px-4 py-2.5 rounded-full bg-[#fbf7ed] hover:bg-[#f5edd4] border border-[#e8dcb8] font-semibold text-[#8a681c] text-xs transition cursor-pointer flex items-center gap-1.5"
                           >
-                            Revise
+                            <span>💬</span>
+                            <span>Discuss &amp; Request Changes (Live Chat)</span>
                           </button>
                           <button
                             disabled={loading || Boolean(rationaleErr)}
@@ -1716,15 +1910,105 @@ export function ReviewsPage({
                   </span>
                 </div>
 
-                {/* Regulatory Non-Escrow Disclosure */}
-                <div className="p-3.5 rounded-2xl bg-[#fbf7ed] border border-[#e8dcb8] text-[11px] text-[#8a681c] flex items-start gap-2.5">
-                  <span className="text-base">⚠️</span>
-                  <div>
-                    <strong className="block font-semibold">Non-Escrow Authorization Disclosure:</strong>
-                    <span className="text-[#3d5248] leading-relaxed">
-                      PayPal authorization validity and capture eligibility are verified against live PayPal API responses. Veridex never holds customer funds, and an authorization hold is not bank escrow.
-                    </span>
+                {/* Regulatory Non-Escrow Disclosure & Real ₹1 / $1 FastAPI Gateway Console */}
+                <div className="p-4 rounded-2xl bg-[#f6f5f0] border border-[rgba(11,31,23,0.1)] space-y-3 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="px-2.5 py-0.5 rounded-full bg-[#0b1f17] text-[#c8f542] font-mono text-[10px] font-bold">
+                        FASTAPI ESCROW GATEWAY
+                      </span>
+                      <span className="font-bold text-[#0b1f17]">
+                        Real Authorization Hold (payment_capture: 0 / AUTHORIZE) &amp; Capture
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {!isDeveloper && !isCaptured && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setApprovedAmountCentsInput(100);
+                            const next = saveEscrowGatewayConfig({
+                              currency: 'INR',
+                              gatewayProvider: 'RAZORPAY_INR',
+                              enableOneRupeeTestMode: true,
+                            });
+                            setGatewayConfig(next);
+                          }}
+                          className="px-3 py-1 rounded-full bg-[#059669] hover:bg-[#047857] text-white text-[11px] font-bold transition cursor-pointer"
+                        >
+                          ⚡ Set ₹1.00 (100 Paise) Live Hold Test
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setShowGatewaySettings((prev) => !prev)}
+                        className="px-3 py-1 rounded-full bg-white hover:bg-[#e9efe6] border border-[rgba(11,31,23,0.15)] text-[#0b1f17] text-[11px] font-semibold cursor-pointer"
+                      >
+                        ⚙️ {showGatewaySettings ? 'Hide Gateway Settings' : 'FastAPI / Gateway Config'}
+                      </button>
+                    </div>
                   </div>
+
+                  <p className="text-[11px] text-[#3d5248] leading-relaxed">
+                    Calls your FastAPI escrow endpoint (<code className="font-mono">{gatewayConfig.fastApiUrl}/api/v1/escrow/*</code>) with{' '}
+                    <code className="font-mono font-semibold">payment_capture: 0</code> (Razorpay ₹1 INR freeze) or{' '}
+                    <code className="font-mono font-semibold">intent: &quot;AUTHORIZE&quot;</code> (PayPal Orders v2 hold), and falls back gracefully if keys are not configured yet.
+                  </p>
+
+                  {showGatewaySettings && (
+                    <div className="p-3.5 rounded-xl bg-white border border-[rgba(11,31,23,0.1)] grid grid-cols-1 sm:grid-cols-3 gap-3 text-[11px]">
+                      <div>
+                        <label className="font-semibold text-[#0b1f17] block mb-1">
+                          FastAPI Escrow Server URL
+                        </label>
+                        <input
+                          type="text"
+                          value={gatewayConfig.fastApiUrl}
+                          onChange={(e) => {
+                            const next = saveEscrowGatewayConfig({ fastApiUrl: e.target.value });
+                            setGatewayConfig(next);
+                          }}
+                          placeholder="http://127.0.0.1:8000"
+                          className="w-full px-3 py-1.5 rounded-lg bg-[#f6f5f0] border border-gray-300 font-mono text-[#0b1f17]"
+                        />
+                      </div>
+                      <div>
+                        <label className="font-semibold text-[#0b1f17] block mb-1">
+                          Currency &amp; Hold Mode
+                        </label>
+                        <select
+                          value={gatewayConfig.currency}
+                          onChange={(e) => {
+                            const curr = e.target.value as 'INR' | 'USD';
+                            const next = saveEscrowGatewayConfig({
+                              currency: curr,
+                              gatewayProvider: curr === 'INR' ? 'RAZORPAY_INR' : 'PAYPAL_USD',
+                            });
+                            setGatewayConfig(next);
+                          }}
+                          className="w-full px-3 py-1.5 rounded-lg bg-[#f6f5f0] border border-gray-300 font-semibold text-[#0b1f17]"
+                        >
+                          <option value="INR">INR (₹) — payment_capture: 0 (₹1 Hold)</option>
+                          <option value="USD">USD ($) — PayPal Orders v2 AUTHORIZE</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="font-semibold text-[#0b1f17] block mb-1">
+                          Razorpay Key ID (Optional Checkout Popup)
+                        </label>
+                        <input
+                          type="text"
+                          value={gatewayConfig.razorpayKeyId}
+                          onChange={(e) => {
+                            const next = saveEscrowGatewayConfig({ razorpayKeyId: e.target.value.trim() });
+                            setGatewayConfig(next);
+                          }}
+                          placeholder="rzp_test_... or rzp_live_..."
+                          className="w-full px-3 py-1.5 rounded-lg bg-[#f6f5f0] border border-gray-300 font-mono text-[#0b1f17]"
+                        />
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* Virtual Hold Vault Card */}
@@ -1771,14 +2055,44 @@ export function ReviewsPage({
                   </div>
 
                   {isCaptured && (
-                    <div className="p-3.5 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-100 text-xs flex flex-wrap items-center justify-between gap-2.5">
-                      <div className="flex items-center gap-2">
-                        <span className="text-base font-bold">✓</span>
-                        <span>
-                          <strong>Milestone Settled:</strong> Approved funds released and audit proof recorded.
+                    <div className="p-4 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-100 text-xs space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2.5">
+                        <div className="flex items-center gap-2">
+                          <span className="text-base font-bold">✓</span>
+                          <span>
+                            <strong>Milestone Settled:</strong> Approved funds released, source code unlocked, and 45-Day Support activated!
+                          </span>
+                        </div>
+                        <span className="px-3 py-1 rounded-full bg-[#c8f542] text-[#0b1f17] font-mono text-[11px] font-extrabold">
+                          🛡️ 45-Day Support Active (45 days remaining)
                         </span>
                       </div>
-                      <div className="flex items-center gap-2">
+
+                      {latestSub?.repoUrl && (
+                        <div className="p-3 rounded-xl bg-black/30 border border-emerald-400/30 flex flex-wrap items-center justify-between gap-2">
+                          <div className="font-mono text-[11px]">
+                            <span className="text-emerald-300 font-bold">🔓 Unlocked Source Code:</span>{' '}
+                            <a
+                              href={latestSub.repoUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-white underline hover:text-emerald-200"
+                            >
+                              {latestSub.repoUrl} ↗
+                            </a>
+                          </div>
+                          <a
+                            href={`${latestSub.repoUrl.replace(/\/$/, '')}/archive/refs/heads/${latestSub.branch || 'main'}.zip`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-[11px] transition"
+                          >
+                            ⬇️ Download Source Code (.ZIP)
+                          </a>
+                        </div>
+                      )}
+
+                      <div className="flex items-center justify-end gap-2">
                         <button
                           type="button"
                           onClick={onOpenPassport}
@@ -1958,7 +2272,11 @@ export function ReviewsPage({
                   {isDeveloper ? 'My Code Deliverable:' : 'Developer Submission:'}
                 </span>
                 <span className="font-semibold text-[#0b1f17] truncate max-w-[150px]">
-                  {latestSub ? latestSub.repoUrl.split('/').pop() || 'Flight App' : 'Pending'}
+                  {latestSub
+                    ? !isDeveloper && !isCaptured
+                      ? '🔒 Locked until SETTLED'
+                      : latestSub.repoUrl.split('/').pop() || 'Repository'
+                    : 'Pending'}
                 </span>
               </div>
               <div className="flex items-center justify-between p-2.5 rounded-xl bg-white border border-[rgba(11,31,23,0.06)]">

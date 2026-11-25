@@ -12,6 +12,7 @@ export type AppRoute =
   | '/trust'
   | '/disputes'
   | '/settings'
+  | '/profile'
   | '/developers'
   | '/docs';
 
@@ -27,6 +28,7 @@ export const VALID_APP_ROUTES: ReadonlySet<string> = new Set<string>([
   '/trust',
   '/disputes',
   '/settings',
+  '/profile',
   '/developers',
   '/docs',
 ]);

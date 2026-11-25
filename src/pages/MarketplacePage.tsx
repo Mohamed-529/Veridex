@@ -346,10 +346,21 @@ export function MarketplacePage({
     }
   };
 
-  // Adjust total budget dynamically within ±50% range (min $500, max $25,000) and rescale milestones
+  // Adjust total budget dynamically within ±50% range (or 1-unit ₹1/$1 live escrow test mode)
   const handleBudgetChange = (nextTotalUsd: number) => {
     setGeneratedSpec((prev) => {
       if (!prev || prev.milestones.length === 0) return prev;
+      if (nextTotalUsd === 1) {
+        const oneUnitMilestones = prev.milestones.map((m, idx) => ({
+          ...m,
+          agreedAmountUsd: idx === 0 ? 1 : 0,
+        }));
+        return {
+          ...prev,
+          estimatedTotalUsd: 1,
+          milestones: oneUnitMilestones.filter((m) => m.agreedAmountUsd > 0),
+        };
+      }
       const minUsd = Math.max(500, Math.round((prev.baseTotalUsd * 0.5) / 100) * 100);
       const maxUsd = Math.min(25000, Math.round((prev.baseTotalUsd * 1.5) / 100) * 100);
       const clampedUsd = Math.max(minUsd, Math.min(maxUsd, Math.round(nextTotalUsd / 50) * 50));
@@ -1010,7 +1021,15 @@ export function MarketplacePage({
                                 <span className="font-bold text-[#0b1f17]">
                                   Adjust Project Budget Within Allowed Range (${minUsd.toLocaleString()} – ${maxUsd.toLocaleString()}):
                                 </span>
-                                <div className="flex items-center gap-2 font-mono">
+                                <div className="flex flex-wrap items-center gap-2 font-mono">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleBudgetChange(1)}
+                                    className="px-3 py-1 rounded-lg bg-[#edf6f0] hover:bg-[#d5ebd9] border border-[#2f7a50] text-[#116329] text-[11px] font-bold cursor-pointer"
+                                    title="Set contract budget to ₹1 / $1 (100 subunits) for real live gateway hold & release testing"
+                                  >
+                                    ⚡ Set ₹1 / $1 Live Test
+                                  </button>
                                   <button
                                     type="button"
                                     onClick={() => handleBudgetChange(generatedSpec.estimatedTotalUsd - 200)}

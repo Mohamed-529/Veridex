@@ -744,40 +744,6 @@ export function FullScreenLoginPage({
               </p>
             )}
           </form>
-
-          {/* Divider + Instant 1-Click Sandbox Access */}
-          <div className="pt-2 space-y-3">
-            <div className="relative flex items-center">
-              <div className="flex-grow border-t border-[#d0d7de]" />
-              <span className="flex-shrink mx-3 text-xs text-[#59636e]">
-                or Instant 1-Click Sandbox Access
-              </span>
-              <div className="flex-grow border-t border-[#d0d7de]" />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                disabled={loading}
-                onClick={() => handleQuickSandbox('client_01')}
-                className="w-full py-2 px-3 rounded-md border border-[#d0d7de] bg-[#f6f8fa] hover:bg-[#eef1f4] text-[#1f2328] text-xs font-medium transition flex items-center justify-center gap-2 cursor-pointer"
-                title="Elena Vance (Client)"
-              >
-                <span>👔</span>
-                <span>Elena Vance (Client)</span>
-              </button>
-              <button
-                type="button"
-                disabled={loading}
-                onClick={() => handleQuickSandbox('dev_01')}
-                className="w-full py-2 px-3 rounded-md border border-[#d0d7de] bg-[#f6f8fa] hover:bg-[#eef1f4] text-[#1f2328] text-xs font-medium transition flex items-center justify-center gap-2 cursor-pointer"
-                title="Marcus Chen (Developer)"
-              >
-                <span>💻</span>
-                <span>Marcus Chen (Developer)</span>
-              </button>
-            </div>
-          </div>
         </div>
 
         <div className="h-4" />

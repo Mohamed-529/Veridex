@@ -4,7 +4,7 @@ import type { Contract, User } from '../../types/domain.ts';
 import { GlowRingButton } from '../ui/GlowRingButton.tsx';
 import { ClientStepPath } from './ClientStepPath.tsx';
 import { getInitials } from '../../utils/developerProfiles.ts';
-import { getContractPartyNames } from '../../utils/localWorkflowStore.ts';
+import { getContractPartyNames, getContractSupportWarrantyStatus } from '../../utils/localWorkflowStore.ts';
 
 interface ClientWelcomeHomeProps {
   currentUser: User | null;
@@ -341,6 +341,45 @@ export function ClientWelcomeHome({
 
               {/* 4 Plain-English Animated Step Path */}
               <ClientStepPath />
+
+              {/* Source Code Lock & 45-Day Post-Payout Support Countdown */}
+              {activeContract && (() => {
+                const warranty = getContractSupportWarrantyStatus(
+                  activeContract.id,
+                  activeContract.milestones
+                );
+                return (
+                  <div className="p-3.5 rounded-2xl border text-xs flex flex-wrap items-center justify-between gap-2.5 bg-[#f6f8fa] border-[#d0d7de]">
+                    {warranty.isSettled ? (
+                      <>
+                        <span className="font-bold text-[#116329] flex items-center gap-1.5">
+                          <span>🛡️</span>
+                          <span>
+                            45-Day Support &amp; Warranty Active ({warranty.daysRemaining} days remaining)
+                          </span>
+                        </span>
+                        {warranty.unlockedRepoUrl && (
+                          <a
+                            href={warranty.unlockedRepoUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-3 py-1 rounded-full bg-[#059669] text-white font-mono text-[11px] font-bold hover:bg-[#047857] transition"
+                          >
+                            🔓 Open Unlocked GitHub Repo ↗
+                          </a>
+                        )}
+                      </>
+                    ) : (
+                      <span className="font-semibold text-[#59636e] flex items-center gap-1.5">
+                        <span>🔒</span>
+                        <span>
+                          GitHub Source Code Locked until payment reaches SETTLED (+ 45-Day Post-Payout Support)
+                        </span>
+                      </span>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
 
             {/* Bottom Action Bar */}

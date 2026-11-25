@@ -23,11 +23,41 @@ export interface DeveloperShowcaseProfile {
   portfolioUrl: string;
   skills: string[];
   projects: DeveloperPortfolioProject[];
+  upiId?: string;
+  paypalEmail?: string;
+  preferredCurrency?: 'INR' | 'USD';
+  phone?: string;
+  companyName?: string;
+  role?: 'CLIENT' | 'DEVELOPER' | 'REVIEWER';
   isRegisteredUser: boolean;
   updatedAt: string;
 }
 
+export interface UserFullProfile {
+  userId: string;
+  role: 'CLIENT' | 'DEVELOPER' | 'REVIEWER';
+  name: string;
+  email: string;
+  headline: string;
+  bio: string;
+  location: string;
+  phone: string;
+  companyName: string;
+  hourlyRate: string;
+  yearsExperience: string;
+  availability: 'Available Now' | 'Open to Offers' | 'Booked';
+  skills: string[];
+  githubUrl: string;
+  portfolioUrl: string;
+  upiId: string;
+  paypalEmail: string;
+  preferredCurrency: 'INR' | 'USD';
+  projects: DeveloperPortfolioProject[];
+  updatedAt: string;
+}
+
 const STORAGE_KEY = 'veridex_developer_profiles_v1';
+const USER_PROFILES_KEY = 'veridex_user_full_profiles_v1';
 
 export function getInitials(name: string): string {
   const cleaned = (name || 'U').trim();
@@ -38,10 +68,11 @@ export function getInitials(name: string): string {
   return cleaned.slice(0, 2).toUpperCase();
 }
 
-export function isDemoSandboxUser(user: User | null | undefined): boolean {
-  if (!user) return false;
-  if (user.isDemoAccount) return true;
-  return user.id === 'client_01' || user.id === 'dev_01' || user.id === 'reviewer_01';
+/**
+ * All pre-populated seed/demo contracts are disabled so workspaces start 100% clean.
+ */
+export function isDemoSandboxUser(_user: User | null | undefined): boolean {
+  return false;
 }
 
 export function getAllRegisteredDeveloperProfiles(): DeveloperShowcaseProfile[] {
@@ -74,4 +105,83 @@ export function upsertDeveloperProfile(profile: DeveloperShowcaseProfile): Devel
     // Ignore storage quota errors
   }
   return next;
+}
+
+export function getUserFullProfile(user: User | null): UserFullProfile | null {
+  if (!user) return null;
+  try {
+    const raw = window.localStorage.getItem(USER_PROFILES_KEY);
+    const map: Record<string, UserFullProfile> = raw ? JSON.parse(raw) : {};
+    if (map[user.id]) {
+      return map[user.id];
+    }
+  } catch {
+    // fallback below
+  }
+
+  const devProf = getDeveloperProfile(user.id);
+  return {
+    userId: user.id,
+    role: user.role,
+    name: devProf?.name || user.name,
+    email: devProf?.email || user.email,
+    headline:
+      devProf?.headline ||
+      (user.role === 'CLIENT' ? 'Software Product Client & Contract Fiduciary' : 'Full-Stack Software Engineer'),
+    bio: devProf?.bio || '',
+    location: devProf?.location || 'India',
+    phone: devProf?.phone || '',
+    companyName: devProf?.companyName || '',
+    hourlyRate: devProf?.hourlyRate || '$50/hr',
+    yearsExperience: devProf?.yearsExperience || '3+ Years',
+    availability: devProf?.availability || 'Available Now',
+    skills: devProf?.skills || [],
+    githubUrl: devProf?.githubUrl || '',
+    portfolioUrl: devProf?.portfolioUrl || '',
+    upiId: devProf?.upiId || '',
+    paypalEmail: devProf?.paypalEmail || user.email,
+    preferredCurrency: devProf?.preferredCurrency || 'INR',
+    projects: devProf?.projects || [],
+    updatedAt: devProf?.updatedAt || new Date().toISOString(),
+  };
+}
+
+export function saveUserFullProfile(profile: UserFullProfile): UserFullProfile {
+  try {
+    const raw = window.localStorage.getItem(USER_PROFILES_KEY);
+    const map: Record<string, UserFullProfile> = raw ? JSON.parse(raw) : {};
+    map[profile.userId] = profile;
+    window.localStorage.setItem(USER_PROFILES_KEY, JSON.stringify(map));
+  } catch {
+    // Ignore quota errors
+  }
+
+  if (profile.role === 'DEVELOPER') {
+    upsertDeveloperProfile({
+      userId: profile.userId,
+      name: profile.name,
+      email: profile.email,
+      avatar: getInitials(profile.name),
+      headline: profile.headline,
+      bio: profile.bio,
+      location: profile.location,
+      hourlyRate: profile.hourlyRate,
+      yearsExperience: profile.yearsExperience,
+      availability: profile.availability,
+      githubUrl: profile.githubUrl,
+      portfolioUrl: profile.portfolioUrl,
+      skills: profile.skills,
+      projects: profile.projects,
+      upiId: profile.upiId,
+      paypalEmail: profile.paypalEmail,
+      preferredCurrency: profile.preferredCurrency,
+      phone: profile.phone,
+      companyName: profile.companyName,
+      role: profile.role,
+      isRegisteredUser: true,
+      updatedAt: profile.updatedAt,
+    });
+  }
+
+  return profile;
 }

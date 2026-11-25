@@ -9,6 +9,76 @@ import type { MilestoneDeliveryMode } from './inputValidation.ts';
 
 const CONTRACTS_KEY = 'veridex_custom_contracts_v1';
 const MILESTONE_STATE_KEY = 'veridex_milestone_workflow_v1';
+const PROJECT_CHAT_KEY = 'veridex_project_live_chat_v1';
+const ESCROW_GATEWAY_CONFIG_KEY = 'veridex_escrow_gateway_config_v1';
+
+export interface DeepCodeFinding {
+  severity: 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW';
+  category:
+    | 'MISSING_FEATURE'
+    | 'STUB_OR_TODO'
+    | 'HARDCODED_MOCK_DATA'
+    | 'SECURITY_FLAW'
+    | 'LAYER_MISSING'
+    | 'SCOPE_MISMATCH';
+  file: string;
+  line: number | null;
+  requirementRef: string;
+  detail: string;
+  codeSnippet?: string;
+}
+
+export interface DeepCodeInspectionReport {
+  repoOwner: string;
+  repoName: string;
+  branch: string;
+  commitSha: string;
+  prNumber: number | null;
+  totalFilesInRepo: number;
+  inspectedFiles: Array<{
+    path: string;
+    lineCount: number;
+    status: 'VERIFIED' | 'FLAGGED' | 'MISSING';
+    summary: string;
+  }>;
+  prDiffFilesCount: number;
+  layerChecks: Array<{
+    layer: 'UI Components' | 'Backend API Logic' | 'Database Schema/Queries' | 'AI Workflows' | 'Security & Zero-Stub Gate';
+    required: boolean;
+    passed: boolean;
+    matchedFiles: string[];
+    evidenceSummary: string;
+  }>;
+  completenessPct: number;
+  passedZeroTolerance: boolean;
+  findings: DeepCodeFinding[];
+  inspectedAt: string;
+}
+
+export interface ProjectChatMessage {
+  id: string;
+  contractId: string;
+  milestoneId?: string;
+  senderId: string;
+  senderName: string;
+  senderRole: 'CLIENT' | 'DEVELOPER' | 'REVIEWER';
+  text: string;
+  imageAttachments: Array<{
+    id: string;
+    name: string;
+    dataUrl: string;
+  }>;
+  isRevisionRequest?: boolean;
+  createdAt: string;
+}
+
+export interface EscrowGatewayConfig {
+  fastApiUrl: string;
+  gatewayProvider: 'RAZORPAY_INR' | 'PAYPAL_USD';
+  razorpayKeyId: string;
+  currency: 'INR' | 'USD';
+  enableOneRupeeTestMode: boolean;
+}
 
 export interface StoredContractMeta {
   contract: Contract;
@@ -17,6 +87,8 @@ export interface StoredContractMeta {
   developerAccepted?: boolean;
   deliveryMode?: MilestoneDeliveryMode;
   liveEmbarkoUrl?: string;
+  settledAtIso?: string;
+  repoUrl?: string;
 }
 
 export interface StoredMilestoneWorkflow {
@@ -25,10 +97,12 @@ export interface StoredMilestoneWorkflow {
     liveEmbarkoUrl?: string;
   };
   evaluation?: EvaluationRun;
+  deepCodeReport?: DeepCodeInspectionReport;
   approval?: HumanApprovalRecord;
   paypalTx?: PayPalTransactionRecord;
   deliveryMode?: MilestoneDeliveryMode;
   liveEmbarkoUrl?: string;
+  settledAtIso?: string;
 }
 
 function readJson<T>(key: string, fallback: T): T {
@@ -51,9 +125,24 @@ function writeJson<T>(key: string, value: T): void {
   }
 }
 
+export function isSeedContractId(id: string | undefined | null): boolean {
+  if (!id) return false;
+  return (
+    id.startsWith('contract_seed_') ||
+    id.startsWith('contract_demo_') ||
+    id === 'contract_01'
+  );
+}
+
 export function getAllLocalContractMetas(): StoredContractMeta[] {
   const list = readJson<StoredContractMeta[]>(CONTRACTS_KEY, []);
-  return Array.isArray(list) ? list : [];
+  if (!Array.isArray(list)) return [];
+  // Strictly purge any legacy pre-populated seed/demo contracts
+  const filtered = list.filter((m) => m?.contract?.id && !isSeedContractId(m.contract.id));
+  if (filtered.length !== list.length) {
+    writeJson(CONTRACTS_KEY, filtered);
+  }
+  return filtered;
 }
 
 export function getLocalContracts(): Contract[] {
@@ -66,6 +155,8 @@ export function getContractPartyNames(contractId: string): {
   developerAccepted: boolean;
   deliveryMode: MilestoneDeliveryMode;
   liveEmbarkoUrl?: string;
+  settledAtIso?: string;
+  repoUrl?: string;
 } | null {
   const found = getAllLocalContractMetas().find((m) => m.contract.id === contractId);
   if (!found) return null;
@@ -75,6 +166,8 @@ export function getContractPartyNames(contractId: string): {
     developerAccepted: Boolean(found.developerAccepted),
     deliveryMode: found.deliveryMode ?? 'EXISTING_CODEBASE',
     liveEmbarkoUrl: found.liveEmbarkoUrl,
+    settledAtIso: found.settledAtIso,
+    repoUrl: found.repoUrl,
   };
 }
 
@@ -102,6 +195,86 @@ export function acceptLocalContract(contractId: string): void {
     m.contract.id === contractId ? { ...m, developerAccepted: true } : m
   );
   writeJson(CONTRACTS_KEY, next);
+}
+
+export function markContractSettled(
+  contractId: string,
+  settledAtIso: string,
+  repoUrl?: string
+): void {
+  const current = getAllLocalContractMetas();
+  const next = current.map((m) =>
+    m.contract.id === contractId
+      ? {
+          ...m,
+          settledAtIso: m.settledAtIso ?? settledAtIso,
+          repoUrl: repoUrl ?? m.repoUrl,
+        }
+      : m
+  );
+  writeJson(CONTRACTS_KEY, next);
+}
+
+export function getContractSupportWarrantyStatus(
+  contractId: string,
+  milestones?: Contract['milestones']
+): {
+  isSettled: boolean;
+  settledAtIso: string | null;
+  daysRemaining: number;
+  totalWarrantyDays: number;
+  expiresAtIso: string | null;
+  unlockedRepoUrl: string | null;
+} {
+  const meta = getAllLocalContractMetas().find((m) => m.contract.id === contractId);
+  let settledAtIso: string | null = meta?.settledAtIso ?? null;
+  let unlockedRepoUrl: string | null = meta?.repoUrl ?? null;
+
+  for (const ms of milestones ?? meta?.contract.milestones ?? []) {
+    const msState = getLocalMilestoneState(contractId, ms.id);
+    if (msState?.submission?.repoUrl && !unlockedRepoUrl) {
+      unlockedRepoUrl = msState.submission.repoUrl;
+    }
+    if (
+      ms.status === 'SETTLED' ||
+      ms.paymentStatus === 'CAPTURED' ||
+      msState?.paypalTx?.status === 'CAPTURED' ||
+      msState?.settledAtIso
+    ) {
+      settledAtIso =
+        settledAtIso ??
+        msState?.settledAtIso ??
+        msState?.paypalTx?.updatedAt ??
+        ms.updatedAt ??
+        new Date().toISOString();
+    }
+  }
+
+  const totalWarrantyDays = 45;
+  if (!settledAtIso) {
+    return {
+      isSettled: false,
+      settledAtIso: null,
+      daysRemaining: totalWarrantyDays,
+      totalWarrantyDays,
+      expiresAtIso: null,
+      unlockedRepoUrl: null,
+    };
+  }
+
+  const settledMs = new Date(settledAtIso).getTime();
+  const expiresMs = settledMs + totalWarrantyDays * 24 * 60 * 60 * 1000;
+  const diffDays = Math.ceil((expiresMs - Date.now()) / (24 * 60 * 60 * 1000));
+  const daysRemaining = Math.max(0, Math.min(totalWarrantyDays, diffDays));
+
+  return {
+    isSettled: true,
+    settledAtIso,
+    daysRemaining,
+    totalWarrantyDays,
+    expiresAtIso: new Date(expiresMs).toISOString(),
+    unlockedRepoUrl,
+  };
 }
 
 export function assignDeveloperToLocalContract(
@@ -138,16 +311,21 @@ export function saveLocalContract(
   developerName: string,
   deliveryMode: MilestoneDeliveryMode = 'EXISTING_CODEBASE'
 ): void {
+  if (isSeedContractId(contract.id)) return;
   const current = getAllLocalContractMetas();
   const idx = current.findIndex((m) => m.contract.id === contract.id);
   const prevAccepted = idx >= 0 ? current[idx].developerAccepted : false;
   const prevMode = idx >= 0 ? current[idx].deliveryMode : undefined;
+  const prevSettledAt = idx >= 0 ? current[idx].settledAtIso : undefined;
+  const prevRepoUrl = idx >= 0 ? current[idx].repoUrl : undefined;
   const entry: StoredContractMeta = {
     contract,
     clientName,
     developerName,
     developerAccepted: prevAccepted,
     deliveryMode: deliveryMode || prevMode || 'EXISTING_CODEBASE',
+    settledAtIso: prevSettledAt,
+    repoUrl: prevRepoUrl,
   };
   const next = idx >= 0 ? current.map((m, i) => (i === idx ? entry : m)) : [entry, ...current];
   writeJson(CONTRACTS_KEY, next);
@@ -178,5 +356,61 @@ export function patchLocalMilestoneState(
   };
   map[key] = next;
   writeJson(MILESTONE_STATE_KEY, map);
+  if (patch.paypalTx?.status === 'CAPTURED' || patch.settledAtIso) {
+    markContractSettled(
+      contractId,
+      patch.settledAtIso ?? patch.paypalTx?.updatedAt ?? new Date().toISOString(),
+      next.submission?.repoUrl
+    );
+  }
+  return next;
+}
+
+/**
+ * Live Project Chat (Real-Time WebSocket / BroadcastChannel + Storage Sync)
+ */
+export function getProjectChatMessages(contractId: string): ProjectChatMessage[] {
+  if (!contractId) return [];
+  const all = readJson<Record<string, ProjectChatMessage[]>>(PROJECT_CHAT_KEY, {});
+  return Array.isArray(all[contractId]) ? all[contractId] : [];
+}
+
+export function appendProjectChatMessage(msg: ProjectChatMessage): ProjectChatMessage[] {
+  const all = readJson<Record<string, ProjectChatMessage[]>>(PROJECT_CHAT_KEY, {});
+  const existing = Array.isArray(all[msg.contractId]) ? all[msg.contractId] : [];
+  const updated = [...existing, msg];
+  all[msg.contractId] = updated;
+  writeJson(PROJECT_CHAT_KEY, all);
+
+  try {
+    if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
+      const bc = new BroadcastChannel('veridex_live_chat_v1');
+      bc.postMessage({ type: 'NEW_CHAT_MESSAGE', contractId: msg.contractId, message: msg });
+      bc.close();
+    }
+  } catch {
+    // Ignore BroadcastChannel errors
+  }
+
+  return updated;
+}
+
+/**
+ * Escrow Gateway Configuration (FastAPI ₹1 / $1 Hold & Release Integration)
+ */
+export function getEscrowGatewayConfig(): EscrowGatewayConfig {
+  return readJson<EscrowGatewayConfig>(ESCROW_GATEWAY_CONFIG_KEY, {
+    fastApiUrl: 'http://127.0.0.1:8000',
+    gatewayProvider: 'RAZORPAY_INR',
+    razorpayKeyId: '',
+    currency: 'INR',
+    enableOneRupeeTestMode: true,
+  });
+}
+
+export function saveEscrowGatewayConfig(patch: Partial<EscrowGatewayConfig>): EscrowGatewayConfig {
+  const current = getEscrowGatewayConfig();
+  const next: EscrowGatewayConfig = { ...current, ...patch };
+  writeJson(ESCROW_GATEWAY_CONFIG_KEY, next);
   return next;
 }
