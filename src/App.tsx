@@ -2069,14 +2069,18 @@ function AppContent() {
   // Auto-select the active user's first scoped contract & milestone when switching accounts or creating a contract
   useEffect(() => {
     if (!token || scopedContracts.length === 0) return;
-    const hasSelected = scopedContracts.some((c) => c.id === selectedContractId);
-    if (!hasSelected) {
-      const target = scopedContracts[0];
-      const firstMs = target.milestones?.[0]?.id ?? 'ms_seed_01';
-      setSelectedContractId(target.id);
-      setSelectedMilestoneId(firstMs);
+    const activeContract =
+      scopedContracts.find((c) => c.id === selectedContractId) ?? scopedContracts[0];
+    if (activeContract.id !== selectedContractId) {
+      setSelectedContractId(activeContract.id);
     }
-  }, [token, scopedContracts, selectedContractId]);
+    const hasValidMilestone = activeContract.milestones?.some(
+      (m) => m.id === selectedMilestoneId
+    );
+    if (!hasValidMilestone && activeContract.milestones?.[0]?.id) {
+      setSelectedMilestoneId(activeContract.milestones[0].id);
+    }
+  }, [token, scopedContracts, selectedContractId, selectedMilestoneId]);
 
   // 4. Multi-Page Route Dispatcher
   const renderActivePage = () => {
@@ -2241,13 +2245,24 @@ function AppContent() {
             selectedContractId={selectedContractId}
             onSelectContract={(cId) => {
               setSelectedContractId(cId);
-              const targetContract = scopedContracts.find((c) => c.id === cId);
-              const firstMs = targetContract?.milestones?.[0]?.id || selectedMilestoneId;
+              const targetContract =
+                scopedContracts.find((c) => c.id === cId) ??
+                getLocalContracts().find((c) => c.id === cId);
+              const firstMs = targetContract?.milestones?.[0]?.id || `${cId}_ms_1`;
               setSelectedMilestoneId(firstMs);
               void refreshAllData(token, firstMs, cId);
             }}
             onAssignDeveloper={handleAssignDeveloper}
-            onRefreshData={() => refreshAllData(token, selectedMilestoneId, selectedContractId)}
+            onRefreshData={() => {
+              const latestLocal = getLocalContracts();
+              const activeC =
+                latestLocal.find((c) => c.id === selectedContractId) ??
+                latestLocal[0] ??
+                scopedContracts[0];
+              const cId = activeC?.id || selectedContractId;
+              const msId = activeC?.milestones?.[0]?.id || selectedMilestoneId;
+              return refreshAllData(token, msId, cId);
+            }}
           />
         );
 
