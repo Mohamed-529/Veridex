@@ -39,23 +39,23 @@ export function ClientWelcomeHome({
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 font-sans">
-      {/* 1. CRISP STRIPE / XFLOW CLIENT HEADER */}
-      <section className="rounded-2xl bg-white border border-[#E2E8F0] p-6 sm:p-7 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+      {/* 1. UNSLOP CLIENT HEADER (Context title, no greeting, quiet status dot) */}
+      <section className="rounded-2xl bg-white border border-[#171717]/[0.08] p-6 sm:p-7 shadow-[0_1px_2px_rgba(0,0,0,0.05)]">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-2 max-w-2xl">
-            <div className="inline-flex items-center gap-2 text-xs font-medium text-[#059669]">
-              <span className="w-2 h-2 rounded-full bg-[#059669]" />
-              <span>Escrow Protected (29-Day PayPal Hold)</span>
+            <div className="inline-flex items-center gap-2 text-xs font-mono text-[#525252]">
+              <span className="w-2 h-2 rounded-full bg-[#16a34a]" />
+              <span>Escrow protected (29-day authorization hold)</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#0F172A] leading-tight">
+            <h1 className="text-2xl sm:text-3xl font-medium tracking-tight text-[#171717] leading-tight">
               {activeContract
-                ? `Active Project: ${projectTitle}`
-                : `Client Workspace — ${firstName}`}
+                ? activeContract.title
+                : 'Client contract studio'}
             </h1>
-            <p className="text-sm sm:text-base text-[#475569] leading-relaxed">
+            <p className="text-sm text-[#525252] leading-relaxed">
               {activeContract
-                ? 'Track your app step by step in plain English. Our verification engine checks every deliverable so you only release payment when everything works.'
-                : 'No active projects yet. Start your first milestone-protected project or browse developer portfolios to choose your engineer.'}
+                ? 'Track milestone verification and release payment only when deliverables satisfy every acceptance criterion'
+                : 'Scope your first milestone-governed contract or inspect verified developer portfolios'}
             </p>
           </div>
 
@@ -70,7 +70,7 @@ export function ClientWelcomeHome({
             <button
               type="button"
               onClick={() => navigate(activeContract ? '/reviews' : '/marketplace')}
-              className="px-5 py-3 min-h-[44px] rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#E2E8F0] text-[#0F172A] text-sm font-semibold transition flex items-center justify-center gap-2 cursor-pointer"
+              className="px-5 py-2.5 min-h-[42px] rounded-[10px] bg-[#f4f4f5] hover:bg-[#e4e4e7] border border-[#171717]/[0.08] text-[#171717] text-sm font-medium transition-colors flex items-center justify-center gap-2 cursor-pointer"
             >
               <span>{activeContract ? 'Review & Approve Payout →' : 'Browse Developer Portfolios →'}</span>
             </button>

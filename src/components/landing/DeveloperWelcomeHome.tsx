@@ -284,40 +284,40 @@ export function DeveloperWelcomeHome({
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 font-sans">
-      {/* 1. CLEAN STRIPE / XFLOW ENTERPRISE HEADER */}
-      <section className="rounded-2xl bg-white border border-[#E2E8F0] p-6 sm:p-7 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+      {/* 1. UNSLOP DEVELOPER HEADER (Context title, no greeting, tabular-nums) */}
+      <section className="rounded-2xl bg-white border border-[#171717]/[0.08] p-6 sm:p-7 shadow-[0_1px_2px_rgba(0,0,0,0.05)]">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
           <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-2 text-xs font-medium text-[#059669]">
-              <span className="w-2 h-2 rounded-full bg-[#059669]" />
+            <div className="inline-flex items-center gap-2 text-xs font-mono text-[#525252]">
+              <span className="w-2 h-2 rounded-full bg-[#16a34a]" />
               <span>
                 {activeContract
                   ? isAccepted
-                    ? 'Active Contract · Escrow Protected'
-                    : `${assignedContracts.length} Pending Client ${
-                        assignedContracts.length === 1 ? 'Request' : 'Requests'
+                    ? 'Active contract · Escrow protected'
+                    : `${assignedContracts.length} pending client ${
+                        assignedContracts.length === 1 ? 'request' : 'requests'
                       }`
-                  : 'Developer Account · Ready for Assignments'}
+                  : 'Developer workspace · Ready for assignments'}
               </span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#0F172A]">
+            <h1 className="text-2xl sm:text-3xl font-medium tracking-tight text-[#171717]">
               {activeContract
-                ? `Active Contract: ${activeContract.title}`
-                : `Developer Workspace — ${firstName}`}
+                ? activeContract.title
+                : 'Engineering portfolio & delivery studio'}
             </h1>
-            <p className="text-sm text-[#475569] max-w-2xl leading-relaxed">
+            <p className="text-sm text-[#525252] max-w-2xl leading-relaxed">
               {activeContract
-                ? 'Milestone-based escrow contract with automated GitHub verification and direct PayPal payout.'
-                : 'No active client requests yet. Complete your engineering profile and add past projects below so clients can evaluate your work.'}
+                ? 'Milestone escrow contract with automated GitHub PR verification and direct ₹ payout release'
+                : 'Publish your engineering profile and shipped projects below so clients can inspect your work in the Developer Directory'}
             </p>
           </div>
 
-          <div className="flex items-center gap-4 shrink-0 border-t md:border-t-0 pt-4 md:pt-0 border-[#E2E8F0]">
+          <div className="flex items-center gap-4 shrink-0 border-t md:border-t-0 pt-4 md:pt-0 border-[#171717]/[0.08]">
             <div className="text-left md:text-right">
-              <div className="text-[11px] font-medium uppercase tracking-wider text-[#64748B]">
-                {activeContract ? 'Total Escrow' : 'Published Projects'}
+              <div className="text-xs font-mono text-[#737373]">
+                {activeContract ? 'Total escrow' : 'Published projects'}
               </div>
-              <div className="text-2xl sm:text-3xl font-bold text-[#0F172A] tabular-nums">
+              <div className="text-2xl sm:text-3xl font-medium text-[#171717] tabular-nums">
                 {activeContract ? formatMoney(activeContract.totalBudgetCents) : projects.length}
               </div>
             </div>
@@ -325,9 +325,9 @@ export function DeveloperWelcomeHome({
         </div>
       </section>
 
-      {/* EMBARKO FULL-STACK DELIVERY RULE (No box, full bold line) */}
-      <p className="text-sm sm:text-base font-extrabold text-[#0F172A] tracking-tight px-1">
-        Full-Stack App Builds: Deploy live on Embarko (.embarko.app) + GitHub PR proof.
+      {/* EMBARKO FULL-STACK DELIVERY RULE (No box, clean statement) */}
+      <p className="text-sm font-medium text-[#171717] tracking-tight px-1">
+        Full-Stack App Builds: Deploy live on Embarko (.embarko.app) + GitHub PR proof
       </p>
 
       {/* 2. ACTIVE CONTRACT CARD (12-COLUMN STRUCTURED GRID, ZERO FAKE DATA) */}

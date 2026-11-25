@@ -149,31 +149,15 @@ export function VeridexShowcasePlayer({ onGetStarted }: VeridexShowcasePlayerPro
 
         {/* 16:9 Stage Viewport */}
         <div className="relative min-h-[340px] sm:min-h-[440px] p-4 sm:p-10 flex flex-col justify-between overflow-hidden">
-          {/* Ambient dynamic glow based on current chapter */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 transition-all duration-700"
-            style={{
-              background:
-                activeChapter.id === 0
-                  ? 'radial-gradient(circle at 20% 30%, rgba(56,139,253,0.18), transparent 55%)'
-                  : activeChapter.id === 1
-                  ? 'radial-gradient(circle at 80% 30%, rgba(163,113,247,0.20), transparent 55%)'
-                  : activeChapter.id === 2
-                  ? 'radial-gradient(circle at 50% 45%, rgba(46,160,67,0.22), transparent 60%)'
-                  : activeChapter.id === 3
-                  ? 'radial-gradient(circle at 30% 60%, rgba(210,153,34,0.18), transparent 55%)'
-                  : 'radial-gradient(circle at 50% 50%, rgba(63,185,80,0.26), transparent 60%)',
-            }}
-          />
+          {/* Ambient dynamic glow removed per Unslop Pass 2 (quiet dark graphite surface #0f0f10) */}
 
           {/* Chapter Header Pill */}
           <div className="relative z-10 flex items-center justify-between gap-4">
-            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-mono font-semibold text-white tracking-wider">
-              {activeChapter.tag} &mdash; {activeChapter.label.toUpperCase()}
+            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-[6px] bg-[#19191b] border border-white/[0.08] text-xs font-mono font-medium text-[#ededed]">
+              {activeChapter.tag} &mdash; {activeChapter.label}
             </span>
-            <span className="text-xs font-mono text-[#8b949e] hidden sm:inline">
-              Client &harr; Developer &harr; PayPal
+            <span className="text-xs font-mono text-[#85858b] hidden sm:inline">
+              Client &harr; Developer &harr; Escrow
             </span>
           </div>
 
@@ -181,58 +165,58 @@ export function VeridexShowcasePlayer({ onGetStarted }: VeridexShowcasePlayerPro
           {activeChapter.id === 0 && (
             <div className="relative z-10 my-auto py-6 grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
               <div className="space-y-3">
-                <div className="text-xs font-mono uppercase tracking-widest text-[#58a6ff]">
-                  Step 1 &bull; Client Fiduciary
+                <div className="text-xs font-mono text-[#a1a1a6]">
+                  Step 01 &bull; Client fiduciary
                 </div>
-                <h3 className="text-2xl sm:text-3xl font-bold text-white leading-tight">
-                  Define real milestones.<br />Lock funds safely.
+                <h3 className="text-2xl sm:text-3xl font-medium text-[#ededed] leading-tight">
+                  Define functional milestones.<br />Lock funds in ₹ escrow.
                 </h3>
-                <p className="text-sm text-[#8b949e] leading-relaxed">
-                  Elena creates the <strong className="text-white">Flight Booking System</strong> contract, assigns Marcus Chen, and secures a non-custodial 29-day PayPal hold.
+                <p className="text-sm text-[#a1a1a6] leading-relaxed">
+                  Vikram creates the <strong className="text-[#ededed] font-medium">Flight Booking System</strong> contract, assigns Arjun Karthik, and locks a 29-day authorization hold.
                 </p>
               </div>
-              <div className="rounded-xl bg-[#161b22] border border-[#30363d] p-5 space-y-4 shadow-xl">
+              <div className="rounded-2xl bg-[#19191b] border border-white/[0.08] p-5 space-y-4">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2.5">
-                    <span className="w-8 h-8 rounded-full bg-[#1f6feb] text-white text-xs font-bold flex items-center justify-center">
-                      EV
+                    <span className="w-8 h-8 rounded-full bg-[#232325] border border-white/10 text-[#ededed] text-xs font-medium flex items-center justify-center">
+                      VS
                     </span>
                     <div>
-                      <div className="text-xs font-semibold text-white">Elena Vance (Client)</div>
-                      <div className="text-[11px] text-[#8b949e]">Contract #ct_flight_01</div>
+                      <div className="text-xs font-medium text-[#ededed]">Vikram Sundar (Client)</div>
+                      <div className="text-[11px] font-mono text-[#85858b]">Contract #ct_flight_01</div>
                     </div>
                   </div>
-                  <span className="px-2.5 py-0.5 rounded-full bg-[#1f6feb]/20 text-[#58a6ff] text-[10px] font-mono font-bold">
-                    ACTIVE
+                  <span className="px-2.5 py-0.5 rounded-[6px] bg-[#4cc38a]/15 text-[#4cc38a] text-xs font-mono font-medium">
+                    Active
                   </span>
                 </div>
-                <div className="p-3.5 rounded-lg bg-[#0d1117] border border-[#30363d] space-y-2">
+                <div className="p-3.5 rounded-[10px] bg-[#141415] border border-white/[0.06] space-y-2 tabular-nums">
                   <div className="flex justify-between text-xs">
-                    <span className="text-[#8b949e]">Project</span>
-                    <span className="text-white font-semibold">Flight Booking System</span>
+                    <span className="text-[#85858b]">Project</span>
+                    <span className="text-[#ededed] font-medium">Flight Booking System</span>
                   </div>
                   <div className="flex justify-between text-xs">
-                    <span className="text-[#8b949e]">Assigned Developer</span>
-                    <span className="text-[#3fb950] font-medium">Marcus Chen</span>
+                    <span className="text-[#85858b]">Assigned developer</span>
+                    <span className="text-[#4cc38a] font-medium">Arjun Karthik</span>
                   </div>
                   <div className="flex justify-between text-xs">
-                    <span className="text-[#8b949e]">Milestone 1 Budget</span>
-                    <span className="text-white font-mono font-bold">$2,500.00</span>
+                    <span className="text-[#85858b]">Milestone 1 budget</span>
+                    <span className="text-[#ededed] font-mono font-medium">₹2,500.00</span>
                   </div>
                 </div>
                 <div
-                  className={`flex items-center justify-between px-3.5 py-2.5 rounded-lg border transition-all duration-500 ${
+                  className={`flex items-center justify-between px-3.5 py-2.5 rounded-[10px] border transition-colors duration-300 ${
                     chapterProgress > 0.45
-                      ? 'bg-[#238636]/20 border-[#3fb950]/60 text-[#3fb950]'
-                      : 'bg-[#21262d] border-[#30363d] text-[#8b949e]'
+                      ? 'bg-[#4cc38a]/15 border-[#4cc38a]/40 text-[#4cc38a]'
+                      : 'bg-[#141415] border-white/[0.06] text-[#85858b]'
                   }`}
                 >
                   <span className="text-xs font-medium">
                     {chapterProgress > 0.45
-                      ? '✓ PayPal 29-Day Hold Authorized'
-                      : 'Authorizing PayPal Hold...'}
+                      ? '✓ 29-day escrow hold authorized'
+                      : 'Authorizing escrow hold...'}
                   </span>
-                  <span className="text-[10px] font-mono">ORDERS V2</span>
+                  <span className="text-xs font-mono">INR HOLD</span>
                 </div>
               </div>
             </div>
@@ -364,43 +348,43 @@ export function VeridexShowcasePlayer({ onGetStarted }: VeridexShowcasePlayerPro
           {activeChapter.id === 3 && (
             <div className="relative z-10 my-auto py-6 grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
               <div className="space-y-3">
-                <div className="text-xs font-mono uppercase tracking-widest text-[#d29922]">
-                  Step 4 &bull; Human Fiduciary Gate
+                <div className="text-xs font-mono text-[#a1a1a6]">
+                  Step 04 &bull; Human fiduciary gate
                 </div>
-                <h3 className="text-2xl sm:text-3xl font-bold text-white leading-tight">
-                  AI recommends.<br />Only the Client approves.
+                <h3 className="text-2xl sm:text-3xl font-medium text-[#ededed] leading-tight">
+                  Agents verify.<br />Only the client approves.
                 </h3>
-                <p className="text-sm text-[#8b949e] leading-relaxed">
-                  Our deterministic policy engine computes exact cent-safe payouts. No AI agent can ever move funds without explicit human sign-off.
+                <p className="text-sm text-[#a1a1a6] leading-relaxed">
+                  Our deterministic policy engine computes exact payout caps. No agent can ever move funds without explicit human sign-off.
                 </p>
               </div>
-              <div className="rounded-xl bg-[#161b22] border border-[#30363d] p-5 space-y-3 shadow-xl">
-                <div className="text-[11px] font-mono uppercase tracking-wider text-[#8b949e]">
-                  Deterministic Settlement Receipt
+              <div className="rounded-2xl bg-[#19191b] border border-white/[0.08] p-5 space-y-3">
+                <div className="text-xs font-mono text-[#85858b]">
+                  Deterministic settlement receipt
                 </div>
-                <div className="space-y-2 text-xs border-y border-[#30363d] py-3 font-mono">
+                <div className="space-y-2 text-xs border-y border-white/[0.08] py-3 font-mono tabular-nums">
                   <div className="flex justify-between">
-                    <span className="text-[#8b949e]">Agreed Milestone Budget</span>
-                    <span className="text-white">$2,500.00</span>
+                    <span className="text-[#85858b]">Agreed milestone budget</span>
+                    <span className="text-[#ededed]">₹2,500.00</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-[#8b949e]">Late / Risk Penalty</span>
-                    <span className="text-[#3fb950]">-$0.00</span>
+                    <span className="text-[#85858b]">Late / risk penalty</span>
+                    <span className="text-[#4cc38a]">-₹0.00</span>
                   </div>
-                  <div className="flex justify-between pt-1.5 border-t border-[#30363d]/60 font-bold text-sm">
-                    <span className="text-white">Permitted Release Cap</span>
-                    <span className="text-[#3fb950]">$2,500.00</span>
+                  <div className="flex justify-between pt-1.5 border-t border-white/[0.08] font-medium text-sm">
+                    <span className="text-[#ededed]">Permitted release cap</span>
+                    <span className="text-[#4cc38a]">₹2,500.00</span>
                   </div>
                 </div>
                 <div
-                  className={`w-full py-2.5 rounded-lg text-xs font-semibold text-center transition-all duration-500 ${
+                  className={`w-full py-2.5 rounded-[10px] text-xs font-medium text-center transition-colors duration-300 ${
                     chapterProgress > 0.5
-                      ? 'bg-[#238636] text-white shadow-lg shadow-[#238636]/40 scale-[1.02]'
-                      : 'bg-[#21262d] text-[#c9d1d9]'
+                      ? 'bg-[#16a34a] text-white'
+                      : 'bg-[#232325] text-[#a1a1a6]'
                   }`}
                 >
                   {chapterProgress > 0.5
-                    ? '✓ Approved by Elena Vance (Client Fiduciary)'
+                    ? '✓ Approved by Vikram Sundar (Client Fiduciary)'
                     : 'Click to Approve Payout...'}
                 </div>
               </div>
@@ -410,23 +394,23 @@ export function VeridexShowcasePlayer({ onGetStarted }: VeridexShowcasePlayerPro
           {/* SCENE 5 (0:25 - 0:30): PAYPAL RELEASE & SHA-256 PASSPORT */}
           {activeChapter.id === 4 && (
             <div className="relative z-10 my-auto py-6 text-center max-w-xl mx-auto space-y-4">
-              <div className="w-16 h-16 rounded-2xl bg-[#238636]/20 border border-[#3fb950]/60 text-[#3fb950] flex items-center justify-center text-3xl mx-auto shadow-[0_0_40px_rgba(63,185,80,0.35)]">
+              <div className="w-14 h-14 rounded-2xl bg-[#4cc38a]/15 border border-[#4cc38a]/40 text-[#4cc38a] flex items-center justify-center text-2xl mx-auto">
                 ✓
               </div>
-              <div className="text-xs font-mono uppercase tracking-widest text-[#3fb950]">
-                Step 5 &bull; Instant PayPal Capture
+              <div className="text-xs font-mono text-[#4cc38a]">
+                Step 05 &bull; Instant payout capture &amp; source unlock
               </div>
-              <h3 className="text-2xl sm:text-4xl font-bold text-white tracking-tight">
-                $2,500.00 Released to Marcus Chen
+              <h3 className="text-2xl sm:text-4xl font-medium text-[#ededed] tracking-tight tabular-nums">
+                ₹2,500.00 released to Arjun Karthik
               </h3>
-              <p className="text-sm text-[#8b949e]">
-                Settled via PayPal Orders v2 &bull; Cryptographic SHA-256 Evidence Passport permanently recorded.
+              <p className="text-sm text-[#a1a1a6]">
+                Source code unlocked &bull; 45-day support active &bull; SHA-256 Evidence Passport sealed
               </p>
-              <div className="inline-flex flex-wrap items-center justify-center gap-2 pt-1 font-mono text-[11px]">
-                <span className="px-3 py-1 rounded-full bg-[#161b22] border border-[#3fb950]/40 text-[#3fb950]">
-                  PAYPAL CAPTURED
+              <div className="inline-flex flex-wrap items-center justify-center gap-2 pt-1 font-mono text-xs">
+                <span className="px-3 py-1 rounded-[6px] bg-[#19191b] border border-[#4cc38a]/40 text-[#4cc38a]">
+                  ESCROW CAPTURED
                 </span>
-                <span className="px-3 py-1 rounded-full bg-[#161b22] border border-[#30363d] text-[#c9d1d9]">
+                <span className="px-3 py-1 rounded-[6px] bg-[#19191b] border border-white/[0.08] text-[#ededed]">
                   SHA-256: 9f4c...a81e
                 </span>
               </div>
@@ -435,12 +419,12 @@ export function VeridexShowcasePlayer({ onGetStarted }: VeridexShowcasePlayerPro
 
           {/* Ended Overlay (after 1 full 30-sec play) */}
           {hasEnded && (
-            <div className="absolute inset-0 z-20 bg-[#0d1117]/82 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center space-y-5 animate-fadeIn">
+            <div className="absolute inset-0 z-20 bg-[#0f0f10]/90 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center space-y-5 animate-fadeIn">
               <div className="space-y-1.5">
-                <div className="text-xs font-mono uppercase tracking-widest text-[#3fb950]">
-                  30-Second Walkthrough Complete
+                <div className="text-xs font-mono text-[#4cc38a]">
+                  30-second walkthrough complete
                 </div>
-                <h4 className="text-2xl sm:text-3xl font-bold text-white">
+                <h4 className="text-2xl sm:text-3xl font-medium text-[#ededed]">
                   Ready to verify real software delivery?
                 </h4>
               </div>
@@ -448,17 +432,17 @@ export function VeridexShowcasePlayer({ onGetStarted }: VeridexShowcasePlayerPro
                 <button
                   type="button"
                   onClick={handleTogglePlay}
-                  className="px-5 py-2.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/20 text-white text-sm font-semibold transition flex items-center gap-2 cursor-pointer"
+                  className="px-5 py-2.5 rounded-[10px] bg-[#19191b] hover:bg-[#232325] border border-white/15 text-[#ededed] text-sm font-medium transition-colors flex items-center gap-2 cursor-pointer"
                 >
                   <span>▶</span>
-                  <span>Replay 30s Video</span>
+                  <span>Replay 30s tour</span>
                 </button>
                 <button
                   type="button"
                   onClick={onGetStarted}
-                  className="px-6 py-2.5 rounded-lg bg-[#1f883d] hover:bg-[#1a7f37] text-white text-sm font-semibold shadow-lg transition cursor-pointer"
+                  className="px-6 py-2.5 rounded-[10px] bg-[#16a34a] hover:bg-[#15803d] text-white text-sm font-medium transition-colors cursor-pointer"
                 >
-                  Create Free Account &rsaquo;
+                  Create escrow account &rsaquo;
                 </button>
               </div>
             </div>
@@ -466,10 +450,10 @@ export function VeridexShowcasePlayer({ onGetStarted }: VeridexShowcasePlayerPro
 
           {/* Bottom Interactive Timeline Controls */}
           <div className="relative z-10 space-y-3 pt-4">
-            {/* Progress Track */}
-            <div className="w-full h-1.5 rounded-full bg-[#21262d] overflow-hidden">
+            {/* Progress Track (Single accent #4cc38a per Unslop Pass 2) */}
+            <div className="w-full h-1.5 rounded-full bg-[#232325] overflow-hidden">
               <div
-                className="h-full bg-gradient-to-r from-[#58a6ff] via-[#bc8cff] to-[#3fb950] transition-[width] duration-100"
+                className="h-full bg-[#4cc38a]"
                 style={{ width: `${overallPercent}%` }}
               />
             </div>
