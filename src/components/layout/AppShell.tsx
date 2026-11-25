@@ -198,30 +198,30 @@ export function AppShell({
 
                 {/* Persona Switcher Popup Menu */}
                 {personaMenuOpen && (
-                  <div className="absolute right-0 mt-2 w-64 max-w-[calc(100vw-24px)] bg-white rounded-3xl shadow-xl border border-[rgba(11,31,23,0.1)] p-2 z-50 animate-fadeIn">
-                    <div className="px-3 py-2 text-[10px] font-mono uppercase tracking-wider text-[#6b7f75] border-b border-[rgba(11,31,23,0.06)] mb-1">
-                      Active Account
+                  <div className="absolute right-0 mt-2 w-64 max-w-[calc(100vw-24px)] bg-white rounded-2xl shadow-[0_8px_24px_rgba(0,0,0,0.06)] border border-[#171717]/10 p-2 z-50 animate-fadeIn">
+                    <div className="px-3 py-2 text-xs font-mono text-[#737373] border-b border-[#171717]/[0.06] mb-1">
+                      Active account
                     </div>
                     {isCustomRegisteredUser && (
-                      <div className="w-full flex items-center gap-3 px-3 py-2 rounded-2xl bg-[#e9efe6] text-[#0b1f17] font-semibold mb-1.5">
+                      <div className="w-full flex items-center gap-3 px-3 py-2 rounded-[10px] bg-[#f4f4f5] text-[#171717] font-medium mb-1.5">
                         <div
-                          className={`w-7 h-7 rounded-full text-white text-xs font-bold flex items-center justify-center shrink-0 ${currentPersonaData.color}`}
+                          className={`w-7 h-7 rounded-full text-white text-xs font-medium flex items-center justify-center shrink-0 ${currentPersonaData.color}`}
                         >
                           {currentPersonaData.avatar}
                         </div>
                         <div className="flex-1 truncate">
                           <div className="text-xs truncate">{currentPersonaData.name}</div>
-                          <div className="text-[10px] text-[#2f7a50] font-normal truncate">
+                          <div className="text-[11px] text-[#525252] font-normal truncate">
                             {currentPersonaData.org}
                           </div>
                         </div>
-                        <span className="text-xs text-[#2f7a50] font-bold">✓</span>
+                        <span className="text-xs text-[#16a34a] font-medium">✓</span>
                       </div>
                     )}
                     {!isCustomRegisteredUser && (
                       <>
-                        <div className="px-3 py-1.5 text-[10px] font-mono uppercase tracking-wider text-[#6b7f75]">
-                          Switch Sandbox Persona
+                        <div className="px-3 py-1.5 text-xs font-mono text-[#737373]">
+                          Switch sandbox persona
                         </div>
                         {personas.map((p) => {
                           const isSelected = p.id === currentUser?.id;
@@ -232,49 +232,49 @@ export function AppShell({
                                 void onSwitchPersona(p.id);
                                 setPersonaMenuOpen(false);
                               }}
-                              className={`w-full flex items-center gap-3 px-3 py-2 rounded-2xl text-left transition ${
+                              className={`w-full flex items-center gap-3 px-3 py-2 rounded-[10px] text-left transition-colors ${
                                 isSelected
-                                  ? 'bg-[#e9efe6] text-[#0b1f17] font-semibold'
-                                  : 'hover:bg-[#f6f5f0] text-[#3d5248]'
+                                  ? 'bg-[#f4f4f5] text-[#171717] font-medium'
+                                  : 'hover:bg-[#f4f4f5] text-[#525252]'
                               }`}
                             >
                               <div
-                                className={`w-7 h-7 rounded-full text-white text-xs font-bold flex items-center justify-center shrink-0 ${p.color}`}
+                                className={`w-7 h-7 rounded-full text-white text-xs font-medium flex items-center justify-center shrink-0 ${p.color}`}
                               >
                                 {p.avatar}
                               </div>
                               <div className="flex-1 truncate">
                                 <div className="text-xs">{p.name}</div>
-                                <div className="text-[10px] text-[#6b7f75]">{p.org}</div>
+                                <div className="text-[11px] text-[#737373]">{p.org}</div>
                               </div>
                               {isSelected && (
-                                <span className="text-xs text-[#2f7a50] font-bold">✓</span>
+                                <span className="text-xs text-[#16a34a] font-medium">✓</span>
                               )}
                             </button>
                           );
                         })}
                       </>
                     )}
-                    <div className="pt-1 mt-1 border-t border-[#E2E8F0] space-y-0.5">
+                    <div className="pt-1 mt-1 border-t border-[#171717]/[0.08] space-y-0.5">
                       <button
                         onClick={() => {
                           navigate('/profile');
                           setPersonaMenuOpen(false);
                         }}
-                        className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-left text-xs text-[#0F172A] hover:bg-[#F1F5F9] transition font-semibold cursor-pointer"
+                        className="w-full flex items-center justify-between px-3 py-2 rounded-[8px] text-left text-xs text-[#171717] hover:bg-[#f4f4f5] transition-colors font-medium cursor-pointer"
                       >
-                        <span>👤 My Profile &amp; Payouts</span>
-                        <span className="text-[10px] font-mono text-[#059669]">/#/profile</span>
+                        <span>My Profile &amp; Payouts</span>
+                        <span className="text-[11px] font-mono text-[#737373]">/profile</span>
                       </button>
                       <button
                         onClick={() => {
                           onStartTour();
                           setPersonaMenuOpen(false);
                         }}
-                        className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-left text-xs text-[#475569] hover:bg-[#F1F5F9] hover:text-[#0F172A] transition font-medium cursor-pointer"
+                        className="w-full flex items-center justify-between px-3 py-2 rounded-[8px] text-left text-xs text-[#525252] hover:bg-[#f4f4f5] hover:text-[#171717] transition-colors font-medium cursor-pointer"
                       >
                         <span>Product Walkthrough</span>
-                        <span className="text-[10px] font-mono text-[#64748B]">Tour</span>
+                        <span className="text-[11px] font-mono text-[#737373]">Tour</span>
                       </button>
                       {onSignOut && (
                         <button
@@ -282,7 +282,7 @@ export function AppShell({
                             onSignOut();
                             setPersonaMenuOpen(false);
                           }}
-                          className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-left text-xs text-rose-700 hover:bg-rose-50 transition font-medium cursor-pointer"
+                          className="w-full flex items-center justify-between px-3 py-2 rounded-[8px] text-left text-xs text-[#dc2626] hover:bg-rose-50 transition-colors font-medium cursor-pointer"
                         >
                           <span>Sign Out</span>
                         </button>
@@ -370,32 +370,20 @@ export function AppShell({
         <SiteFooter onNavigatePath={(path) => navigate(path)} variant="subtle" />
       </div>
 
-      {/* Native-Style Mobile Bottom Workflow Bar (Thumb-friendly navigation for Embarko mobile judging) */}
+      {/* Native-Style Mobile Bottom Workflow Bar (Unslop 16px SVG stroke 1.5 icons, zero emojis) */}
       <nav
         aria-label="Mobile Workflow Navigation"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-xl border-t border-[rgba(11,31,23,0.10)] shadow-[0_-4px_20px_rgba(11,31,23,0.06)] pb-[env(safe-area-inset-bottom)]"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-xl border-t border-[#171717]/[0.08] shadow-[0_-4px_20px_rgba(0,0,0,0.04)] pb-[env(safe-area-inset-bottom)]"
       >
         <div className="grid grid-cols-4 h-16 px-1">
           {navDestinations.map((dest) => {
             const isActive =
               currentPath === dest.path ||
               (dest.path !== '/' && currentPath.startsWith(dest.path));
-            const icon =
-              dest.path === '/marketplace'
-                ? role === 'CLIENT'
-                  ? '✨'
-                  : '💻'
-                : dest.path === '/dashboard'
-                ? '📋'
-                : dest.path === '/reviews'
-                ? role === 'CLIENT'
-                  ? '💳'
-                  : '🚀'
-                : '🛡️';
             const shortLabel =
               dest.path === '/marketplace'
                 ? role === 'CLIENT'
-                  ? 'AI Spec'
+                  ? 'Directory'
                   : 'Workspace'
                 : dest.path === '/dashboard'
                 ? 'Contracts'
@@ -409,20 +397,30 @@ export function AppShell({
               <Link
                 key={dest.path}
                 to={dest.path}
-                className={`flex flex-col items-center justify-center gap-0.5 rounded-xl transition ${
+                className={`flex flex-col items-center justify-center gap-1 rounded-[10px] transition-colors ${
                   isActive
-                    ? 'text-[#0b1f17] font-semibold'
-                    : 'text-[#6b7f75] hover:text-[#0b1f17]'
+                    ? 'text-[#171717] font-medium'
+                    : 'text-[#737373] hover:text-[#171717]'
                 }`}
               >
                 <span
-                  className={`text-base leading-none px-3 py-1 rounded-full transition ${
-                    isActive ? 'bg-[#e9efe6]' : ''
+                  className={`px-3 py-1 rounded-[8px] transition-colors ${
+                    isActive ? 'bg-[#f4f4f5] text-[#171717]' : 'text-[#737373]'
                   }`}
                 >
-                  {icon}
+                  <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+                    {dest.path === '/marketplace' ? (
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z" />
+                    ) : dest.path === '/dashboard' ? (
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 00.75-.75 2.25 2.25 0 00-.1-.664m-5.8 0A2.251 2.251 0 0113.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25z" />
+                    ) : dest.path === '/reviews' ? (
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
+                    ) : (
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
+                    )}
+                  </svg>
                 </span>
-                <span className="text-[10px] leading-tight truncate max-w-full">
+                <span className="text-[11px] leading-tight truncate max-w-full">
                   {shortLabel}
                 </span>
               </Link>
@@ -433,12 +431,14 @@ export function AppShell({
           <button
             type="button"
             onClick={role === 'CLIENT' ? onOpenCreateProject : () => navigate('/dashboard')}
-            className="flex flex-col items-center justify-center gap-0.5 text-[#1f883d] font-semibold cursor-pointer"
+            className="flex flex-col items-center justify-center gap-1 text-[#16a34a] font-medium cursor-pointer"
           >
-            <span className="text-base leading-none px-3 py-1 rounded-full bg-[#dafbe1]">
-              {role === 'CLIENT' ? '＋' : '📊'}
+            <span className="px-3 py-1 rounded-[8px] bg-[#16a34a]/10 text-[#16a34a]">
+              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+              </svg>
             </span>
-            <span className="text-[10px] leading-tight">
+            <span className="text-[11px] leading-tight">
               {role === 'CLIENT' ? 'New Project' : 'Overview'}
             </span>
           </button>

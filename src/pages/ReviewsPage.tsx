@@ -2070,44 +2070,44 @@ export function ReviewsPage({
                   )}
                 </div>
 
-                {/* Virtual Hold Vault Card */}
-                <div className="p-5 rounded-2xl bg-gradient-to-br from-[#0b1f17] to-[#1a382c] text-white space-y-4 shadow-lg">
-                  <div className="flex items-center justify-between border-b border-white/10 pb-3">
+                {/* Virtual Hold Vault Card (Unslop dark graphite #0f0f10 moment card) */}
+                <div className="p-6 rounded-2xl bg-[#0f0f10] text-[#ededed] border border-white/[0.08] space-y-4 shadow-[0_8px_24px_rgba(0,0,0,0.06)]">
+                  <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
                     <div className="flex items-center gap-2">
-                      <span className="text-lg">🏦</span>
-                      <span className="text-xs font-mono tracking-wider uppercase text-emerald-400 font-semibold">
-                        PayPal Orders v2 Virtual Vault
+                      <span className="w-2 h-2 rounded-full bg-[#4cc38a]" />
+                      <span className="text-xs font-mono text-[#ededed] font-medium">
+                        PayPal Orders v2 virtual vault
                       </span>
                     </div>
                     <span
-                      className={`px-3 py-0.5 rounded-full text-[10px] font-mono font-bold ${
+                      className={`px-2.5 py-0.5 rounded-[6px] text-xs font-mono font-medium ${
                         isCaptured
-                          ? 'bg-[#10b981] text-white'
+                          ? 'bg-[#4cc38a]/20 text-[#4cc38a] border border-[#4cc38a]/30'
                           : isAuthorized
-                          ? 'bg-amber-400 text-black'
-                          : 'bg-white/20 text-white'
+                          ? 'bg-amber-400 text-[#171717]'
+                          : 'bg-[#232325] text-[#a1a1a6] border border-white/[0.08]'
                       }`}
                     >
                       {latestTx?.status ?? reviewDetails?.milestone.paymentStatus ?? 'NOT_READY'}
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 font-mono text-[11px]">
-                    <div className="bg-white/5 p-3 rounded-xl border border-white/10">
-                      <span className="text-white/60 block text-[10px]">Order ID</span>
-                      <span className="font-bold text-white truncate block">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 font-mono text-xs">
+                    <div className="bg-[#19191b] p-3.5 rounded-[10px] border border-white/[0.08]">
+                      <span className="text-[#85858b] block text-xs">Order ID</span>
+                      <span className="font-medium text-[#ededed] truncate block mt-0.5">
                         {latestTx?.paypalOrderId ?? 'ORD-PENDING'}
                       </span>
                     </div>
-                    <div className="bg-white/5 p-3 rounded-xl border border-white/10">
-                      <span className="text-white/60 block text-[10px]">Authorization ID (29d)</span>
-                      <span className="font-bold text-emerald-400 truncate block">
+                    <div className="bg-[#19191b] p-3.5 rounded-[10px] border border-white/[0.08]">
+                      <span className="text-[#85858b] block text-xs">Authorization ID (29d)</span>
+                      <span className="font-medium text-[#4cc38a] truncate block mt-0.5">
                         {latestTx?.paypalAuthorizationId ?? (isAuthorized ? 'AUTH-LOCKED' : '—')}
                       </span>
                     </div>
-                    <div className="bg-white/5 p-3 rounded-xl border border-white/10">
-                      <span className="text-white/60 block text-[10px]">Capture ID</span>
-                      <span className="font-bold text-white truncate block">
+                    <div className="bg-[#19191b] p-3.5 rounded-[10px] border border-white/[0.08]">
+                      <span className="text-[#85858b] block text-xs">Capture ID</span>
+                      <span className="font-medium text-[#ededed] truncate block mt-0.5">
                         {latestTx?.paypalCaptureId ?? (isCaptured ? 'CAP-SETTLED' : '—')}
                       </span>
                     </div>

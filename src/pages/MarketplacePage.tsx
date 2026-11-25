@@ -682,73 +682,73 @@ export function MarketplacePage({
   const devProfileSaved = currentUser ? getDeveloperProfile(currentUser.id) : null;
 
   return (
-    <div className="min-h-screen bg-[#f6f5f0] text-[#0b1f17] pb-24">
-      {/* CRISP INTERACTIVE HEADER (Role-locked, zero pill clutter, zero cross-role toggle) */}
-      <section className="border-b border-[rgba(11,31,23,0.08)] bg-white/80 backdrop-blur-md px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+    <div className="min-h-screen bg-[#fafafa] text-[#171717] pb-24">
+      {/* UNSLOP PAGE HEADER (Solid primary text, quiet status dot, zero gradient wordmark) */}
+      <section className="border-b border-[#171717]/[0.08] bg-white px-4 sm:px-6 lg:px-8 py-6">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1.5">
+          <div className="space-y-1">
             <div className="flex items-center gap-2.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#10b981] animate-pulse" />
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight bg-gradient-to-r from-[#0b1f17] via-[#1b4332] to-[#059669] bg-clip-text text-transparent">
-                {isDeveloper ? 'Assigned Contracts & Scope' : 'Build & Match'}
+              <span className="w-2 h-2 rounded-full bg-[#16a34a]" />
+              <h1 className="text-2xl sm:text-3xl font-medium tracking-tight text-[#171717]">
+                {isDeveloper ? 'Assigned contracts & scope' : 'Scope & engineer matching'}
               </h1>
             </div>
-            <p className="text-xs sm:text-sm text-[#3d5248]">
+            <p className="text-xs sm:text-sm text-[#525252]">
               {isDeveloper
-                ? 'Inspect your assigned software contracts and open Escrow & Delivery to submit proof.'
-                : 'Define scope, adjust your budget range, and lock a verified engineer.'}
+                ? 'Inspect your assigned software contracts and open Submit Delivery to push pull request proof'
+                : 'Define project requirements, adjust your INR budget range, and lock an engineer'}
             </p>
           </div>
 
-          <div className="flex items-center gap-2 text-[11px] font-mono text-[#3d5248]">
-            <span className="px-3 py-1 rounded-full bg-[#e9efe6] border border-[#2f7a50]/20 text-[#1b4332] font-semibold">
-              {isDeveloper ? '💻 Developer View' : '👔 Client Studio'}
+          <div className="flex items-center gap-2 text-xs font-mono text-[#525252]">
+            <span className="px-3 py-1 rounded-[8px] bg-[#f4f4f5] border border-[#171717]/[0.08] text-[#171717] font-medium">
+              {isDeveloper ? 'Developer view' : 'Client studio'}
             </span>
           </div>
         </div>
       </section>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-7 space-y-7">
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
         {!isDeveloper ? (
           /* ============================================================ */
           /* CLIENT DIRECTORY & CONTRACT LOCK EXPERIENCE                  */
           /* ============================================================ */
-          <div className="space-y-7">
+          <div className="space-y-6">
             {/* NON-CLICKABLE REAL-STATE 3-STEP PROGRESS BAR */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {[
-                { num: '01', title: 'Project Scope', sub: 'Idea, PRD or Links', done: isScopeDone, active: !isScopeDone },
-                { num: '02', title: 'Select Developer', sub: 'Pick Matched Engineer', done: isDevDone, active: isScopeDone && !isDevDone },
-                { num: '03', title: 'Finalize & Lock', sub: 'Immutable Agreement', done: isLockedDone, active: isScopeDone && isDevDone && !isLockedDone },
+                { num: '01', title: 'Project scope', sub: 'Idea, PRD or links', done: isScopeDone, active: !isScopeDone },
+                { num: '02', title: 'Select developer', sub: 'Pick matched engineer', done: isDevDone, active: isScopeDone && !isDevDone },
+                { num: '03', title: 'Finalize & lock', sub: 'Immutable agreement', done: isLockedDone, active: isScopeDone && isDevDone && !isLockedDone },
               ].map((st) => (
                 <div
                   key={st.num}
-                  className={`p-3.5 rounded-2xl border transition flex items-center justify-between gap-3 select-none ${
+                  className={`p-4 rounded-2xl border transition-colors flex items-center justify-between gap-3 select-none ${
                     st.done
-                      ? 'bg-[#e3f0e7] text-[#1b4332] border-[#2f7a50]/40'
+                      ? 'bg-[#16a34a]/[0.06] text-[#171717] border-[#16a34a]/25'
                       : st.active
-                      ? 'bg-[#0b1f17] text-white border-[#0b1f17] shadow-sm'
-                      : 'bg-white/70 text-[#6b7f75] border-[rgba(11,31,23,0.08)]'
+                      ? 'bg-[#171717] text-white border-[#171717]'
+                      : 'bg-white text-[#737373] border-[#171717]/[0.08]'
                   }`}
                 >
                   <div>
-                    <div className="text-[10px] font-mono font-bold uppercase tracking-wider">
+                    <div className="text-xs font-mono font-medium">
                       Step {st.num} · {st.title}
                     </div>
-                    <div className={`text-[11px] mt-0.5 ${st.active ? 'text-[#c8f542]' : 'opacity-80'}`}>
+                    <div className={`text-xs mt-0.5 ${st.active ? 'text-[#a1a1a6]' : 'text-[#737373]'}`}>
                       {st.sub}
                     </div>
                   </div>
                   <span
-                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold ${
+                    className={`px-2.5 py-0.5 rounded-[6px] text-xs font-mono font-medium ${
                       st.done
-                        ? 'bg-[#116329] text-white'
+                        ? 'bg-[#16a34a] text-white'
                         : st.active
-                        ? 'bg-[#c8f542] text-[#0b1f17]'
-                        : 'bg-[#f6f5f0] text-[#6b7f75]'
+                        ? 'bg-white/15 text-white'
+                        : 'bg-[#f4f4f5] text-[#737373]'
                     }`}
                   >
-                    {st.done ? '✓ DONE' : st.active ? 'CURRENT' : 'PENDING'}
+                    {st.done ? 'Done' : st.active ? 'Current' : 'Pending'}
                   </span>
                 </div>
               ))}
@@ -858,18 +858,18 @@ export function MarketplacePage({
                     </div>
                   </section>
                 ) : (
-                  <section className="bg-white rounded-3xl p-6 sm:p-7 border border-[rgba(11,31,23,0.08)] shadow-sm space-y-5">
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[rgba(11,31,23,0.06)] pb-4">
-                      <h2 className="text-base sm:text-lg font-bold text-[#0b1f17]">
-                        Define Software Scope
+                  <section className="bg-white rounded-2xl p-6 sm:p-7 border border-[#171717]/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.05)] space-y-5">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#171717]/[0.08] pb-4">
+                      <h2 className="text-base sm:text-lg font-medium text-[#171717]">
+                        Define software scope
                       </h2>
 
-                      {/* 3 Clean Client Requirement Options */}
-                      <div className="inline-flex p-1 rounded-full bg-[#f6f5f0] border border-[rgba(11,31,23,0.08)]">
+                      {/* 3 Clean Client Requirement Options (Zero emojis, 8px control radius) */}
+                      <div className="inline-flex p-1 rounded-[10px] bg-[#f4f4f5] border border-[#171717]/[0.08]">
                         {[
-                          { id: 'IDEA' as const, label: '✨ Describe Idea' },
-                          { id: 'FILE' as const, label: '📄 Upload PRD / File' },
-                          { id: 'LINKS' as const, label: '🔗 Paste Links' },
+                          { id: 'IDEA' as const, label: 'Describe Idea' },
+                          { id: 'FILE' as const, label: 'Upload PRD / File' },
+                          { id: 'LINKS' as const, label: 'Paste Links' },
                         ].map((opt) => (
                           <button
                             key={opt.id}
@@ -878,10 +878,10 @@ export function MarketplacePage({
                               setIntakeTab(opt.id);
                               setSpecInputError(null);
                             }}
-                            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer ${
+                            className={`px-3.5 py-1.5 rounded-[8px] text-xs font-medium transition-colors cursor-pointer ${
                               intakeTab === opt.id
-                                ? 'bg-[#0b1f17] text-white shadow-sm'
-                                : 'text-[#3d5248] hover:text-[#0b1f17]'
+                                ? 'bg-white text-[#171717] shadow-[0_1px_2px_rgba(0,0,0,0.05)] border border-[#171717]/[0.08]'
+                                : 'text-[#525252] hover:text-[#171717]'
                             }`}
                           >
                             {opt.label}
@@ -890,23 +890,23 @@ export function MarketplacePage({
                       </div>
                     </div>
 
-                    {/* Motion-Styled 2-Card Delivery Scope Switcher (Clean Graphics, Zero Text Wall) */}
+                    {/* 2-Card Delivery Scope Switcher (Unslop surface step, no hover scale) */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <button
                         type="button"
                         onClick={() => setDeliveryMode('EXISTING_CODEBASE')}
-                        className={`group p-3.5 rounded-2xl border text-left transition-all duration-200 flex items-center gap-3.5 cursor-pointer ${
+                        className={`p-3.5 rounded-[12px] border text-left transition-colors flex items-center gap-3.5 cursor-pointer ${
                           deliveryMode === 'EXISTING_CODEBASE'
-                            ? 'bg-[#0b1f17] text-white border-[#0b1f17] shadow-md scale-[1.01]'
-                            : 'bg-[#f6f5f0] text-[#0b1f17] border-[rgba(11,31,23,0.1)] hover:border-[#2f7a50]'
+                            ? 'bg-[#171717] text-white border-[#171717]'
+                            : 'bg-[#fafafa] text-[#171717] border-[#171717]/[0.08] hover:border-[#171717]/25'
                         }`}
                       >
                         <div
-                          className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-transform group-hover:scale-110 ${
-                            deliveryMode === 'EXISTING_CODEBASE' ? 'bg-[#c8f542] text-[#0b1f17]' : 'bg-white text-[#0b1f17]'
+                          className={`w-9 h-9 rounded-[8px] flex items-center justify-center shrink-0 ${
+                            deliveryMode === 'EXISTING_CODEBASE' ? 'bg-white/15 text-white' : 'bg-white text-[#171717] border border-[#171717]/[0.08]'
                           }`}
                         >
-                          <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2.2">
+                          <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="1.5">
                             <circle cx="6" cy="6" r="2.5" />
                             <circle cx="6" cy="18" r="2.5" />
                             <circle cx="18" cy="9" r="2.5" />
@@ -914,8 +914,8 @@ export function MarketplacePage({
                           </svg>
                         </div>
                         <div>
-                          <div className="text-xs font-bold">Code Update</div>
-                          <div className={`text-[11px] font-mono ${deliveryMode === 'EXISTING_CODEBASE' ? 'text-[#c8f542]' : 'text-[#6b7f75]'}`}>
+                          <div className="text-xs font-medium">Code Update</div>
+                          <div className={`text-[11px] font-mono ${deliveryMode === 'EXISTING_CODEBASE' ? 'text-[#a1a1a6]' : 'text-[#737373]'}`}>
                             GitHub PR + Commit
                           </div>
                         </div>
@@ -924,25 +924,25 @@ export function MarketplacePage({
                       <button
                         type="button"
                         onClick={() => setDeliveryMode('FULL_STACK_APP')}
-                        className={`group p-3.5 rounded-2xl border text-left transition-all duration-200 flex items-center gap-3.5 cursor-pointer ${
+                        className={`p-3.5 rounded-[12px] border text-left transition-colors flex items-center gap-3.5 cursor-pointer ${
                           deliveryMode === 'FULL_STACK_APP'
-                            ? 'bg-[#0b1f17] text-white border-[#0b1f17] shadow-md scale-[1.01]'
-                            : 'bg-[#f6f5f0] text-[#0b1f17] border-[rgba(11,31,23,0.1)] hover:border-[#2f7a50]'
+                            ? 'bg-[#171717] text-white border-[#171717]'
+                            : 'bg-[#fafafa] text-[#171717] border-[#171717]/[0.08] hover:border-[#171717]/25'
                         }`}
                       >
                         <div
-                          className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-transform group-hover:scale-110 ${
-                            deliveryMode === 'FULL_STACK_APP' ? 'bg-[#c8f542] text-[#0b1f17]' : 'bg-white text-[#059669]'
+                          className={`w-9 h-9 rounded-[8px] flex items-center justify-center shrink-0 ${
+                            deliveryMode === 'FULL_STACK_APP' ? 'bg-white/15 text-white' : 'bg-white text-[#16a34a] border border-[#171717]/[0.08]'
                           }`}
                         >
-                          <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2.2">
+                          <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="1.5">
                             <circle cx="12" cy="12" r="9" />
                             <path d="M3.6 9h16.8M3.6 15h16.8M12 3a14.5 14.5 0 0 1 0 18M12 3a14.5 14.5 0 0 0 0 18" />
                           </svg>
                         </div>
                         <div>
-                          <div className="text-xs font-bold">Full-Stack App</div>
-                          <div className={`text-[11px] font-mono ${deliveryMode === 'FULL_STACK_APP' ? 'text-[#c8f542]' : 'text-[#6b7f75]'}`}>
+                          <div className="text-xs font-medium">Full-Stack App</div>
+                          <div className={`text-[11px] font-mono ${deliveryMode === 'FULL_STACK_APP' ? 'text-[#a1a1a6]' : 'text-[#737373]'}`}>
                             GitHub PR + *.embarko.app
                           </div>
                         </div>
@@ -1056,33 +1056,36 @@ export function MarketplacePage({
                         type="button"
                         disabled={isGenerating || !isStep1InputReady}
                         onClick={handleGenerateSpec}
-                        className="px-6 py-2.5 rounded-full bg-[#0b1f17] hover:bg-[#1a382c] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold transition shadow-sm flex items-center gap-2 cursor-pointer"
+                        style={{
+                          boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.14), 0 1px 2px rgba(0,0,0,0.06)',
+                        }}
+                        className="px-5 py-2.5 rounded-[10px] bg-[#171717] hover:bg-[#262626] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-medium transition-colors flex items-center gap-2 cursor-pointer"
                       >
                         {isGenerating ? (
                           <>
                             <span className="w-3 h-3 rounded-full border-2 border-white/30 border-t-white animate-spin" />
-                            <span>Generating Milestones...</span>
+                            <span>Generating milestones...</span>
                           </>
                         ) : (
-                          <span>⚡ Generate Milestones &amp; Budget</span>
+                          <span>Generate Milestones &amp; Budget</span>
                         )}
                       </button>
                     </div>
 
                     {/* GENERATED SPEC + CLIENT BUDGET RANGE SLIDER */}
                     {generatedSpec && (
-                      <div className="p-6 rounded-2xl bg-[#f6f5f0] border border-[rgba(11,31,23,0.08)] space-y-5">
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[rgba(11,31,23,0.08)] pb-4">
+                      <div className="p-6 rounded-2xl bg-[#fafafa] border border-[#171717]/[0.08] space-y-5">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#171717]/[0.08] pb-4">
                           <div className="space-y-1">
-                            <span className="text-xs font-mono text-[#2f7a50] font-bold">
-                              ✓ {generatedSpec.milestones.length} MILESTONES READY
+                            <span className="text-xs font-mono text-[#16a34a] font-medium">
+                              ✓ {generatedSpec.milestones.length} milestones ready
                             </span>
-                            <h3 className="text-xl font-bold text-[#0b1f17]">{generatedSpec.title}</h3>
-                            <p className="text-sm text-[#3d5248] line-clamp-2">{generatedSpec.summary}</p>
+                            <h3 className="text-xl font-medium text-[#171717]">{generatedSpec.title}</h3>
+                            <p className="text-sm text-[#525252] line-clamp-2">{generatedSpec.summary}</p>
                           </div>
                           <div className="text-right shrink-0">
-                            <div className="text-xs text-[#6b7f75]">Total Budget</div>
-                            <div className="text-3xl font-black text-[#0b1f17] tabular-nums">
+                            <div className="text-xs text-[#737373]">Total budget</div>
+                            <div className="text-3xl font-medium text-[#171717] tabular-nums">
                               ₹{generatedSpec.estimatedTotalUsd.toLocaleString('en-IN')}
                             </div>
                           </div>
@@ -1093,36 +1096,36 @@ export function MarketplacePage({
                           const minUsd = Math.max(500, Math.round((generatedSpec.baseTotalUsd * 0.5) / 100) * 100);
                           const maxUsd = Math.min(25000, Math.round((generatedSpec.baseTotalUsd * 1.5) / 100) * 100);
                           return (
-                            <div className="p-5 rounded-xl bg-white border border-[rgba(11,31,23,0.08)] space-y-3">
+                            <div className="p-5 rounded-[12px] bg-white border border-[#171717]/[0.08] space-y-3">
                               <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                                <span className="font-bold text-[#0b1f17]">
-                                  Adjust Budget (₹{minUsd.toLocaleString('en-IN')} – ₹{maxUsd.toLocaleString('en-IN')}):
+                                <span className="font-medium text-[#171717]">
+                                  Adjust budget (₹{minUsd.toLocaleString('en-IN')} – ₹{maxUsd.toLocaleString('en-IN')}):
                                 </span>
-                                <div className="flex flex-wrap items-center gap-2 font-mono">
+                                <div className="flex flex-wrap items-center gap-2 font-mono tabular-nums">
                                   <button
                                     type="button"
                                     onClick={() => handleBudgetChange(1)}
-                                    className="px-3.5 py-1.5 rounded-lg bg-[#edf6f0] hover:bg-[#d5ebd9] border border-[#2f7a50] text-[#116329] text-xs font-bold cursor-pointer"
+                                    className="px-3 py-1.5 rounded-[8px] bg-[#16a34a]/10 hover:bg-[#16a34a]/15 border border-[#16a34a]/25 text-[#16a34a] text-xs font-medium cursor-pointer"
                                     title="Set contract budget to ₹1 (100 paise) for live gateway hold & release testing"
                                   >
-                                    ⚡ Set ₹1 Live Test
+                                    Set ₹1 Live Test
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => handleBudgetChange(generatedSpec.estimatedTotalUsd - 200)}
                                     disabled={generatedSpec.estimatedTotalUsd <= minUsd}
-                                    className="px-3 py-1.5 rounded-lg bg-[#f6f5f0] hover:bg-[#e9efe6] border border-[rgba(11,31,23,0.12)] font-bold disabled:opacity-40 cursor-pointer"
+                                    className="px-3 py-1.5 rounded-[8px] bg-[#f4f4f5] hover:bg-[#e4e4e7] border border-[#171717]/[0.08] font-medium disabled:opacity-40 cursor-pointer"
                                   >
                                     − ₹200
                                   </button>
-                                  <span className="font-bold text-base text-[#2f7a50]">
+                                  <span className="font-medium text-base text-[#16a34a]">
                                     ₹{generatedSpec.estimatedTotalUsd.toLocaleString('en-IN')}
                                   </span>
                                   <button
                                     type="button"
                                     onClick={() => handleBudgetChange(generatedSpec.estimatedTotalUsd + 200)}
                                     disabled={generatedSpec.estimatedTotalUsd >= maxUsd}
-                                    className="px-3 py-1.5 rounded-lg bg-[#f6f5f0] hover:bg-[#e9efe6] border border-[rgba(11,31,23,0.12)] font-bold disabled:opacity-40 cursor-pointer"
+                                    className="px-3 py-1.5 rounded-[8px] bg-[#f4f4f5] hover:bg-[#e4e4e7] border border-[#171717]/[0.08] font-medium disabled:opacity-40 cursor-pointer"
                                   >
                                     + ₹200
                                   </button>
@@ -1135,7 +1138,7 @@ export function MarketplacePage({
                                 step={100}
                                 value={generatedSpec.estimatedTotalUsd}
                                 onChange={(e) => handleBudgetChange(Number(e.target.value))}
-                                className="w-full accent-[#2f7a50] cursor-pointer"
+                                className="w-full accent-[#16a34a] cursor-pointer"
                               />
                             </div>
                           );
@@ -1145,17 +1148,17 @@ export function MarketplacePage({
                           {generatedSpec.milestones.map((ms) => {
                             const badge = getMilestoneLayerBadge(ms.title, ms.sequenceOrder);
                             return (
-                              <div key={ms.sequenceOrder} className="p-5 rounded-xl bg-white border border-[rgba(11,31,23,0.06)] space-y-2">
+                              <div key={ms.sequenceOrder} className="p-5 rounded-[12px] bg-white border border-[#171717]/[0.08] space-y-2">
                                 <div className="flex justify-between items-center gap-2">
-                                  <span className={`text-xs font-mono px-3 py-0.5 rounded-full font-semibold border ${badge.colorClass}`}>
+                                  <span className="text-xs font-mono px-2.5 py-0.5 rounded-[6px] bg-[#f4f4f5] text-[#525252] border border-[#171717]/[0.08]">
                                     {badge.label}
                                   </span>
-                                  <span className="text-base font-extrabold text-[#2f7a50] tabular-nums">
+                                  <span className="text-base font-medium text-[#16a34a] tabular-nums">
                                     ₹{ms.agreedAmountUsd.toLocaleString('en-IN')}
                                   </span>
                                 </div>
-                                <div className="text-base font-bold text-[#0b1f17]">{ms.title}</div>
-                                <div className="text-sm text-[#3d5248] line-clamp-2">{ms.description}</div>
+                                <div className="text-base font-medium text-[#171717]">{ms.title}</div>
+                                <div className="text-xs text-[#525252] line-clamp-2">{ms.description}</div>
                               </div>
                             );
                           })}

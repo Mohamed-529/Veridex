@@ -290,32 +290,34 @@ export function ProjectLiveChatModal({
 
   return (
     <>
-      {/* FLOATING CORNER LIVE CHAT BUTTON (Always accessible once contract is accepted) */}
+      {/* FLOATING CORNER LIVE CHAT BUTTON (Unslop graphite surface #0f0f10, hairline border, live dot) */}
       <button
         type="button"
         onClick={onOpen}
         aria-label="Open Full-Page Live Project Chat"
-        className="fixed bottom-6 right-6 z-40 px-5 py-3.5 rounded-full bg-[#0b1f17] hover:bg-[#173a2b] text-white shadow-[0_14px_34px_rgba(11,31,23,0.38)] border-2 border-[#10b981] flex items-center gap-3 transition-all hover:scale-[1.03] active:scale-[0.98] cursor-pointer"
+        style={{
+          boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.12), 0 8px 24px rgba(0,0,0,0.16)',
+        }}
+        className="fixed bottom-6 right-6 z-40 px-4 py-3 rounded-[12px] bg-[#0f0f10] hover:bg-[#19191b] text-[#ededed] border border-white/12 flex items-center gap-3 transition-colors cursor-pointer"
       >
-        <span className="relative flex h-3 w-3">
-          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#10b981] opacity-75" />
-          <span className="relative inline-flex rounded-full h-3 w-3 bg-[#10b981]" />
-        </span>
-        <span className="text-base">💬</span>
+        <span className="w-2 h-2 rounded-full bg-[#4cc38a]" />
+        <svg className="w-4 h-4 text-[#a1a1a6]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M7.5 8.25h9m-9 3H12m-9.75 1.51c0 1.6 1.123 2.994 2.707 3.227 1.129.166 2.27.293 3.423.379.35.026.67.21.865.501L12 21l2.755-4.133a1.14 1.14 0 01.865-.501 48.172 48.172 0 003.423-.379c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0012 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018z" />
+        </svg>
         <div className="text-left leading-tight">
-          <div className="text-xs font-extrabold tracking-tight">Live Project Chat</div>
-          <div className="text-[10px] font-mono text-emerald-300 truncate max-w-[160px]">
+          <div className="text-xs font-medium tracking-tight">Live project chat</div>
+          <div className="text-[11px] font-mono text-[#a1a1a6] truncate max-w-[160px]">
             {unseenForCurrentUser.length > 0
-              ? `📧 ${unseenForCurrentUser.length} Unseen (Email Sent)`
+              ? `${unseenForCurrentUser.length} unseen · Email sent`
               : activeContract.title}
           </div>
         </div>
         {messages.length > 0 && (
           <span
-            className={`px-2.5 py-0.5 rounded-full text-[11px] font-mono font-extrabold ${
+            className={`px-2 py-0.5 rounded-[6px] text-xs font-mono font-medium ${
               unseenForCurrentUser.length > 0
-                ? 'bg-amber-400 text-[#0b1f17] animate-bounce'
-                : 'bg-[#c8f542] text-[#0b1f17]'
+                ? 'bg-amber-400 text-[#171717]'
+                : 'bg-[#232325] text-[#ededed] border border-white/[0.08]'
             }`}
           >
             {messages.length}
@@ -325,58 +327,58 @@ export function ProjectLiveChatModal({
 
       {/* FULL-PAGE / LARGE SPLIT-SCREEN PROJECT CHAT OVERLAY */}
       {isOpen && (
-        <div className="fixed inset-0 z-50 bg-[#06150f]/75 backdrop-blur-md flex items-center justify-center p-2 sm:p-5 animate-fadeIn">
-          <div className="bg-white w-full max-w-6xl h-[92vh] rounded-3xl border border-[#0b1f17]/15 shadow-2xl overflow-hidden flex flex-col lg:flex-row">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-2 sm:p-5 animate-fadeIn">
+          <div className="bg-white w-full max-w-6xl h-[92vh] rounded-[20px] border border-[#171717]/12 shadow-[0_8px_24px_rgba(0,0,0,0.12)] overflow-hidden flex flex-col lg:flex-row">
             {/* LEFT PANEL: Contract Context, Participants & Shared Screenshot Drop Gallery */}
-            <aside className="w-full lg:w-80 bg-[#0b1f17] text-white p-5 flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-white/10 shrink-0 overflow-y-auto">
+            <aside className="w-full lg:w-80 bg-[#0f0f10] text-[#ededed] p-5 flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-white/[0.08] shrink-0 overflow-y-auto">
               <div className="space-y-5">
                 <div className="flex items-center justify-between">
-                  <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-[10px] font-mono font-bold">
-                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                    <span>REAL-TIME SYNC ACTIVE</span>
+                  <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-[6px] bg-[#19191b] border border-white/[0.08] text-[#4cc38a] text-xs font-mono font-medium">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#4cc38a]" />
+                    <span>Real-time sync active</span>
                   </div>
                   <button
                     type="button"
                     onClick={onClose}
-                    className="lg:hidden px-3 py-1 rounded-lg bg-white/10 text-xs font-bold text-white cursor-pointer"
+                    className="lg:hidden px-3 py-1 rounded-[8px] bg-[#232325] text-xs font-medium text-[#ededed] cursor-pointer"
                   >
                     ✕ Close
                   </button>
                 </div>
 
                 <div>
-                  <div className="text-[10px] font-mono uppercase tracking-wider text-emerald-400">
-                    Active Contract Workspace
+                  <div className="text-xs font-mono text-[#85858b]">
+                    Active contract workspace
                   </div>
-                  <h2 className="text-base font-bold text-white mt-1 leading-snug">
+                  <h2 className="text-base font-medium text-[#ededed] mt-1 leading-snug">
                     {activeContract.title}
                   </h2>
-                  <p className="text-xs text-zinc-300 mt-1 line-clamp-2">
+                  <p className="text-xs text-[#a1a1a6] mt-1 line-clamp-2">
                     {activeContract.description}
                   </p>
                 </div>
 
                 {/* Participants */}
-                <div className="space-y-2 pt-2 border-t border-white/10">
-                  <div className="text-[10px] font-mono uppercase tracking-wider text-zinc-400">
-                    Contract Channel Members
+                <div className="space-y-2 pt-2 border-t border-white/[0.08]">
+                  <div className="text-xs font-mono text-[#85858b]">
+                    Contract channel members
                   </div>
-                  <div className="p-2.5 rounded-xl bg-white/5 border border-white/10 flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-full bg-emerald-600 text-white text-xs font-bold flex items-center justify-center shrink-0">
+                  <div className="p-2.5 rounded-[10px] bg-[#19191b] border border-white/[0.08] flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-full bg-[#16a34a] text-white text-xs font-medium flex items-center justify-center shrink-0">
                       {getInitials(clientName)}
                     </div>
                     <div className="min-w-0">
-                      <div className="text-xs font-bold text-white truncate">{clientName}</div>
-                      <div className="text-[10px] font-mono text-emerald-300">CLIENT · FIDUCIARY</div>
+                      <div className="text-xs font-medium text-[#ededed] truncate">{clientName}</div>
+                      <div className="text-[11px] font-mono text-[#a1a1a6]">Client · Fiduciary</div>
                     </div>
                   </div>
-                  <div className="p-2.5 rounded-xl bg-white/5 border border-white/10 flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center shrink-0">
+                  <div className="p-2.5 rounded-[10px] bg-[#19191b] border border-white/[0.08] flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-full bg-[#232325] border border-white/10 text-[#ededed] text-xs font-medium flex items-center justify-center shrink-0">
                       {getInitials(developerName)}
                     </div>
                     <div className="min-w-0">
-                      <div className="text-xs font-bold text-white truncate">{developerName}</div>
-                      <div className="text-[10px] font-mono text-sky-300">DEVELOPER · ENGINEER</div>
+                      <div className="text-xs font-medium text-[#ededed] truncate">{developerName}</div>
+                      <div className="text-[11px] font-mono text-[#a1a1a6]">Developer · Engineer</div>
                     </div>
                   </div>
                 </div>

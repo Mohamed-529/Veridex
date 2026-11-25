@@ -386,28 +386,8 @@ export function FullScreenLoginPage({
   return (
     <div className="min-h-screen w-full flex flex-col bg-white selection:bg-[#1f883d] selection:text-white">
       <div className="flex-1 w-full grid grid-cols-1 lg:grid-cols-2">
-        {/* LEFT PANEL: Dark Cosmic Showcase (GitHub-style split-screen; below form on mobile for instant mobile sign-up) */}
-        <div className="order-2 lg:order-1 relative overflow-hidden bg-[#06090f] text-white flex flex-col justify-between px-6 sm:px-14 lg:px-16 py-10 lg:py-14">
-        {/* Subtle starfield dots */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-60"
-          style={{
-            backgroundImage:
-              'radial-gradient(1.5px 1.5px at 14% 22%, rgba(255,255,255,0.65) 50%, transparent 100%), radial-gradient(1px 1px at 78% 15%, rgba(255,255,255,0.5) 50%, transparent 100%), radial-gradient(1.5px 1.5px at 42% 58%, rgba(255,255,255,0.4) 50%, transparent 100%), radial-gradient(1px 1px at 88% 66%, rgba(255,255,255,0.6) 50%, transparent 100%), radial-gradient(1.5px 1.5px at 24% 82%, rgba(255,255,255,0.5) 50%, transparent 100%), radial-gradient(1px 1px at 64% 40%, rgba(255,255,255,0.45) 50%, transparent 100%)',
-          }}
-        />
-
-        {/* Cosmic bottom glow matching reference */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -bottom-24 -left-16 right-0 h-80 rounded-full blur-3xl opacity-55"
-          style={{
-            background:
-              'radial-gradient(ellipse at 50% 85%, rgba(124, 58, 237, 0.75) 0%, rgba(79, 70, 229, 0.45) 40%, rgba(16, 185, 129, 0.18) 70%, transparent 100%)',
-          }}
-        />
-
+        {/* LEFT PANEL: Unslop Dark Graphite Fiduciary Showcase (Zero purple blobs or emoji orbs) */}
+        <div className="order-2 lg:order-1 relative overflow-hidden bg-[#0f0f10] text-[#ededed] flex flex-col justify-between px-6 sm:px-14 lg:px-16 py-10 lg:py-14 border-r border-white/[0.08]">
         {/* Top Brand + Value Proposition */}
         <div className="relative z-10 max-w-md space-y-6">
           <button
@@ -416,17 +396,17 @@ export function FullScreenLoginPage({
             className="flex items-center cursor-pointer group"
             title="Back to Veridex Home"
           >
-            <VeridexLogo size="md" theme="dark" showWordmark className="group-hover:scale-[1.03] transition" />
+            <VeridexLogo size="md" theme="dark" showWordmark className="group-hover:opacity-90 transition-opacity" />
           </button>
 
           <div className="space-y-3 pt-2">
-            <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-white leading-tight">
+            <h1 className="text-3xl sm:text-4xl font-medium tracking-tight text-[#ededed] leading-tight">
               {authMode === 'CREATE_ACCOUNT'
-                ? 'Create your free account'
-                : 'Sign in to Veridex'}
+                ? 'Software milestone escrow backed by code proof'
+                : 'Sign in to your escrow workspace'}
             </h1>
-            <p className="text-sm sm:text-[15px] text-[#9ea7b3] leading-relaxed">
-              Explore Veridex&apos;s autonomous software escrow &amp; tri-agent verification engine for clients and engineers.
+            <p className="text-sm text-[#a1a1a6] leading-relaxed">
+              Clients lock milestone funds in non-custodial bank holds; developers deliver verified pull requests for deterministic INR payout release.
             </p>
           </div>
 
@@ -435,11 +415,11 @@ export function FullScreenLoginPage({
             <button
               type="button"
               onClick={() => setShowFeatures((prev) => !prev)}
-              className="inline-flex items-center gap-2 text-sm font-semibold text-white hover:text-[#c9d1d9] transition cursor-pointer"
+              className="inline-flex items-center gap-2 text-xs font-medium text-[#a1a1a6] hover:text-[#ededed] transition-colors cursor-pointer"
             >
-              <span>See what&apos;s included</span>
+              <span>Platform guarantees</span>
               <span
-                className={`text-xs transition-transform duration-200 ${
+                className={`text-xs transition-transform duration-150 ${
                   showFeatures ? 'rotate-0' : 'rotate-180'
                 }`}
               >
@@ -448,49 +428,31 @@ export function FullScreenLoginPage({
             </button>
 
             {showFeatures && (
-              <ul className="mt-5 space-y-4 text-sm">
+              <ul className="mt-4 space-y-3.5 text-sm">
                 <li className="flex items-start gap-3">
-                  <span className="text-[#3fb950] font-bold mt-0.5">✓</span>
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#4cc38a] mt-2 shrink-0" />
                   <div>
-                    <div className="font-semibold text-white">Tri-Agent AI Verification</div>
-                    <p className="text-xs text-[#9ea7b3] mt-0.5 leading-relaxed">
-                      Evidence, Risk, and Arbitrator agents inspect real GitHub commits, PRs, and test suites.
+                    <div className="font-medium text-[#ededed]">Source code &amp; PR diff inspection</div>
+                    <p className="text-xs text-[#a1a1a6] mt-0.5 leading-relaxed">
+                      Every requirement is checked against actual repository commits and automated test suites
                     </p>
                   </div>
                 </li>
                 <li className="flex items-start gap-3">
-                  <span className="text-[#3fb950] font-bold mt-0.5">✓</span>
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#4cc38a] mt-2 shrink-0" />
                   <div>
-                    <div className="font-semibold text-white">Non-Custodial PayPal Escrow</div>
-                    <p className="text-xs text-[#9ea7b3] mt-0.5 leading-relaxed">
-                      29-day authorization holds with deterministic settlement caps and human fiduciary gates.
+                    <div className="font-medium text-[#ededed]">29-day authorization hold</div>
+                    <p className="text-xs text-[#a1a1a6] mt-0.5 leading-relaxed">
+                      Funds remain locked in non-custodial gateway holds until client sign-off
                     </p>
                   </div>
                 </li>
                 <li className="flex items-start gap-3">
-                  <span className="text-[#3fb950] font-bold mt-0.5">✓</span>
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#4cc38a] mt-2 shrink-0" />
                   <div>
-                    <div className="font-semibold text-white">Integrated Code &amp; Security Audits</div>
-                    <p className="text-xs text-[#9ea7b3] mt-0.5 leading-relaxed">
-                      Boost delivery confidence with automated vulnerability scans and acceptance criteria checks.
-                    </p>
-                  </div>
-                </li>
-                <li className="flex items-start gap-3">
-                  <span className="text-[#3fb950] font-bold mt-0.5">✓</span>
-                  <div>
-                    <div className="font-semibold text-white">Cryptographic Audit Passports</div>
-                    <p className="text-xs text-[#9ea7b3] mt-0.5 leading-relaxed">
-                      Every milestone transition is sealed in a hash-chained SHA-256 tamper-evident ledger.
-                    </p>
-                  </div>
-                </li>
-                <li className="flex items-start gap-3">
-                  <span className="text-[#3fb950] font-bold mt-0.5">✓</span>
-                  <div>
-                    <div className="font-semibold text-white">Role-Separated Workspaces</div>
-                    <p className="text-xs text-[#9ea7b3] mt-0.5 leading-relaxed">
-                      Dedicated Client contract controls and Developer delivery workspaces with strict separation of duties.
+                    <div className="font-medium text-[#ededed]">Source locked until settlement</div>
+                    <p className="text-xs text-[#a1a1a6] mt-0.5 leading-relaxed">
+                      Repository download unlocks upon payout capture with a 45-day support warranty
                     </p>
                   </div>
                 </li>
@@ -499,19 +461,36 @@ export function FullScreenLoginPage({
           </div>
         </div>
 
-        {/* Bottom Floating Cosmic Badges (echoing reference 3D orbs) */}
-        <div className="relative z-10 hidden lg:flex items-end justify-center gap-6 pt-12 pb-2">
-          <div className="w-20 h-20 rounded-3xl bg-gradient-to-br from-[#a855f7]/80 to-[#4f46e5]/80 border border-white/20 shadow-[0_12px_35px_rgba(139,92,246,0.45)] flex flex-col items-center justify-center backdrop-blur-md -rotate-6 translate-y-2">
-            <span className="text-2xl">🤖</span>
-            <span className="text-[10px] font-mono text-white/90 mt-1">Tri-Agent</span>
-          </div>
-          <div className="w-24 h-24 rounded-full bg-gradient-to-br from-[#ec4899]/75 via-[#8b5cf6]/80 to-[#3b82f6]/80 border border-white/25 shadow-[0_14px_45px_rgba(168,85,247,0.5)] flex flex-col items-center justify-center backdrop-blur-md -translate-y-4">
-            <span className="text-3xl">🛡️</span>
-            <span className="text-[10px] font-mono text-white font-semibold mt-1">SHA-256</span>
-          </div>
-          <div className="w-20 h-20 rounded-3xl bg-gradient-to-br from-[#f59e0b]/85 to-[#ea580c]/80 border border-white/20 shadow-[0_12px_35px_rgba(245,158,11,0.4)] flex flex-col items-center justify-center backdrop-blur-md rotate-6 translate-y-1">
-            <span className="text-2xl">💳</span>
-            <span className="text-[10px] font-mono text-white/95 mt-1">PayPal</span>
+        {/* Bottom Moment: Live Cryptographic Escrow Settlement Ticket Artifact */}
+        <div className="relative z-10 hidden lg:block pt-8">
+          <div className="rounded-2xl bg-[#19191b] border border-white/[0.08] p-5 space-y-4 font-mono text-xs">
+            <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
+              <div className="flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-[#4cc38a]" />
+                <span className="text-[#ededed] font-medium">Fiduciary Escrow Ledger</span>
+              </div>
+              <span className="px-2 py-0.5 rounded-[6px] bg-[#232325] text-[#4cc38a] border border-white/[0.08]">
+                SHA-256 SEALED
+              </span>
+            </div>
+            <div className="grid grid-cols-3 gap-3">
+              <div className="p-3 rounded-[10px] bg-[#141415] border border-white/[0.06]">
+                <span className="text-[#85858b] block">Escrow hold</span>
+                <span className="text-sm font-medium text-[#ededed] mt-0.5 block">₹5,200.00</span>
+              </div>
+              <div className="p-3 rounded-[10px] bg-[#141415] border border-white/[0.06]">
+                <span className="text-[#85858b] block">Code audit</span>
+                <span className="text-sm font-medium text-[#4cc38a] mt-0.5 block">64/64 tests</span>
+              </div>
+              <div className="p-3 rounded-[10px] bg-[#141415] border border-white/[0.06]">
+                <span className="text-[#85858b] block">Warranty</span>
+                <span className="text-sm font-medium text-[#ededed] mt-0.5 block">45 days</span>
+              </div>
+            </div>
+            <div className="flex items-center justify-between text-[#85858b] pt-1">
+              <span>Digest: e84b2c1f90a84e27...9c3d</span>
+              <span>Non-custodial INR settlement</span>
+            </div>
           </div>
         </div>
       </div>
@@ -592,25 +571,25 @@ export function FullScreenLoginPage({
                 <button
                   type="button"
                   onClick={() => setSelectedRole('CLIENT')}
-                  className={`px-3 py-2.5 rounded-md border text-xs font-medium transition flex items-center justify-center gap-2 cursor-pointer ${
+                  className={`px-3 py-2.5 rounded-[10px] border text-xs font-medium transition-colors flex items-center justify-center gap-2 cursor-pointer ${
                     selectedRole === 'CLIENT'
-                      ? 'border-[#1f883d] bg-[#dafbe1]/40 text-[#116329] ring-1 ring-[#1f883d]'
-                      : 'border-[#d0d7de] bg-white text-[#59636e] hover:bg-[#f6f8fa]'
+                      ? 'border-[#16a34a] bg-[#16a34a]/[0.06] text-[#171717] ring-1 ring-[#16a34a]'
+                      : 'border-[#171717]/12 bg-white text-[#525252] hover:bg-[#f4f4f5]'
                   }`}
                 >
-                  <span>👔</span>
+                  <span className={`w-2 h-2 rounded-full ${selectedRole === 'CLIENT' ? 'bg-[#16a34a]' : 'bg-[#737373]'}`} />
                   <span>Client (Hiring)</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setSelectedRole('DEVELOPER')}
-                  className={`px-3 py-2.5 rounded-md border text-xs font-medium transition flex items-center justify-center gap-2 cursor-pointer ${
+                  className={`px-3 py-2.5 rounded-[10px] border text-xs font-medium transition-colors flex items-center justify-center gap-2 cursor-pointer ${
                     selectedRole === 'DEVELOPER'
-                      ? 'border-[#1f883d] bg-[#dafbe1]/40 text-[#116329] ring-1 ring-[#1f883d]'
-                      : 'border-[#d0d7de] bg-white text-[#59636e] hover:bg-[#f6f8fa]'
+                      ? 'border-[#16a34a] bg-[#16a34a]/[0.06] text-[#171717] ring-1 ring-[#16a34a]'
+                      : 'border-[#171717]/12 bg-white text-[#525252] hover:bg-[#f4f4f5]'
                   }`}
                 >
-                  <span>💻</span>
+                  <span className={`w-2 h-2 rounded-full ${selectedRole === 'DEVELOPER' ? 'bg-[#16a34a]' : 'bg-[#737373]'}`} />
                   <span>Developer (Building)</span>
                 </button>
               </div>

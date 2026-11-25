@@ -63,19 +63,17 @@ export function DashboardPage({
   };
 
   return (
-    <div className="space-y-7 font-sans">
-      {/* Crisp Page Header (Max 2 lines, generous spacing) */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#0b1f17]/10 pb-6">
+    <div className="space-y-6 font-sans">
+      {/* Unslop Page Header (Context title, no greeting, 10px primary button) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#171717]/[0.08] pb-5">
         <div className="space-y-1">
-          <h1 className="text-3xl font-bold text-[#0b1f17] tracking-tight">
-            {isClient
-              ? `Contracts — ${currentUser?.name ?? 'Client'}`
-              : `Workspace — ${currentUser?.name ?? 'Developer'}`}
+          <h1 className="text-2xl sm:text-3xl font-medium text-[#171717] tracking-tight">
+            {isClient ? 'Client contracts' : 'Engineering workspace'}
           </h1>
-          <p className="text-base text-[#3d5248]">
+          <p className="text-sm text-[#525252]">
             {isClient
-              ? 'Track milestone verification and release escrow payments.'
-              : 'Submit GitHub deliverables and track your milestone payouts.'}
+              ? 'Verify software deliverables against contract milestones before releasing escrow holds'
+              : 'Submit GitHub pull requests and track milestone escrow payouts'}
           </p>
         </div>
 
@@ -83,7 +81,10 @@ export function DashboardPage({
           <button
             type="button"
             onClick={onOpenCreateProject}
-            className="px-5 py-3 rounded-full bg-[#0b1f17] hover:bg-[#183528] text-white text-sm font-bold transition shadow-sm cursor-pointer shrink-0"
+            style={{
+              boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.14), 0 1px 2px rgba(0,0,0,0.06)',
+            }}
+            className="px-4 py-2.5 rounded-[10px] bg-[#171717] hover:bg-[#262626] text-white text-xs font-medium transition-colors cursor-pointer shrink-0"
           >
             + New Project
           </button>
@@ -91,25 +92,32 @@ export function DashboardPage({
       </div>
 
       {isClient && hasUnassignedProject && (
-        <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-sm font-medium">
-          <strong>Pending Developer Assignment:</strong> Assign a developer to your current project or delete it before creating a new one.
+        <div className="p-4 rounded-[12px] bg-[#f4f4f5] border border-[#171717]/[0.08] text-[#171717] text-xs font-medium flex items-center gap-2.5">
+          <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
+          <span>
+            <strong>Pending developer assignment:</strong> Assign an engineer to your current project or delete it before creating a new one
+          </span>
         </div>
       )}
 
       {!activeContract && !isDemoUser ? (
-        <div className="p-10 rounded-3xl bg-white border border-dashed border-[#0b1f17]/15 text-center space-y-4">
-          <div className="text-4xl">📋</div>
-          <h2 className="text-2xl font-bold text-[#0b1f17]">No Active Contracts Yet</h2>
-          <p className="text-base text-[#3d5248] max-w-md mx-auto">
+        <div className="p-10 rounded-2xl bg-white border border-[#171717]/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.05)] text-center space-y-4">
+          <div className="w-11 h-11 rounded-[10px] bg-[#f4f4f5] border border-[#171717]/[0.08] text-[#171717] flex items-center justify-center mx-auto">
+            <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 00.75-.75 2.25 2.25 0 00-.1-.664m-5.8 0A2.251 2.251 0 0113.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25z" />
+            </svg>
+          </div>
+          <h2 className="text-xl font-medium text-[#171717]">No active contracts yet</h2>
+          <p className="text-sm text-[#525252] max-w-md mx-auto">
             {isClient
-              ? 'Define your project scope and select a developer in Developer Directory.'
-              : 'Assigned client contracts will appear here automatically.'}
+              ? 'Define your project scope and select a developer in the Developer Directory'
+              : 'Assigned client contracts appear here automatically'}
           </p>
           {isClient && (
             <button
               type="button"
               onClick={() => navigate('/marketplace')}
-              className="px-6 py-3 rounded-full bg-[#0b1f17] hover:bg-[#183528] text-white text-sm font-bold transition cursor-pointer"
+              className="px-5 py-2.5 rounded-[10px] bg-[#171717] hover:bg-[#262626] text-white text-xs font-medium transition-colors cursor-pointer"
             >
               Open Developer Directory &rarr;
             </button>
@@ -124,10 +132,10 @@ export function DashboardPage({
                 <button
                   key={c.id}
                   onClick={() => onSelectContract?.(c.id)}
-                  className={`px-4 py-2 rounded-full text-sm font-semibold transition cursor-pointer ${
+                  className={`px-3.5 py-2 rounded-[10px] text-xs font-medium transition-colors cursor-pointer ${
                     activeContract?.id === c.id
-                      ? 'bg-[#0b1f17] text-white shadow-sm'
-                      : 'bg-white text-[#3d5248] hover:bg-[#e9efe6] border border-[#0b1f17]/10'
+                      ? 'bg-[#171717] text-white'
+                      : 'bg-white text-[#525252] hover:bg-[#f4f4f5] border border-[#171717]/[0.08]'
                   }`}
                 >
                   {c.title}
@@ -136,13 +144,13 @@ export function DashboardPage({
             </div>
           )}
 
-          {/* Primary Contract Summary Card (3-Second Scan: Crisp "Contract Active" badge, 3 key data points, 1 primary button) */}
-          <div className="p-7 sm:p-8 rounded-3xl bg-[#e9efe6] border border-[#0b1f17]/10 flex flex-col lg:flex-row lg:items-center justify-between gap-6 shadow-sm">
+          {/* Primary Contract Summary Card (Unslop 16px card, 8% hairline, quiet status dot) */}
+          <div className="p-6 sm:p-7 rounded-2xl bg-white border border-[#171717]/[0.08] flex flex-col lg:flex-row lg:items-center justify-between gap-6 shadow-[0_1px_2px_rgba(0,0,0,0.05)]">
             <div className="space-y-3 max-w-3xl">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <span className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full bg-white text-[#116329] border border-[#2f7a50]/30">
-                  <span className="w-2 h-2 rounded-full bg-[#059669]" />
-                  <span>{isUnassigned ? 'Awaiting Developer' : 'Contract Active'}</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-[6px] bg-[#f4f4f5] text-[#171717] border border-[#171717]/[0.08]">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#16a34a]" />
+                  <span>{isUnassigned ? 'Awaiting developer' : 'Contract active'}</span>
                 </span>
 
                 {activeContract && (() => {
@@ -151,36 +159,36 @@ export function DashboardPage({
                     activeContract.milestones
                   );
                   return warranty.isSettled ? (
-                    <span className="px-3 py-1 rounded-full bg-[#116329] text-white text-xs font-bold">
-                      🛡️ 45-Day Support Active ({warranty.daysRemaining}d left)
+                    <span className="px-2.5 py-1 rounded-[6px] bg-[#16a34a]/10 text-[#16a34a] border border-[#16a34a]/20 text-xs font-medium">
+                      45-day support active ({warranty.daysRemaining}d left)
                     </span>
                   ) : (
-                    <span className="px-3 py-1 rounded-full bg-amber-50 text-amber-900 border border-amber-300 text-xs font-semibold">
-                      🔒 Source Code Locked Until Settled
+                    <span className="px-2.5 py-1 rounded-[6px] bg-[#f4f4f5] text-[#525252] border border-[#171717]/[0.08] text-xs font-mono">
+                      Source code locked until settled
                     </span>
                   );
                 })()}
               </div>
 
-              <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0b1f17] tracking-tight">
+              <h2 className="text-2xl font-medium text-[#171717] tracking-tight">
                 {activeContract?.title}
               </h2>
-              <p className="text-base text-[#3d5248] line-clamp-2">
+              <p className="text-sm text-[#525252] line-clamp-2">
                 {activeContract?.description}
               </p>
 
               {/* 3 Primary Data Points + Collapsible Technical ID */}
-              <div className="flex flex-wrap items-center gap-5 pt-1 text-base text-[#0b1f17]">
+              <div className="flex flex-wrap items-center gap-5 pt-1 text-sm text-[#525252] tabular-nums">
                 <span>
-                  Budget: <strong className="font-extrabold text-[#116329]">{formatInr(activeContract?.totalBudgetCents ?? 0)}</strong>
+                  Budget: <strong className="font-medium text-[#171717]">{formatInr(activeContract?.totalBudgetCents ?? 0)}</strong>
                 </span>
-                <span>•</span>
+                <span>·</span>
                 <span>
-                  Developer: <strong>{contractorDisplayName}</strong>
+                  Developer: <strong className="font-medium text-[#171717]">{contractorDisplayName}</strong>
                 </span>
-                <span>•</span>
+                <span>·</span>
                 <span>
-                  Client: <strong>{clientDisplayName}</strong>
+                  Client: <strong className="font-medium text-[#171717]">{clientDisplayName}</strong>
                 </span>
               </div>
 
@@ -190,20 +198,20 @@ export function DashboardPage({
                   activeContract.milestones
                 );
                 return (
-                  <details className="text-xs text-[#3d5248] pt-1">
-                    <summary className="cursor-pointer font-semibold hover:text-[#0b1f17]">
+                  <details className="text-xs text-[#737373] pt-1">
+                    <summary className="cursor-pointer font-medium hover:text-[#171717]">
                       View technical details
                     </summary>
                     <div className="pt-2 font-mono space-y-1">
                       <div>Contract ID: {activeContract.id}</div>
                       {warranty.isSettled && warranty.unlockedRepoUrl && (
                         <div>
-                          Unlocked Source:{' '}
+                          Unlocked source:{' '}
                           <a
                             href={warranty.unlockedRepoUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-[#059669] underline font-bold"
+                            className="text-[#16a34a] underline font-medium"
                           >
                             {warranty.unlockedRepoUrl} ↗
                           </a>
@@ -226,7 +234,7 @@ export function DashboardPage({
                         ? onOpenAssignDeveloper(activeContract.id)
                         : navigate('/marketplace')
                     }
-                    className="px-6 py-3.5 rounded-full bg-[#059669] hover:bg-[#047857] text-white text-sm font-bold shadow-md transition cursor-pointer"
+                    className="px-5 py-2.5 rounded-[10px] bg-[#16a34a] hover:bg-[#15803d] text-white text-xs font-medium transition-colors cursor-pointer"
                   >
                     Assign Developer &rarr;
                   </button>
@@ -234,7 +242,7 @@ export function DashboardPage({
                     <button
                       type="button"
                       onClick={() => void onDeleteContract(activeContract.id)}
-                      className="px-5 py-3.5 rounded-full bg-white hover:bg-rose-50 border border-rose-200 text-rose-700 text-sm font-semibold transition cursor-pointer"
+                      className="px-4 py-2.5 rounded-[10px] bg-white hover:bg-rose-50 border border-[#171717]/12 text-[#dc2626] text-xs font-medium transition-colors cursor-pointer"
                     >
                       Delete
                     </button>
@@ -243,7 +251,10 @@ export function DashboardPage({
               ) : (
                 <button
                   onClick={() => navigate('/reviews')}
-                  className="px-7 py-4 rounded-full bg-[#0b1f17] hover:bg-[#183528] text-white text-base font-bold shadow-md transition whitespace-nowrap cursor-pointer"
+                  style={{
+                    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.14), 0 1px 2px rgba(0,0,0,0.06)',
+                  }}
+                  className="px-5 py-3 rounded-[10px] bg-[#171717] hover:bg-[#262626] text-white text-sm font-medium transition-colors whitespace-nowrap cursor-pointer"
                 >
                   {isDev ? 'Submit Delivery →' : 'Open Review & Pay →'}
                 </button>
@@ -258,18 +269,18 @@ export function DashboardPage({
             onSelectQuickFilter={handleFilterAndJump}
           />
 
-          {/* Milestones Grid (3-Second Scan: Layer badge, Status, Title, Budget in ₹) */}
-          <div className="p-7 rounded-3xl bg-white border border-[#0b1f17]/10 space-y-5 shadow-sm">
-            <div className="flex items-center justify-between border-b border-[#0b1f17]/10 pb-4">
-              <h3 className="text-xl font-bold text-[#0b1f17]">
-                Contract Milestones ({ledgerRows.length})
+          {/* Milestones Grid (Nested radius: 16px outer card -> 12px inner cards) */}
+          <div className="p-6 rounded-2xl bg-white border border-[#171717]/[0.08] space-y-5 shadow-[0_1px_2px_rgba(0,0,0,0.05)]">
+            <div className="flex items-center justify-between border-b border-[#171717]/[0.08] pb-4">
+              <h3 className="text-lg font-medium text-[#171717]">
+                Contract milestones ({ledgerRows.length})
               </h3>
-              <span className="text-sm text-[#3d5248]">
-                Click any milestone to review or release payout
+              <span className="text-xs text-[#737373]">
+                Select a milestone to inspect deliverables or release payout
               </span>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {ledgerRows.map((row) => {
                 const isApproved =
                   row.milestoneStatus === 'APPROVED' ||
@@ -285,34 +296,32 @@ export function DashboardPage({
                       onSelectMilestone(row.milestoneId);
                       navigate('/reviews');
                     }}
-                    className="p-6 rounded-2xl bg-[#f6f5f0] border border-[#0b1f17]/10 hover:border-[#2f7a50] transition cursor-pointer space-y-4 group"
+                    className="p-5 rounded-[12px] bg-[#fafafa] border border-[#171717]/[0.08] hover:border-[#171717]/25 transition-colors cursor-pointer space-y-3.5 group"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span
-                        className={`text-xs font-mono px-3 py-1 rounded-full font-bold border ${layerBadge.colorClass}`}
-                      >
+                      <span className="text-xs font-mono px-2.5 py-0.5 rounded-[6px] bg-white text-[#525252] border border-[#171717]/[0.08]">
                         {layerBadge.label}
                       </span>
                       <span
-                        className={`text-xs font-mono px-3 py-1 rounded-full font-bold border ${
+                        className={`text-xs font-mono px-2.5 py-0.5 rounded-[6px] border ${
                           isApproved
-                            ? 'bg-[#e9efe6] text-[#116329] border-[#2f7a50]/30'
+                            ? 'bg-[#16a34a]/10 text-[#16a34a] border-[#16a34a]/20'
                             : isPendingReview
                             ? 'bg-amber-50 text-amber-800 border-amber-200'
-                            : 'bg-white text-[#3d5248] border-[#0b1f17]/10'
+                            : 'bg-white text-[#737373] border-[#171717]/[0.08]'
                         }`}
                       >
                         {row.stateMachineStatus}
                       </span>
                     </div>
 
-                    <h4 className="text-lg font-bold text-[#0b1f17] group-hover:text-[#059669] transition leading-snug">
+                    <h4 className="text-base font-medium text-[#171717] group-hover:text-[#16a34a] transition-colors leading-snug">
                       {row.milestoneTitle}
                     </h4>
 
-                    <div className="flex items-center justify-between pt-3 border-t border-[#0b1f17]/10">
-                      <span className="text-sm text-[#3d5248]">Milestone Budget</span>
-                      <span className="text-xl font-extrabold text-[#0b1f17] tabular-nums">
+                    <div className="flex items-center justify-between pt-3 border-t border-[#171717]/[0.08]">
+                      <span className="text-xs text-[#737373]">Milestone budget</span>
+                      <span className="text-lg font-medium text-[#171717] tabular-nums">
                         {formatInr(row.agreedAmountCents)}
                       </span>
                     </div>
@@ -322,39 +331,39 @@ export function DashboardPage({
             </div>
           </div>
 
-          {/* Supporting Project Views */}
+          {/* Supporting Project Views (Line icons, no emojis) */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div
               onClick={() => navigate('/intelligence')}
-              className="p-5 rounded-2xl bg-white border border-[#0b1f17]/10 hover:border-[#2f7a50] transition cursor-pointer flex items-center justify-between"
+              className="p-5 rounded-2xl bg-white border border-[#171717]/[0.08] hover:border-[#171717]/25 transition-colors cursor-pointer flex items-center justify-between shadow-[0_1px_2px_rgba(0,0,0,0.05)]"
             >
               <div>
-                <div className="text-base font-bold text-[#0b1f17]">⚡ Financial Ledger</div>
-                <div className="text-sm text-[#3d5248]">Full payout &amp; audit table</div>
+                <div className="text-sm font-medium text-[#171717]">Financial ledger</div>
+                <div className="text-xs text-[#737373]">Full payout &amp; audit table</div>
               </div>
-              <span className="text-sm font-bold text-[#2f7a50]">Open &rarr;</span>
+              <span className="text-xs font-mono text-[#525252]">Open &rarr;</span>
             </div>
 
             <div
               onClick={() => navigate('/timeline')}
-              className="p-5 rounded-2xl bg-white border border-[#0b1f17]/10 hover:border-[#2f7a50] transition cursor-pointer flex items-center justify-between"
+              className="p-5 rounded-2xl bg-white border border-[#171717]/[0.08] hover:border-[#171717]/25 transition-colors cursor-pointer flex items-center justify-between shadow-[0_1px_2px_rgba(0,0,0,0.05)]"
             >
               <div>
-                <div className="text-base font-bold text-[#0b1f17]">◷ Delivery Timeline</div>
-                <div className="text-sm text-[#3d5248]">Milestone schedule &amp; dates</div>
+                <div className="text-sm font-medium text-[#171717]">Delivery timeline</div>
+                <div className="text-xs text-[#737373]">Milestone schedule &amp; dates</div>
               </div>
-              <span className="text-sm font-bold text-[#2f7a50]">Open &rarr;</span>
+              <span className="text-xs font-mono text-[#525252]">Open &rarr;</span>
             </div>
 
             <div
               onClick={() => navigate('/trust')}
-              className="p-5 rounded-2xl bg-white border border-[#0b1f17]/10 hover:border-[#2f7a50] transition cursor-pointer flex items-center justify-between"
+              className="p-5 rounded-2xl bg-white border border-[#171717]/[0.08] hover:border-[#171717]/25 transition-colors cursor-pointer flex items-center justify-between shadow-[0_1px_2px_rgba(0,0,0,0.05)]"
             >
               <div>
-                <div className="text-base font-bold text-[#0b1f17]">🛡 Evidence Passport</div>
-                <div className="text-sm text-[#3d5248]">SHA-256 verification receipt</div>
+                <div className="text-sm font-medium text-[#171717]">Evidence passport</div>
+                <div className="text-xs text-[#737373]">SHA-256 verification receipt</div>
               </div>
-              <span className="text-sm font-bold text-[#2f7a50]">Open &rarr;</span>
+              <span className="text-xs font-mono text-[#525252]">Open &rarr;</span>
             </div>
           </div>
         </>

@@ -80,30 +80,32 @@ export function ClientWelcomeHome({
 
       {/* 2. ACTIVE PROJECT TRACKER OR CLEAN EMPTY STATE (ZERO FAKE SAMPLE DATA FOR NEW CLIENTS) */}
       {!activeContract ? (
-        <section className="rounded-3xl bg-white border border-dashed border-[#d0d7de] p-8 sm:p-10 text-center space-y-4">
-          <div className="w-16 h-16 rounded-2xl bg-[#e9efe6] text-3xl flex items-center justify-center mx-auto">
-            🚀
+        <section className="rounded-2xl bg-white border border-[#171717]/[0.08] p-8 sm:p-10 text-center space-y-4 shadow-[0_1px_2px_rgba(0,0,0,0.05)]">
+          <div className="w-12 h-12 rounded-[10px] bg-[#f4f4f5] border border-[#171717]/[0.08] text-[#171717] flex items-center justify-center mx-auto">
+            <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
           </div>
           <div className="space-y-1.5 max-w-md mx-auto">
-            <h2 className="text-xl font-bold text-[#0b1f17]">No Active Projects Yet</h2>
-            <p className="text-sm text-[#59636e] leading-relaxed">
-              Your workspace is fresh and empty. Explore developer portfolios in full screen to see their past projects, or create your first project right now.
+            <h2 className="text-xl font-medium text-[#171717]">No active projects yet</h2>
+            <p className="text-sm text-[#525252] leading-relaxed">
+              Explore developer portfolios in full screen to review past engineering work, or scope your first milestone-governed contract.
             </p>
           </div>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
             <button
               type="button"
               onClick={() => navigate('/marketplace')}
-              className="w-full sm:w-auto px-6 py-3 min-h-[46px] rounded-xl bg-[#0b1f17] hover:bg-[#1a382c] text-white text-sm font-semibold transition cursor-pointer"
+              className="w-full sm:w-auto px-5 py-2.5 min-h-[42px] rounded-[10px] bg-[#171717] hover:bg-[#262626] text-white text-sm font-medium transition-colors cursor-pointer"
             >
               Browse Developers &amp; Portfolios &rarr;
             </button>
             <button
               type="button"
               onClick={onOpenCreateProject}
-              className="w-full sm:w-auto px-6 py-3 min-h-[46px] rounded-xl bg-[#f6f8fa] hover:bg-[#e9efe6] border border-[#d0d7de] text-[#0b1f17] text-sm font-semibold transition cursor-pointer"
+              className="w-full sm:w-auto px-5 py-2.5 min-h-[42px] rounded-[10px] bg-[#f4f4f5] hover:bg-[#e4e4e7] border border-[#171717]/[0.08] text-[#171717] text-sm font-medium transition-colors cursor-pointer"
             >
-              ＋ Create First Project
+              + Create First Project
             </button>
           </div>
         </section>
@@ -400,57 +402,66 @@ export function ClientWelcomeHome({
       </section>
       )}
 
-      {/* 3. VISUAL 3-CARD PICTURE STORY (Zero Jargon — Easy Visuals for Non-Technical Clients) */}
+      {/* 3. UNSLOP 3-STEP FIDUCIARY PROTOCOL (Crisp line icons, neutral surfaces, zero emoji blobs) */}
       <section className="space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg sm:text-xl font-bold text-[#0b1f17]">
-            How we keep your project stress-free
+          <h2 className="text-lg font-medium text-[#171717]">
+            How milestone escrow protects your budget
           </h2>
-          <span className="text-xs text-[#59636e] hidden sm:inline">Simple 3-step promise</span>
+          <span className="text-xs font-mono text-[#737373] hidden sm:inline">3-stage verification protocol</span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          {/* Visual Card 1 */}
-          <div className="rounded-3xl bg-white border border-[#eaeef2] overflow-hidden shadow-xs flex flex-col">
-            <div className="h-28 bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center">
-              <div className="w-16 h-16 rounded-2xl bg-white shadow-md flex items-center justify-center text-3xl">
-                🔒
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+          {/* Step Card 1 */}
+          <div className="rounded-2xl bg-white border border-[#171717]/[0.08] p-6 shadow-[0_1px_2px_rgba(0,0,0,0.05)] space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="w-9 h-9 rounded-[8px] bg-[#f4f4f5] border border-[#171717]/[0.08] text-[#171717] flex items-center justify-center">
+                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
+                </svg>
               </div>
+              <span className="text-xs font-mono text-[#737373]">01</span>
             </div>
-            <div className="p-5 space-y-1.5">
-              <h3 className="text-sm font-bold text-[#0b1f17]">1. Your money stays safe</h3>
-              <p className="text-xs text-[#59636e] leading-relaxed">
-                Your budget is reserved safely with PayPal. Nobody gets paid until the work is finished.
+            <div className="space-y-1">
+              <h3 className="text-sm font-medium text-[#171717]">Funds held in non-custodial escrow</h3>
+              <p className="text-xs text-[#525252] leading-relaxed">
+                Your milestone budget is locked in a 29-day authorization hold before engineering starts.
               </p>
             </div>
           </div>
 
-          {/* Visual Card 2 */}
-          <div className="rounded-3xl bg-white border border-[#eaeef2] overflow-hidden shadow-xs flex flex-col">
-            <div className="h-28 bg-gradient-to-br from-emerald-50 to-teal-100 flex items-center justify-center">
-              <div className="w-16 h-16 rounded-2xl bg-white shadow-md flex items-center justify-center text-3xl">
-                ✅
+          {/* Step Card 2 */}
+          <div className="rounded-2xl bg-white border border-[#171717]/[0.08] p-6 shadow-[0_1px_2px_rgba(0,0,0,0.05)] space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="w-9 h-9 rounded-[8px] bg-[#f4f4f5] border border-[#171717]/[0.08] text-[#171717] flex items-center justify-center">
+                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M17.25 6.75L22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3l-4.5 16.5" />
+                </svg>
               </div>
+              <span className="text-xs font-mono text-[#737373]">02</span>
             </div>
-            <div className="p-5 space-y-1.5">
-              <h3 className="text-sm font-bold text-[#0b1f17]">2. We check the app for you</h3>
-              <p className="text-xs text-[#59636e] leading-relaxed">
-                No tech talk. Our smart assistant tests the developer&apos;s work and shows you a simple report.
+            <div className="space-y-1">
+              <h3 className="text-sm font-medium text-[#171717]">Automated code &amp; diff verification</h3>
+              <p className="text-xs text-[#525252] leading-relaxed">
+                Submitted GitHub commits, pull requests, and CI tests are audited against your acceptance criteria.
               </p>
             </div>
           </div>
 
-          {/* Visual Card 3 */}
-          <div className="rounded-3xl bg-white border border-[#eaeef2] overflow-hidden shadow-xs flex flex-col">
-            <div className="h-28 bg-gradient-to-br from-amber-50 to-orange-100 flex items-center justify-center">
-              <div className="w-16 h-16 rounded-2xl bg-white shadow-md flex items-center justify-center text-3xl">
-                🎉
+          {/* Step Card 3 */}
+          <div className="rounded-2xl bg-white border border-[#171717]/[0.08] p-6 shadow-[0_1px_2px_rgba(0,0,0,0.05)] space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="w-9 h-9 rounded-[8px] bg-[#16a34a]/10 border border-[#16a34a]/20 text-[#16a34a] flex items-center justify-center">
+                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
               </div>
+              <span className="text-xs font-mono text-[#16a34a]">03</span>
             </div>
-            <div className="p-5 space-y-1.5">
-              <h3 className="text-sm font-bold text-[#0b1f17]">3. One tap to pay</h3>
-              <p className="text-xs text-[#59636e] leading-relaxed">
-                Happy with your app? Tap Approve once and PayPal releases the payment right away.
+            <div className="space-y-1">
+              <h3 className="text-sm font-medium text-[#171717]">Sign off to unlock source &amp; pay</h3>
+              <p className="text-xs text-[#525252] leading-relaxed">
+                Approve the verified deliverable to capture payment, unlock the repository, and start 45-day support.
               </p>
             </div>
           </div>

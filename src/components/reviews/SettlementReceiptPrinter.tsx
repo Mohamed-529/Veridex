@@ -36,26 +36,26 @@ export function SettlementReceiptPrinter({
 
   return (
     <div className="w-full max-w-md mx-auto">
-      {/* Dark Metallic Thermal Printer Slot Header */}
-      <div className="rounded-t-2xl bg-[#0d1117] border border-[#30363d] px-4 py-3 flex items-center justify-between gap-2 shadow-md">
+      {/* Dark Graphite Thermal Printer Slot Header (Unslop ramp #0f0f10) */}
+      <div className="rounded-t-2xl bg-[#0f0f10] border border-white/[0.08] px-4 py-3 flex items-center justify-between gap-2 shadow-[0_1px_2px_rgba(0,0,0,0.08)]">
         <div className="flex items-center gap-2">
           <span
             className={`w-2 h-2 rounded-full ${
-              isSettled ? 'bg-[#3fb950] shadow-[0_0_8px_#3fb950]' : 'bg-amber-400 animate-pulse'
+              isSettled ? 'bg-[#4cc38a]' : 'bg-amber-400'
             }`}
           />
-          <span className="text-[10px] font-mono font-semibold uppercase tracking-widest text-[#c9d1d9]">
-            Veridex Settlement Printer
+          <span className="text-xs font-mono font-medium text-[#ededed]">
+            Veridex settlement printer
           </span>
         </div>
 
         <button
           type="button"
           onClick={() => setPrintKey((k) => k + 1)}
-          className="px-2.5 py-1 rounded-md bg-white/10 hover:bg-white/20 text-[10px] font-mono text-white transition cursor-pointer"
+          className="px-2.5 py-1 rounded-[6px] bg-[#232325] hover:bg-[#2e2e32] border border-white/[0.08] text-xs font-mono text-[#ededed] transition-colors cursor-pointer"
           title="Replay receipt print animation"
         >
-          🖨️ Reprint
+          Reprint
         </button>
       </div>
 
