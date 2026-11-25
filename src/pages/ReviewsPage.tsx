@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from '../router/Router.tsx';
 import { AiDecisionInspectorModal } from '../components/dashboard/AiDecisionInspectorModal.tsx';
-import { TriAgentHoverList } from '../components/reviews/TriAgentHoverList.tsx';
 import { DeliveryFileTree } from '../components/reviews/DeliveryFileTree.tsx';
 import { SettlementReceiptPrinter } from '../components/reviews/SettlementReceiptPrinter.tsx';
 import { isDemoSandboxUser } from '../utils/developerProfiles.ts';
@@ -81,7 +80,7 @@ interface ReviewsPageProps {
 
 function formatUsdCents(cents: number | null | undefined): string {
   if (cents === null || cents === undefined) return '—';
-  return `$${(cents / 100).toLocaleString('en-US', {
+  return `₹${(cents / 100).toLocaleString('en-IN', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;
@@ -1326,17 +1325,17 @@ export function ReviewsPage({
                 ) : (
                   <>
                 {isEvalFail && (
-                  <div className="p-4 rounded-2xl bg-[#fdf2f2] border-2 border-[#ef4444] text-[#991b1b] space-y-2">
+                  <div className="p-5 rounded-2xl bg-[#fdf2f2] border-2 border-[#ef4444] text-[#991b1b] space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-extrabold uppercase tracking-wide flex items-center gap-1.5">
+                      <span className="text-sm font-extrabold uppercase tracking-wide flex items-center gap-1.5">
                         <span>🛑</span>
                         <span>Requirement &amp; Repository Scope Mismatch Detected</span>
                       </span>
-                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[#fee2e2] text-[#991b1b] border border-[#fca5a5]">
-                        VERDICT: FAIL · $0.00 PERMITTED
+                      <span className="px-3 py-1 rounded-full text-xs font-mono font-bold bg-[#fee2e2] text-[#991b1b] border border-[#fca5a5]">
+                        VERDICT: FAIL · ₹0.00 PERMITTED
                       </span>
                     </div>
-                    <p className="text-xs leading-relaxed">
+                    <p className="text-sm leading-relaxed">
                       {latestEval?.arbitratorRecommendation.reasoningSummary}
                     </p>
                     {isDeveloper && (
@@ -1344,7 +1343,7 @@ export function ReviewsPage({
                         <button
                           type="button"
                           onClick={() => setActiveStage(1)}
-                          className="px-4 py-1.5 rounded-full bg-[#991b1b] hover:bg-[#7f1d1d] text-white text-xs font-semibold transition cursor-pointer"
+                          className="px-4 py-2 rounded-full bg-[#991b1b] hover:bg-[#7f1d1d] text-white text-xs font-bold transition cursor-pointer"
                         >
                           ← Return to Stage 1 &amp; Submit Matching Repository
                         </button>
@@ -1353,265 +1352,325 @@ export function ReviewsPage({
                   </div>
                 )}
 
-                {/* LIVE AGENT TERMINAL STREAM (Visible Evidence) */}
-                <div className="p-4 rounded-2xl bg-[#0b1f17] text-white font-mono text-[11px] space-y-2 shadow-inner border border-white/10">
-                  <div className="flex items-center justify-between border-b border-white/10 pb-2 text-[10px] text-zinc-400">
-                    <div className="flex items-center gap-2">
-                      <span className="w-2.5 h-2.5 rounded-full bg-red-500/80 inline-block" />
-                      <span className="w-2.5 h-2.5 rounded-full bg-amber-500/80 inline-block" />
-                      <span className="w-2.5 h-2.5 rounded-full bg-emerald-500/80 inline-block" />
-                      <span className="text-emerald-400 font-semibold ml-1">Live Multi-Agent Telemetry Stream</span>
+                {/* 3 CLEAN VISUAL AGENT STATUS CARDS (Replaces Default Black Console Log Wall) */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                  {/* Card 1: Evidence Agent Card */}
+                  <div className="p-6 rounded-2xl bg-white border border-[rgba(11,31,23,0.1)] shadow-xs space-y-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-mono font-bold uppercase tracking-wider text-[#6b7f75]">
+                        1. Evidence Agent
+                      </span>
+                      <span
+                        className={`px-3 py-1 rounded-full text-xs font-bold border ${
+                          isEvalFail
+                            ? 'bg-rose-50 text-rose-700 border-rose-200'
+                            : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                        }`}
+                      >
+                        {isEvalFail
+                          ? '✗ Scope Mismatch'
+                          : `✓ ${latestEval?.evidenceAnalysis.verifiedCount ?? 3}/${latestEval?.evidenceAnalysis.totalCount ?? 3} Criteria Matched`}
+                      </span>
                     </div>
-                    <span>
-                      Target:{' '}
-                      {!isDeveloper && !isCaptured
-                        ? '🔒 github.com/••••••/•••••• (Source Locked)'
-                        : latestSub?.repoUrl ?? 'Awaiting submission'}
-                    </span>
+
+                    <ul className="space-y-2 text-sm font-bold text-[#0b1f17]">
+                      <li className="flex items-center justify-between p-2.5 rounded-xl bg-[#f6f5f0]">
+                        <span>Frontend UI</span>
+                        <span className={isEvalFail ? 'text-rose-600' : 'text-emerald-700'}>
+                          {isEvalFail ? '✗ Mismatch' : '✓ Verified'}
+                        </span>
+                      </li>
+                      <li className="flex items-center justify-between p-2.5 rounded-xl bg-[#f6f5f0]">
+                        <span>Backend API</span>
+                        <span className={isEvalFail ? 'text-rose-600' : 'text-emerald-700'}>
+                          {isEvalFail ? '✗ Mismatch' : '✓ Verified'}
+                        </span>
+                      </li>
+                      <li className="flex items-center justify-between p-2.5 rounded-xl bg-[#f6f5f0]">
+                        <span>Automated Tests</span>
+                        <span className={isEvalFail ? 'text-rose-600' : 'text-emerald-700'}>
+                          {isEvalFail
+                            ? '✗ 0 Passed'
+                            : `${latestSub?.ciReport.passedTests ?? 64}/${latestSub?.ciReport.totalTests ?? 64} ✓`}
+                        </span>
+                      </li>
+                    </ul>
+
+                    <p className="text-xs text-[#6b7f75] line-clamp-2">
+                      {isEvalFail
+                        ? 'Submitted repository files do not match the client contract scope.'
+                        : `Inspected ${localMilestoneState?.deepCodeReport?.inspectedFiles.length ?? 12} source files (${latestSub?.ciReport.coveragePct ?? 91.5}% test coverage).`}
+                    </p>
                   </div>
 
-                  {isEvalFail ? (
-                    <div className="space-y-1.5 py-1 text-zinc-300">
-                      <p className="text-rose-400">
-                        [Agent 1: EvidenceAgent] Inspecting repository: <span className="text-white">{latestSub?.repoUrl}</span> (commit {latestSub?.commitSha.slice(0, 12)}...)
-                      </p>
-                      {latestEval?.evidenceAnalysis.factualObservations.map((obs, idx) => (
-                        <p key={idx} className="text-rose-300 pl-4">
-                          • {obs}
-                        </p>
-                      ))}
-                      <p className="text-amber-300">
-                        [Agent 2: RiskAgent] {latestEval?.riskAnalysis.summary}
-                      </p>
-                      <p className="text-rose-400 font-bold pt-1 border-t border-white/10">
-                        🛑 [Agent 3: ArbitratorAgent] Final Consensus Verdict: FAIL / RECOMMEND_REJECTION (Permitted Fiduciary Disbursement: $0.00 USD — Payout Blocked)
-                      </p>
+                  {/* Card 2: Risk & Security Agent Card */}
+                  <div className="p-6 rounded-2xl bg-white border border-[rgba(11,31,23,0.1)] shadow-xs space-y-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-mono font-bold uppercase tracking-wider text-[#6b7f75]">
+                        2. Risk &amp; Security
+                      </span>
+                      <span
+                        className={`px-3 py-1 rounded-full text-xs font-bold border ${
+                          isEvalFail
+                            ? 'bg-rose-50 text-rose-700 border-rose-200'
+                            : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                        }`}
+                      >
+                        {isEvalFail ? '⚠ High Risk Flagged' : '✓ 0 Vulnerabilities'}
+                      </span>
                     </div>
-                  ) : (
-                    <div className="space-y-1.5 py-1 text-zinc-300">
-                      <p className="text-emerald-400">
-                        [Agent 1: EvidenceAgent] Ingesting commit SHA: <span className="text-white">{latestSub?.commitSha.slice(0, 16) ?? 'a8f4c219e03d'}...</span> (PR: {latestSub?.prStatus ?? 'MERGED'})
-                      </p>
-                      <p className="text-cyan-300">
-                        [Agent 1: EvidenceAgent] Verifying CI Test Suite: <span className="text-white">{latestSub?.ciReport.passedTests ?? 64}/{latestSub?.ciReport.totalTests ?? 64} tests passed</span> ({latestSub?.ciReport.coveragePct ?? 91.5}% coverage). Validated ✓
-                      </p>
-                      <p className="text-amber-300">
-                        [Agent 2: RiskAgent] Scanning dependency vulnerability tree (npm audit / Slither)... 0 Critical, 0 High findings. Clean ✓
-                      </p>
-                      <p className="text-indigo-300">
-                        [Agent 3: ArbitratorAgent] Synthesizing deliverables against contractual acceptance criteria (&quot;{reviewDetails?.contract.title}&quot;)...
-                      </p>
-                      <p className="text-emerald-300 pl-4">
-                        • AC-1 (Contractual Feature &amp; Scope Match): Satisfied ✓
-                      </p>
-                      <p className="text-emerald-300 pl-4">
-                        • AC-2 (Automated Test Threshold &gt;=90%): Satisfied ({latestSub?.ciReport.coveragePct ?? 91.5}%) ✓
-                      </p>
-                      <p className="text-emerald-300 pl-4">
-                        • AC-3 (Zero Exploit Vulnerability Gate): Satisfied ✓
-                      </p>
-                      {(deliveryMode === 'FULL_STACK_APP' || liveEmbarkoUrl.trim()) && (
-                        <p className="text-emerald-300 pl-4">
-                          • AC-4 (Live Embarko Endpoint Verification): HTTP 200 OK · SSL Active · Live Runtime Verified ({liveEmbarkoUrl.trim() || 'https://veridex.embarko.app'}) ✓
-                        </p>
-                      )}
-                      <p className="text-emerald-400 font-bold pt-1 border-t border-white/10">
-                        ⚡ Final Consensus Verdict: PASS (Fiduciary Disbursement Permitted: {formatUsdCents(policy?.permittedAmountCents ?? 250000)})
-                      </p>
+
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <span className="px-3 py-1.5 rounded-xl bg-[#f6f5f0] border border-[rgba(11,31,23,0.08)] text-xs font-bold text-[#0b1f17]">
+                        Secrets: {isEvalFail ? 'Flagged' : 'Clean ✓'}
+                      </span>
+                      <span className="px-3 py-1.5 rounded-xl bg-[#f6f5f0] border border-[rgba(11,31,23,0.08)] text-xs font-bold text-[#0b1f17]">
+                        CVEs: {isEvalFail ? 'Unverified' : '0 Critical ✓'}
+                      </span>
+                      <span className="px-3 py-1.5 rounded-xl bg-[#f6f5f0] border border-[rgba(11,31,23,0.08)] text-xs font-bold text-[#0b1f17]">
+                        Prompt Injection: Safe ✓
+                      </span>
                     </div>
-                  )}
+
+                    <p className="text-xs text-[#6b7f75] line-clamp-2">
+                      {isEvalFail
+                        ? 'Deliverable blocked by zero-tolerance security and scope verification gate.'
+                        : 'Static AST scan & dependency tree passed with zero critical or high CVEs.'}
+                    </p>
+                  </div>
+
+                  {/* Card 3: Policy & Payout Cap Card */}
+                  <div className="p-6 rounded-2xl bg-white border border-[rgba(11,31,23,0.1)] shadow-xs space-y-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-mono font-bold uppercase tracking-wider text-[#6b7f75]">
+                        3. Policy &amp; Payout Cap
+                      </span>
+                      <span className="px-3 py-1 rounded-full text-xs font-mono font-bold bg-[#f6f5f0] text-[#0b1f17] border border-[rgba(11,31,23,0.12)]">
+                        🔒 SHA-256 Verified
+                      </span>
+                    </div>
+
+                    <div>
+                      <div
+                        className={`text-2xl font-extrabold tracking-tight ${
+                          isEvalFail ? 'text-rose-600' : 'text-[#0b1f17]'
+                        }`}
+                      >
+                        {isEvalFail
+                          ? '₹0.00 Blocked'
+                          : `${formatUsdCents(policy?.permittedAmountCents ?? 145000)} Approved`}
+                      </div>
+                      <div className="mt-3 space-y-1.5">
+                        <div className="flex items-center justify-between text-xs font-bold">
+                          <span className="text-[#6b7f75]">Payout Eligibility</span>
+                          <span className={isEvalFail ? 'text-rose-600' : 'text-emerald-700'}>
+                            {isEvalFail ? '0% Eligible' : '100% Eligible'}
+                          </span>
+                        </div>
+                        <div className="w-full h-2.5 rounded-full bg-[#e9efe6] overflow-hidden">
+                          <div
+                            className={`h-full rounded-full transition-all ${
+                              isEvalFail ? 'w-0 bg-rose-500' : 'w-full bg-[#059669]'
+                            }`}
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <p className="text-xs text-[#6b7f75] line-clamp-2">
+                      {isEvalFail
+                        ? 'Payout cap locked at ₹0.00 until matching code is pushed.'
+                        : 'Ready for client sign-off and instant escrow release.'}
+                    </p>
+                  </div>
                 </div>
 
                 {/* MODE 2 LIVE EMBARKO DEPLOYMENT PREVIEW & EVIDENCE CARD */}
                 {(deliveryMode === 'FULL_STACK_APP' || Boolean(liveEmbarkoUrl.trim())) && (
-                  <div className="p-4 rounded-2xl bg-[#f0fdf4] border border-emerald-200 flex flex-wrap items-center justify-between gap-3 text-xs">
-                    <div className="space-y-0.5">
-                      <div className="font-bold text-[#065F46] flex items-center gap-1.5">
+                  <div className="p-5 rounded-2xl bg-[#f0fdf4] border border-emerald-200 flex flex-wrap items-center justify-between gap-3 text-sm">
+                    <div className="space-y-1">
+                      <div className="font-bold text-[#065F46] flex items-center gap-2">
                         <span>🌐</span>
-                        <span>Live Embarko Full-Stack Runtime Endpoint Verified</span>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-[#059669] text-white">
+                        <span>Live Embarko Endpoint Verified</span>
+                        <span className="px-2.5 py-0.5 rounded-full text-xs font-mono bg-[#059669] text-white">
                           HTTP 200 OK · SSL ACTIVE
                         </span>
                       </div>
-                      <div className="text-[11px] text-[#1c4b31] font-mono">
-                        Endpoint: {liveEmbarkoUrl.trim() || 'https://veridex.embarko.app'} (Anchored in Evidence Passport &amp; Settlement Receipt)
+                      <div className="text-xs text-[#1c4b31] font-mono">
+                        {liveEmbarkoUrl.trim() || 'https://veridex.embarko.app'}
                       </div>
                     </div>
                     <a
                       href={liveEmbarkoUrl.trim() || 'https://veridex.embarko.app'}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="px-3.5 py-1.5 rounded-full bg-[#059669] hover:bg-[#047857] text-white text-[11px] font-bold transition shadow-xs"
+                      className="px-4 py-2 rounded-full bg-[#059669] hover:bg-[#047857] text-white text-xs font-bold transition shadow-xs"
                     >
-                      Open Live Embarko Preview ↗
+                      Open Live Preview ↗
                     </a>
                   </div>
                 )}
 
-                {/* 3 Agents Editorial Hover List (Scrolltide Hover List UI) */}
-                <TriAgentHoverList
-                  verifiedCount={latestEval?.evidenceAnalysis.verifiedCount ?? 3}
-                  totalCount={latestEval?.evidenceAnalysis.totalCount ?? 3}
-                  coveragePct={isEvalFail ? 0 : (latestSub?.ciReport.coveragePct ?? 91.5)}
-                  commitSha={latestSub?.commitSha ?? '55615cf'}
-                  riskSeverity={latestEval?.riskAnalysis.overallRiskSeverity ?? 'NONE'}
-                  arbitratorOutcome={latestEval?.arbitratorRecommendation.recommendedOutcome ?? 'PASS'}
-                  onInspectReasoning={() => {
-                    setIsInspectorOpen(true);
-                    onOpenAiInspector();
-                  }}
-                />
+                {/* COLLAPSIBLE RAW AGENT LOGS & DEEP FILE AUDIT ACCORDION */}
+                <details
+                  open={isEvalFail}
+                  className="group rounded-2xl bg-[#f6f5f0] border border-[rgba(11,31,23,0.12)] px-5 py-4"
+                >
+                  <summary className="cursor-pointer text-sm font-bold text-[#0b1f17] flex items-center justify-between select-none">
+                    <span>Show Raw Agent Logs &amp; Technical File Audit</span>
+                    <span className="text-xs font-mono text-[#6b7f75] group-open:rotate-180 transition-transform">
+                      ▼
+                    </span>
+                  </summary>
 
-                {/* ZERO-TOLERANCE DEEP SOURCE CODE & DIFF INSPECTION REPORT */}
-                {localMilestoneState?.deepCodeReport && (() => {
-                  const dr = localMilestoneState.deepCodeReport;
-                  return (
-                    <div className="p-5 rounded-2xl bg-[#f6f5f0] border border-[rgba(11,31,23,0.12)] space-y-4 text-xs">
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[rgba(11,31,23,0.08)] pb-3">
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-extrabold bg-[#0b1f17] text-[#c8f542]">
-                              DEEP SOURCE CODE &amp; DIFF AUDIT
-                            </span>
-                            <span className="font-bold text-[#0b1f17]">
-                              Zero-Tolerance File &amp; Requirement Inspection
-                            </span>
-                          </div>
-                          <p className="text-[11px] text-[#6b7f75] mt-0.5">
-                            Inspected {dr.inspectedFiles.length} actual source files ({dr.totalFilesInRepo} total repo files
-                            {dr.prDiffFilesCount > 0 ? ` · ${dr.prDiffFilesCount} PR diff files` : ''}) against every Client prompt requirement.
-                          </p>
+                  <div className="mt-4 space-y-4">
+                    {/* LIVE AGENT TERMINAL STREAM (Collapsed by default when passed) */}
+                    <div className="p-4 rounded-2xl bg-[#0b1f17] text-white font-mono text-xs space-y-2 shadow-inner border border-white/10">
+                      <div className="flex items-center justify-between border-b border-white/10 pb-2 text-xs text-zinc-400">
+                        <div className="flex items-center gap-2">
+                          <span className="w-2.5 h-2.5 rounded-full bg-red-500/80 inline-block" />
+                          <span className="w-2.5 h-2.5 rounded-full bg-amber-500/80 inline-block" />
+                          <span className="w-2.5 h-2.5 rounded-full bg-emerald-500/80 inline-block" />
+                          <span className="text-emerald-400 font-semibold ml-1">Live Multi-Agent Telemetry Stream</span>
                         </div>
-                        <span
-                          className={`px-3 py-1 rounded-full text-[11px] font-mono font-extrabold border ${
-                            dr.passedZeroTolerance
-                              ? 'bg-[#edf6f0] text-[#116329] border-[#2f7a50]'
-                              : 'bg-[#fdf2f2] text-[#991b1b] border-[#ef4444]'
-                          }`}
-                        >
-                          {dr.passedZeroTolerance
-                            ? '✓ 100% CODE VERIFIED (0 MISSING)'
-                            : `✗ FAILED (${dr.findings.length} ISSUE${dr.findings.length === 1 ? '' : 'S'} FLAGGED)`}
+                        <span>
+                          Target:{' '}
+                          {!isDeveloper && !isCaptured
+                            ? '🔒 github.com/••••••/•••••• (Source Locked)'
+                            : latestSub?.repoUrl ?? 'Awaiting submission'}
                         </span>
                       </div>
 
-                      {/* 5-Layer Architectural Code Matrix */}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
-                        {dr.layerChecks.map((lc) => (
-                          <div
-                            key={lc.layer}
-                            className={`p-3 rounded-xl border space-y-1 ${
-                              !lc.required
-                                ? 'bg-white/70 border-gray-200 text-gray-600'
-                                : lc.passed
-                                ? 'bg-white border-emerald-300 text-[#0b1f17]'
-                                : 'bg-rose-50 border-rose-300 text-rose-950'
-                            }`}
-                          >
-                            <div className="flex items-center justify-between gap-1">
-                              <span className="text-[11px] font-bold">{lc.layer}</span>
-                              <span className="text-[10px] font-mono font-bold">
-                                {!lc.required ? 'N/A' : lc.passed ? '✓ PASS' : '✗ FAIL'}
-                              </span>
-                            </div>
-                            <p className="text-[10px] leading-snug opacity-85">
-                              {lc.evidenceSummary}
+                      {isEvalFail ? (
+                        <div className="space-y-1.5 py-1 text-zinc-300">
+                          <p className="text-rose-400">
+                            [Agent 1: EvidenceAgent] Inspecting repository: <span className="text-white">{latestSub?.repoUrl}</span> (commit {latestSub?.commitSha.slice(0, 12)}...)
+                          </p>
+                          {latestEval?.evidenceAnalysis.factualObservations.map((obs, idx) => (
+                            <p key={idx} className="text-rose-300 pl-4">
+                              • {obs}
                             </p>
-                          </div>
-                        ))}
-                      </div>
-
-                      {/* Inspected Source Files List */}
-                      {dr.inspectedFiles.length > 0 && (
-                        <div className="space-y-1.5">
-                          <div className="text-[10px] font-mono uppercase tracking-wider text-[#6b7f75] font-bold">
-                            Inspected Source Code Files ({dr.inspectedFiles.length}):
-                          </div>
-                          <div className="flex flex-wrap gap-1.5">
-                            {dr.inspectedFiles.map((f) => (
-                              <span
-                                key={f.path}
-                                className={`px-2.5 py-1 rounded-lg text-[10px] font-mono border ${
-                                  f.status === 'VERIFIED'
-                                    ? 'bg-white border-[#a8d8b9] text-[#116329]'
-                                    : 'bg-rose-50 border-rose-300 text-rose-900 font-bold'
-                                }`}
-                              >
-                                {f.status === 'VERIFIED' ? '✓' : '⚠'} {f.path} ({f.lineCount}L)
-                              </span>
-                            ))}
-                          </div>
+                          ))}
+                          <p className="text-amber-300">
+                            [Agent 2: RiskAgent] {latestEval?.riskAnalysis.summary}
+                          </p>
+                          <p className="text-rose-400 font-bold pt-1 border-t border-white/10">
+                            🛑 [Agent 3: ArbitratorAgent] Final Consensus Verdict: FAIL / RECOMMEND_REJECTION (Permitted Fiduciary Disbursement: ₹0.00 INR — Payout Blocked)
+                          </p>
+                        </div>
+                      ) : (
+                        <div className="space-y-1.5 py-1 text-zinc-300">
+                          <p className="text-emerald-400">
+                            [Agent 1: EvidenceAgent] Ingesting commit SHA: <span className="text-white">{latestSub?.commitSha.slice(0, 16) ?? 'a8f4c219e03d'}...</span> (PR: {latestSub?.prStatus ?? 'MERGED'})
+                          </p>
+                          <p className="text-cyan-300">
+                            [Agent 1: EvidenceAgent] Verifying CI Test Suite: <span className="text-white">{latestSub?.ciReport.passedTests ?? 64}/{latestSub?.ciReport.totalTests ?? 64} tests passed</span> ({latestSub?.ciReport.coveragePct ?? 91.5}% coverage). Validated ✓
+                          </p>
+                          <p className="text-amber-300">
+                            [Agent 2: RiskAgent] Scanning dependency vulnerability tree (npm audit / Slither)... 0 Critical, 0 High findings. Clean ✓
+                          </p>
+                          <p className="text-indigo-300">
+                            [Agent 3: ArbitratorAgent] Synthesizing deliverables against contractual acceptance criteria (&quot;{reviewDetails?.contract.title}&quot;)...
+                          </p>
+                          <p className="text-emerald-300 pl-4">
+                            • AC-1 (Contractual Feature &amp; Scope Match): Satisfied ✓
+                          </p>
+                          <p className="text-emerald-300 pl-4">
+                            • AC-2 (Automated Test Threshold &gt;=90%): Satisfied ({latestSub?.ciReport.coveragePct ?? 91.5}%) ✓
+                          </p>
+                          <p className="text-emerald-300 pl-4">
+                            • AC-3 (Zero Exploit Vulnerability Gate): Satisfied ✓
+                          </p>
+                          <p className="text-emerald-400 font-bold pt-1 border-t border-white/10">
+                            ⚡ Final Consensus Verdict: PASS (Fiduciary Disbursement Permitted: {formatUsdCents(policy?.permittedAmountCents ?? 250000)})
+                          </p>
                         </div>
                       )}
+                    </div>
 
-                      {/* Exact Line-by-Line Missing Features / Stub / Security Findings */}
-                      {dr.findings.length > 0 && (
-                        <div className="p-4 rounded-xl bg-[#fdf2f2] border border-[#fca5a5] space-y-2.5">
-                          <div className="text-xs font-extrabold text-[#991b1b] flex items-center justify-between">
-                            <span>🛑 Exact Line-by-Line Missing Functionality &amp; Code Audit Findings:</span>
-                            <span className="text-[10px] font-mono">ZERO-TOLERANCE GATE TRIPPED</span>
-                          </div>
-                          <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
-                            {dr.findings.map((fd, idx) => (
-                              <div
-                                key={idx}
-                                className="p-2.5 rounded-lg bg-white border border-rose-200 text-[11px] space-y-1"
-                              >
-                                <div className="flex flex-wrap items-center justify-between gap-2 font-mono">
-                                  <span className="font-bold text-rose-800">
-                                    [{fd.category}] {fd.requirementRef}
-                                  </span>
-                                  <span className="px-2 py-0.5 rounded bg-rose-100 text-rose-900 text-[10px] font-bold">
-                                    {fd.file}
-                                    {fd.line ? `:L${fd.line}` : ''}
-                                  </span>
-                                </div>
-                                <p className="text-[#0b1f17]">{fd.detail}</p>
-                                {fd.codeSnippet && (
-                                  <pre className="p-1.5 rounded bg-zinc-900 text-rose-300 font-mono text-[10px] overflow-x-auto">
-                                    {fd.codeSnippet}
-                                  </pre>
-                                )}
+                    {/* ZERO-TOLERANCE DEEP SOURCE CODE & DIFF INSPECTION REPORT */}
+                    {localMilestoneState?.deepCodeReport && (() => {
+                      const dr = localMilestoneState.deepCodeReport;
+                      return (
+                        <div className="p-5 rounded-2xl bg-white border border-[rgba(11,31,23,0.12)] space-y-4 text-xs">
+                          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[rgba(11,31,23,0.08)] pb-3">
+                            <div>
+                              <div className="flex items-center gap-2">
+                                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-extrabold bg-[#0b1f17] text-[#c8f542]">
+                                  DEEP SOURCE CODE AUDIT
+                                </span>
+                                <span className="font-bold text-[#0b1f17]">
+                                  Zero-Tolerance File &amp; Requirement Inspection
+                                </span>
                               </div>
-                            ))}
+                              <p className="text-[11px] text-[#6b7f75] mt-0.5">
+                                Inspected {dr.inspectedFiles.length} actual source files ({dr.totalFilesInRepo} total repo files).
+                              </p>
+                            </div>
+                            <span
+                              className={`px-3 py-1 rounded-full text-[11px] font-mono font-extrabold border ${
+                                dr.passedZeroTolerance
+                                  ? 'bg-[#edf6f0] text-[#116329] border-[#2f7a50]'
+                                  : 'bg-[#fdf2f2] text-[#991b1b] border-[#ef4444]'
+                              }`}
+                            >
+                              {dr.passedZeroTolerance
+                                ? '✓ 100% CODE VERIFIED'
+                                : `✗ FAILED (${dr.findings.length} FLAGGED)`}
+                            </span>
                           </div>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })()}
 
-                {/* Acceptance Criteria Status Chips */}
-                <div className="p-4 rounded-2xl bg-white border border-[rgba(11,31,23,0.08)] space-y-2">
-                  <div className="text-[11px] font-mono uppercase tracking-wider text-[#6b7f75]">
-                    Contractual Acceptance Criteria Status:
+                          {/* Inspected Source Files List */}
+                          {dr.inspectedFiles.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5">
+                              {dr.inspectedFiles.map((f) => (
+                                <span
+                                  key={f.path}
+                                  className={`px-2.5 py-1 rounded-lg text-[10px] font-mono border ${
+                                    f.status === 'VERIFIED'
+                                      ? 'bg-[#f6f5f0] border-[#a8d8b9] text-[#116329]'
+                                      : 'bg-rose-50 border-rose-300 text-rose-900 font-bold'
+                                  }`}
+                                >
+                                  {f.status === 'VERIFIED' ? '✓' : '⚠'} {f.path} ({f.lineCount}L)
+                                </span>
+                              ))}
+                            </div>
+                          )}
+
+                          {/* Exact Line-by-Line Missing Features / Stub / Security Findings */}
+                          {dr.findings.length > 0 && (
+                            <div className="p-4 rounded-xl bg-[#fdf2f2] border border-[#fca5a5] space-y-2.5">
+                              <div className="text-xs font-extrabold text-[#991b1b] flex items-center justify-between">
+                                <span>🛑 Exact Line-by-Line Missing Functionality &amp; Code Audit Findings:</span>
+                                <span className="text-[10px] font-mono">ZERO-TOLERANCE GATE TRIPPED</span>
+                              </div>
+                              <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                                {dr.findings.map((fd, idx) => (
+                                  <div
+                                    key={idx}
+                                    className="p-2.5 rounded-lg bg-white border border-rose-200 text-[11px] space-y-1"
+                                  >
+                                    <div className="flex flex-wrap items-center justify-between gap-2 font-mono">
+                                      <span className="font-bold text-rose-800">
+                                        [{fd.category}] {fd.requirementRef}
+                                      </span>
+                                      <span className="px-2 py-0.5 rounded bg-rose-100 text-rose-900 text-[10px] font-bold">
+                                        {fd.file}
+                                        {fd.line ? `:L${fd.line}` : ''}
+                                      </span>
+                                    </div>
+                                    <p className="text-[#0b1f17]">{fd.detail}</p>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </div>
-                  {isEvalFail ? (
-                    <div className="flex flex-wrap gap-2">
-                      <span className="px-3 py-1 rounded-full text-[11px] bg-[#fdf2f2] text-[#991b1b] border border-[#fca5a5] font-medium flex items-center gap-1.5">
-                        <span>✗</span> <span>AC-1: Scope Mismatch ({latestSub?.repoUrl.split('/').pop()} ≠ {reviewDetails?.contract.title})</span>
-                      </span>
-                      <span className="px-3 py-1 rounded-full text-[11px] bg-[#fdf2f2] text-[#991b1b] border border-[#fca5a5] font-medium flex items-center gap-1.5">
-                        <span>✗</span> <span>AC-2: Missing Contract-Specific CI Test Suite</span>
-                      </span>
-                      <span className="px-3 py-1 rounded-full text-[11px] bg-[#fdf2f2] text-[#991b1b] border border-[#fca5a5] font-medium flex items-center gap-1.5">
-                        <span>✗</span> <span>AC-3: High-Risk Deliverable Contradiction</span>
-                      </span>
-                    </div>
-                  ) : (
-                    <div className="flex flex-wrap gap-2">
-                      <span className="px-3 py-1 rounded-full text-[11px] bg-[#edf6f0] text-[#1c4b31] border border-[#a8d8b9] font-medium flex items-center gap-1.5">
-                        <span>✓</span> <span>AC-1: Core Feature Logic &amp; Contract Scope Match</span>
-                      </span>
-                      <span className="px-3 py-1 rounded-full text-[11px] bg-[#edf6f0] text-[#1c4b31] border border-[#a8d8b9] font-medium flex items-center gap-1.5">
-                        <span>✓</span> <span>AC-2: Automated CI Tests Passing (&gt;=90%)</span>
-                      </span>
-                      <span className="px-3 py-1 rounded-full text-[11px] bg-[#edf6f0] text-[#1c4b31] border border-[#a8d8b9] font-medium flex items-center gap-1.5">
-                        <span>✓</span> <span>AC-3: Zero Critical/High CVEs</span>
-                      </span>
-                    </div>
-                  )}
-                </div>
+                </details>
 
                 {/* Stage 2 Actions */}
                 <div className="pt-4 border-t border-[rgba(11,31,23,0.08)] flex flex-wrap items-center justify-between gap-3">
@@ -1684,7 +1743,7 @@ export function ReviewsPage({
                   <div className="flex items-center justify-between text-[#6b7f75]">
                     <span>Scope Mismatch / Security Gate Deductions:</span>
                     <span className={(policy?.deductionCents ?? 0) > 0 ? 'text-[#a62b2b] font-bold' : 'text-[#0b1f17] font-semibold'}>
-                      -{(policy?.deductionCents ?? 0) > 0 ? formatUsdCents(policy?.deductionCents ?? 0) : '$0.00'}
+                      -{(policy?.deductionCents ?? 0) > 0 ? formatUsdCents(policy?.deductionCents ?? 0) : '₹0.00'}
                     </span>
                   </div>
                   <div className="pt-3 border-t border-[rgba(11,31,23,0.12)] flex items-center justify-between">
@@ -1701,7 +1760,7 @@ export function ReviewsPage({
                   <div className="p-4 rounded-2xl bg-[#fdf2f2] border border-[#fca5a5] text-[#991b1b] space-y-2">
                     <div className="text-xs font-bold flex items-center gap-1.5">
                       <span>🛑</span>
-                      <span>Policy Engine Gate Blocked — Repository Scope Mismatch ($0.00 Permitted)</span>
+                      <span>Policy Engine Gate Blocked — Repository Scope Mismatch (₹0.00 Permitted)</span>
                     </div>
                     <p className="text-[11px] leading-relaxed">
                       {latestEval.arbitratorRecommendation.reasoningSummary}

@@ -241,18 +241,22 @@ export function validateStrongPassword(password: string): string | null {
 
 export function validateHourlyRate(raw: string): string | null {
   const trimmed = raw.trim();
-  if (!trimmed) return 'Hourly Rate is required (between $5 and $500).';
+  if (!trimmed) return 'Hourly Rate is required (e.g., ₹500/hr).';
   if (trimmed.includes('-')) {
-    return 'Hourly Rate must be a positive number between $5 and $500 (no negative values).';
+    return 'Hourly Rate must be a positive number (no negative values).';
   }
-  // Allow formats like "50", "$50", "$50/hr", "65.5"
-  const cleaned = trimmed.replace(/^\$/, '').replace(/\/hr$/i, '').trim();
+  const cleaned = trimmed
+    .replace(/^[₹$]/, '')
+    .replace(/^(inr|usd)\s*/i, '')
+    .replace(/\/hr$/i, '')
+    .replace(/,/g, '')
+    .trim();
   if (!/^\d+(?:\.\d{1,2})?$/.test(cleaned)) {
-    return 'Hourly Rate must be a numeric value between $5 and $500 (e.g., $65/hr or 65).';
+    return 'Hourly Rate must be a numeric value (e.g., ₹500/hr or 500).';
   }
   const value = Number(cleaned);
-  if (!Number.isFinite(value) || value < 5 || value > 500) {
-    return 'Hourly Rate must be between $5 and $500.';
+  if (!Number.isFinite(value) || value < 1 || value > 50000) {
+    return 'Hourly Rate must be between ₹1 and ₹50,000.';
   }
   return null;
 }
@@ -383,10 +387,10 @@ export function validateDisbursementAmount(
   maxPermittedCents: number
 ): string | null {
   if (!Number.isFinite(amountCents) || amountCents <= 0) {
-    return 'Disbursement Amount must be a numeric value greater than $0.00.';
+    return 'Disbursement Amount must be greater than ₹0.00.';
   }
   if (amountCents > maxPermittedCents) {
-    return `Disbursement Amount ($${(amountCents / 100).toFixed(2)}) cannot exceed the Permitted Fiduciary Disbursement Cap ($${(maxPermittedCents / 100).toFixed(2)}).`;
+    return `Disbursement Amount (₹${(amountCents / 100).toFixed(2)}) cannot exceed the Permitted Cap (₹${(maxPermittedCents / 100).toFixed(2)}).`;
   }
   return null;
 }
@@ -526,9 +530,53 @@ export function generateFunctionalMilestonesForPrompt(
   prompt: string,
   totalBudgetUsd?: number
 ): FunctionalMilestoneTemplate[] {
-  const lower = prompt.toLowerCase();
-  const mentionsAi = /\b(ai|agent|gemini|llm|gpt|automation|smart|bot|predict|verify|verification|ml)\b/i.test(lower);
-  const mentionsDb = /\b(database|schema|sql|sqlite|postgres|mongo|ledger|store|storage|inventory|catalog|booking)\b/i.test(lower);
+  const cleanPrompt = prompt.trim();
+  const lower = cleanPrompt.toLowerCase();
+
+  // Extract concrete requirement clauses directly from the client's input (sentences, bullets, or comma clauses)
+  const rawClauses = cleanPrompt
+    .split(/(?:\r?\n)+|(?:\.\s+)|(?:;\s+)/)
+    .map((line) => line.replace(/^[-*•\d.)+\s]+/, '').trim())
+    .filter((line) => line.length >= 6);
+
+  // Split a single sentence with commas/conjunctions into specific client requirement items if only 1 line was given
+  const clientClauses =
+    rawClauses.length >= 2
+      ? rawClauses
+      : cleanPrompt
+          .split(/,\s*(?:and\s+)?|\s+and\s+|\s+with\s+/i)
+          .map((c) => c.trim())
+          .filter((c) => c.length >= 4);
+
+  const mentionsUi =
+    /\b(ui|ux|frontend|screen|page|dashboard|form|button|design|figma|responsive|mobile|view|website|web|portal|store|shop|chat|profile)\b/i.test(
+      lower
+    );
+  const mentionsApi =
+    /\b(api|backend|server|endpoint|route|rest|fastapi|express|node|python|auth|login|webhook|payment|escrow|paypal|razorpay|logic|service|verify|verification|check)\b/i.test(
+      lower
+    );
+  const mentionsDb =
+    /\b(database|db|schema|sql|sqlite|postgres|mongo|ledger|store|storage|inventory|catalog|booking|record|table|model|fee|student)\b/i.test(
+      lower
+    );
+  const mentionsAi =
+    /\b(ai|agent|gemini|llm|gpt|automation|smart|bot|predict|ml|tri-agent|multi-agent)\b/i.test(
+      lower
+    );
+  const mentionsSecurityOrDeploy =
+    /\b(security|scan|scanning|cve|audit|deploy|embarko|live|ssl|auth|oauth|jwt|protect|release)\b/i.test(
+      lower
+    );
+
+  // Find clauses matching a specific domain layer, or fall back to the client's exact prompt text
+  const pickClientClause = (regex: RegExp, fallbackIdx: number): string => {
+    const matched = clientClauses.filter((c) => regex.test(c));
+    if (matched.length > 0) {
+      return matched.slice(0, 2).join(' · ');
+    }
+    return clientClauses[fallbackIdx % Math.max(1, clientClauses.length)] || cleanPrompt;
+  };
 
   const selectedLayers: Array<{
     layerBadge: FunctionalLayerBadge;
@@ -538,72 +586,89 @@ export function generateFunctionalMilestonesForPrompt(
     weight: number;
     estimatedDays: number;
     acceptanceCriteria: FunctionalMilestoneTemplate['acceptanceCriteria'];
-  }> = [
-    {
+  }> = [];
+
+  if (mentionsUi || (!mentionsApi && !mentionsDb && !mentionsAi)) {
+    const uiDesc = pickClientClause(
+      /ui|ux|frontend|screen|page|dashboard|form|design|figma|web|portal|store|shop|view/i,
+      0
+    );
+    selectedLayers.push({
       layerBadge: 'Frontend',
       badgeColorClass: 'bg-sky-50 text-sky-800 border-sky-200',
       baseTitle: 'Frontend & User Interface',
-      description: 'Responsive screens, interactive UX flows, and mobile readiness.',
-      weight: 0.25,
+      description: uiDesc,
+      weight: 0.28,
       estimatedDays: 5,
       acceptanceCriteria: [
         {
           id: 'AC-1',
-          title: 'Responsive UI & Interactive Components',
-          description: 'Deliver responsive desktop and mobile screens via merged Pull Request.',
+          title: `UI Implementation: ${uiDesc.slice(0, 72)}`,
+          description: uiDesc,
           requiredProofType: 'PULL_REQUEST',
         },
         {
           id: 'AC-2',
-          title: 'Frontend Component & E2E Test Suite',
-          description: 'Automated UI and component tests passing in CI pipeline.',
+          title: 'Automated UI & Component Verification',
+          description: `Verified build and tests for: ${uiDesc.slice(0, 64)}`,
           requiredProofType: 'CI_TESTS',
         },
       ],
-    },
-    {
+    });
+  }
+
+  if (mentionsApi || selectedLayers.length === 0) {
+    const apiDesc = pickClientClause(
+      /api|backend|server|endpoint|route|auth|payment|escrow|paypal|razorpay|verify|verification|check|logic/i,
+      1
+    );
+    selectedLayers.push({
       layerBadge: 'Backend',
       badgeColorClass: 'bg-indigo-50 text-indigo-800 border-indigo-200',
       baseTitle: 'Backend API & Core Logic',
-      description: 'Server routes, business workflows, validation gates, and API integrations.',
-      weight: 0.28,
+      description: apiDesc,
+      weight: 0.3,
       estimatedDays: 6,
       acceptanceCriteria: [
         {
           id: 'AC-1',
-          title: 'REST API Endpoints & Business Workflows',
-          description: 'Implement core server routes and request validation with PR proof.',
+          title: `Core Logic: ${apiDesc.slice(0, 72)}`,
+          description: apiDesc,
           requiredProofType: 'PULL_REQUEST',
         },
         {
           id: 'AC-2',
-          title: 'Automated API Integration Tests',
-          description: 'Pass 100% of API unit and integration tests via GitHub Actions.',
+          title: 'Automated API & Logic Tests',
+          description: `Passing CI tests for: ${apiDesc.slice(0, 64)}`,
           requiredProofType: 'CI_TESTS',
         },
       ],
-    },
-  ];
+    });
+  }
 
   if (mentionsDb) {
+    const dbDesc = pickClientClause(
+      /database|db|schema|sql|sqlite|postgres|mongo|ledger|storage|inventory|catalog|booking|record|fee|student/i,
+      2
+    );
     selectedLayers.push({
       layerBadge: 'Database',
       badgeColorClass: 'bg-amber-50 text-amber-800 border-amber-200',
       baseTitle: 'Database & Data Architecture',
-      description: 'Schema setup, persistent ACID storage, queries, and data integrity.',
-      weight: 0.18,
+      description: dbDesc,
+      weight: 0.2,
       estimatedDays: 4,
       acceptanceCriteria: [
         {
           id: 'AC-1',
-          title: 'Schema Migrations & Persistent Storage',
-          description: 'Complete database schema, indexes, and transactional repositories.',
+          title: `Data Layer: ${dbDesc.slice(0, 72)}`,
+          description: dbDesc,
           requiredProofType: 'PULL_REQUEST',
         },
         {
           id: 'AC-2',
-          title: 'Data Integrity & Persistence Tests',
-          description: 'Automated repository and data validation test coverage >= 85%.',
+          title: 'Data Persistence Verification',
+          description: `Verified schema and queries for: ${dbDesc.slice(0, 64)}`,
           requiredProofType: 'CI_TESTS',
         },
       ],
@@ -611,60 +676,66 @@ export function generateFunctionalMilestonesForPrompt(
   }
 
   if (mentionsAi) {
+    const aiDesc = pickClientClause(
+      /ai|agent|gemini|llm|gpt|automation|smart|bot|predict|ml|verify|verification/i,
+      2
+    );
     selectedLayers.push({
       layerBadge: 'AI Agent',
       badgeColorClass: 'bg-purple-50 text-purple-800 border-purple-200',
       baseTitle: 'AI Agent & Automation',
-      description: 'Automated verification logic, AI workflows, and real-time telemetry.',
-      weight: 0.20,
+      description: aiDesc,
+      weight: 0.22,
       estimatedDays: 5,
       acceptanceCriteria: [
         {
           id: 'AC-1',
-          title: 'AI Agent Workflow & Structured Output',
-          description: 'Implement deterministic AI agent orchestration and schema validation.',
+          title: `AI Workflow: ${aiDesc.slice(0, 72)}`,
+          description: aiDesc,
           requiredProofType: 'PULL_REQUEST',
         },
         {
           id: 'AC-2',
-          title: 'Agent Evaluation & Guardrail Tests',
-          description: 'Verify AI responses and fallback resilience in automated CI suite.',
+          title: 'AI Output & Guardrail Tests',
+          description: `Verified AI execution for: ${aiDesc.slice(0, 64)}`,
           requiredProofType: 'CI_TESTS',
         },
       ],
     });
   }
 
-  selectedLayers.push({
-    layerBadge: 'Security & Deploy',
-    badgeColorClass: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-    baseTitle: 'Security Audit & Live Deployment',
-    description: 'Auth protection, zero-CVE security scan, and live .embarko.app launch.',
-    weight: 0.22,
-    estimatedDays: 4,
-    acceptanceCriteria: [
-      {
-        id: 'AC-1',
-        title: 'Zero Critical/High CVE Security Audit',
-        description: 'Dependency and static security scan with 0 critical or high findings.',
-        requiredProofType: 'SECURITY_SCAN',
-      },
-      {
-        id: 'AC-2',
-        title: 'Production Release & Live Embarko Readiness',
-        description: 'Verified production build, auth guards, and live deployment check.',
-        requiredProofType: 'CI_TESTS',
-      },
-    ],
-  });
+  if (mentionsSecurityOrDeploy || selectedLayers.length < 2) {
+    const secDesc = pickClientClause(
+      /security|scan|scanning|cve|audit|deploy|embarko|live|auth|oauth|protect|release|escrow|payout/i,
+      clientClauses.length - 1
+    );
+    selectedLayers.push({
+      layerBadge: 'Security & Deploy',
+      badgeColorClass: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+      baseTitle: 'Security Audit & Live Deployment',
+      description: secDesc,
+      weight: 0.2,
+      estimatedDays: 4,
+      acceptanceCriteria: [
+        {
+          id: 'AC-1',
+          title: `Security & Release: ${secDesc.slice(0, 72)}`,
+          description: secDesc,
+          requiredProofType: 'SECURITY_SCAN',
+        },
+        {
+          id: 'AC-2',
+          title: 'Production Build & Verification',
+          description: `Zero-CVE check for: ${secDesc.slice(0, 64)}`,
+          requiredProofType: 'CI_TESTS',
+        },
+      ],
+    });
+  }
 
   const defaultBudget =
     totalBudgetUsd ??
-    (selectedLayers.length === 5
-      ? 6500
-      : selectedLayers.length === 4
-      ? 5200
-      : 4200);
+    (selectedLayers.length >= 4 ? 5200 : selectedLayers.length === 3 ? 4200 : 3000);
 
   const totalWeight = selectedLayers.reduce((sum, l) => sum + l.weight, 0);
   let allocatedUsd = 0;

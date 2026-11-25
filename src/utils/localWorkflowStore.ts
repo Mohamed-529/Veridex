@@ -69,6 +69,9 @@ export interface ProjectChatMessage {
     dataUrl: string;
   }>;
   isRevisionRequest?: boolean;
+  seenByClient?: boolean;
+  seenByDeveloper?: boolean;
+  emailAlertSentTo?: string;
   createdAt: string;
 }
 
@@ -367,12 +370,107 @@ export function patchLocalMilestoneState(
 }
 
 /**
- * Live Project Chat (Real-Time WebSocket / BroadcastChannel + Storage Sync)
+ * Live Project Chat (Real-Time WebSocket / BroadcastChannel + Offline Email Alert Sync)
  */
+const CHAT_PRESENCE_KEY = 'veridex_chat_presence_v1';
+
+export function setChatRecipientPresence(
+  contractId: string,
+  role: 'CLIENT' | 'DEVELOPER' | 'REVIEWER',
+  isOpen: boolean
+): void {
+  if (!contractId) return;
+  const map = readJson<Record<string, { isOpen: boolean; updatedAt: number }>>(
+    CHAT_PRESENCE_KEY,
+    {}
+  );
+  map[`${contractId}::${role}`] = { isOpen, updatedAt: Date.now() };
+  writeJson(CHAT_PRESENCE_KEY, map);
+}
+
+export function isChatRecipientOnline(
+  contractId: string,
+  role: 'CLIENT' | 'DEVELOPER' | 'REVIEWER'
+): boolean {
+  if (!contractId) return false;
+  const map = readJson<Record<string, { isOpen: boolean; updatedAt: number }>>(
+    CHAT_PRESENCE_KEY,
+    {}
+  );
+  const entry = map[`${contractId}::${role}`];
+  if (!entry || !entry.isOpen) return false;
+  // Consider active if heartbeat updated within the last 5 minutes
+  return Date.now() - entry.updatedAt < 5 * 60 * 1000;
+}
+
+export function lookupRegisteredAccountEmailByNameOrRole(
+  name: string,
+  role: 'CLIENT' | 'DEVELOPER'
+): string {
+  try {
+    const raw = window.localStorage.getItem('veridex_registered_accounts_v1');
+    if (raw) {
+      const accounts = JSON.parse(raw) as Array<{
+        name: string;
+        email: string;
+        role: string;
+      }>;
+      const byName = accounts.find(
+        (a) => a.name.toLowerCase() === (name || '').trim().toLowerCase()
+      );
+      if (byName?.email) return byName.email;
+      const byRole = accounts.find((a) => a.role === role);
+      if (byRole?.email) return byRole.email;
+    }
+  } catch {
+    // ignore
+  }
+  const slug = (name || role.toLowerCase())
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '.')
+    .replace(/^\.|\.$/g, '');
+  return `${slug || 'user'}@veridex.io`;
+}
+
 export function getProjectChatMessages(contractId: string): ProjectChatMessage[] {
   if (!contractId) return [];
   const all = readJson<Record<string, ProjectChatMessage[]>>(PROJECT_CHAT_KEY, {});
   return Array.isArray(all[contractId]) ? all[contractId] : [];
+}
+
+export function markProjectChatMessagesSeen(
+  contractId: string,
+  viewerRole: 'CLIENT' | 'DEVELOPER' | 'REVIEWER'
+): ProjectChatMessage[] {
+  if (!contractId) return [];
+  const all = readJson<Record<string, ProjectChatMessage[]>>(PROJECT_CHAT_KEY, {});
+  const existing = Array.isArray(all[contractId]) ? all[contractId] : [];
+  let changed = false;
+  const updated = existing.map((m) => {
+    if (viewerRole === 'CLIENT' && !m.seenByClient) {
+      changed = true;
+      return { ...m, seenByClient: true };
+    }
+    if (viewerRole === 'DEVELOPER' && !m.seenByDeveloper) {
+      changed = true;
+      return { ...m, seenByDeveloper: true };
+    }
+    return m;
+  });
+  if (changed) {
+    all[contractId] = updated;
+    writeJson(PROJECT_CHAT_KEY, all);
+    try {
+      if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
+        const bc = new BroadcastChannel('veridex_live_chat_v1');
+        bc.postMessage({ type: 'MESSAGES_SEEN', contractId, viewerRole });
+        bc.close();
+      }
+    } catch {
+      // ignore
+    }
+  }
+  return updated;
 }
 
 export function appendProjectChatMessage(msg: ProjectChatMessage): ProjectChatMessage[] {

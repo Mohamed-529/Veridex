@@ -32,7 +32,9 @@ export function ProfilePage({ currentUser, onUpdateUser }: ProfilePageProps) {
   const [location, setLocation] = useState(initialProfile?.location ?? 'India');
   const [phone, setPhone] = useState(initialProfile?.phone ?? '');
   const [companyName, setCompanyName] = useState(initialProfile?.companyName ?? '');
-  const [hourlyRate, setHourlyRate] = useState(initialProfile?.hourlyRate ?? '$50/hr');
+  const [hourlyRate, setHourlyRate] = useState(
+    (initialProfile?.hourlyRate ?? '₹950/hr').replace(/^\$/, '₹')
+  );
   const [yearsExperience, setYearsExperience] = useState(initialProfile?.yearsExperience ?? '3+ Years');
   const [availability, setAvailability] = useState<'Available Now' | 'Open to Offers' | 'Booked'>(
     initialProfile?.availability ?? 'Available Now'

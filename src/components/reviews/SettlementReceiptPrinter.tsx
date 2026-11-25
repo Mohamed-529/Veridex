@@ -12,10 +12,10 @@ interface SettlementReceiptPrinterProps {
 }
 
 function fmtUsd(cents: number): string {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-  }).format((cents || 0) / 100);
+  return `₹${((cents || 0) / 100).toLocaleString('en-IN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
 }
 
 /**

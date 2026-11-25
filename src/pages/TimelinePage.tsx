@@ -22,7 +22,7 @@ interface TimelinePageProps {
 
 function formatUsdCents(cents: number | null | undefined): string {
   if (cents === null || cents === undefined) return '—';
-  return `$${(cents / 100).toLocaleString('en-US', {
+  return `₹${(cents / 100).toLocaleString('en-IN', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;

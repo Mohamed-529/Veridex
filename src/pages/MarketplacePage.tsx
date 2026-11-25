@@ -67,11 +67,11 @@ const VETTED_DEVELOPERS: DeveloperProfile[] = [
     testPassRate: 99.4,
     avgDeliveryDelayHours: 0,
     skills: ['TypeScript', 'Node.js', 'OAuth2', 'SQLite', 'Cryptographic Hashing'],
-    hourlyRateEquivalent: '$95/hr',
+    hourlyRateEquivalent: '₹950/hr',
     bio: 'Specializes in verifiable APIs, fintech ledgers, and zero-trust backend infrastructure.',
     verifiedBadges: ['SLSA Level 2 Certified', '0 Critical CVEs', '100% Payout Rate'],
     githubUser: 'marcus-chen-dev',
-    activeContracts: 1,
+    activeContracts: 0,
   },
   {
     id: 'dev_02',
@@ -83,11 +83,11 @@ const VETTED_DEVELOPERS: DeveloperProfile[] = [
     testPassRate: 98.1,
     avgDeliveryDelayHours: 4,
     skills: ['Python', 'FastAPI', 'Gemini AI', 'PostgreSQL', 'Docker', 'Kubernetes'],
-    hourlyRateEquivalent: '$110/hr',
+    hourlyRateEquivalent: '₹1,100/hr',
     bio: 'Builds production-grade multi-agent LLM systems and high-throughput vector pipelines.',
     verifiedBadges: ['AI Safety Audit Passed', 'CI/CD Rigor 99%', 'SOC2 Compliant Code'],
     githubUser: 'aisha-cloud',
-    activeContracts: 2,
+    activeContracts: 0,
   },
   {
     id: 'dev_03',
@@ -99,7 +99,7 @@ const VETTED_DEVELOPERS: DeveloperProfile[] = [
     testPassRate: 97.5,
     avgDeliveryDelayHours: 8,
     skills: ['React', 'TypeScript', 'TailwindCSS', 'Vite', 'State Machines'],
-    hourlyRateEquivalent: '$85/hr',
+    hourlyRateEquivalent: '₹850/hr',
     bio: 'Crafts ultra-responsive, accessible web applications with pixel-perfect design systems.',
     verifiedBadges: ['WCAG AA Verified', 'Zero-Regression Record', 'Speed Index < 1.2s'],
     githubUser: 'liamvance-ui',
@@ -115,7 +115,7 @@ const VETTED_DEVELOPERS: DeveloperProfile[] = [
     testPassRate: 99.6,
     avgDeliveryDelayHours: 0,
     skills: ['React Native', 'Expo', 'TypeScript', 'Node.js', 'PayPal SDK'],
-    hourlyRateEquivalent: '$90/hr',
+    hourlyRateEquivalent: '₹900/hr',
     bio: 'Builds production travel, flight booking, and real-time mobile apps with buttery 60fps UI and rock-solid payment flows.',
     verifiedBadges: ['Chennai, India', '100% On-Time', 'Mobile Specialist'],
     githubUser: 'karthik-subramanian',
@@ -131,7 +131,7 @@ const VETTED_DEVELOPERS: DeveloperProfile[] = [
     testPassRate: 98.9,
     avgDeliveryDelayHours: 1,
     skills: ['Python', 'TypeScript', 'Gemini AI', 'PostgreSQL', 'Security Audits'],
-    hourlyRateEquivalent: '$105/hr',
+    hourlyRateEquivalent: '₹1,050/hr',
     bio: 'Specializes in multi-agent AI workflows, automated code verification pipelines, and compliant payment settlement backends.',
     verifiedBadges: ['Madurai / Bengaluru', 'AI Verification Lead', '0 Critical CVEs'],
     githubUser: 'ananya-natarajan',
@@ -147,7 +147,7 @@ const VETTED_DEVELOPERS: DeveloperProfile[] = [
     testPassRate: 98.2,
     avgDeliveryDelayHours: 2,
     skills: ['React', 'Next.js', 'Node.js', 'SQLite', 'Docker'],
-    hourlyRateEquivalent: '$88/hr',
+    hourlyRateEquivalent: '₹880/hr',
     bio: 'Delivers fast, clean full-stack web platforms and secure APIs with thorough automated test suites and zero-downtime deploys.',
     verifiedBadges: ['Coimbatore, India', 'Cloud Native', 'Full-Stack Verified'],
     githubUser: 'praveen-rajendran',
@@ -384,7 +384,7 @@ export function MarketplacePage({
     });
   };
 
-  // AI Requirement Engineering Generation
+  // AI Requirement Engineering Generation (Strictly reflects Client input across all 3 options: IDEA, FILE, LINKS — zero unrequested filler)
   const handleGenerateSpec = () => {
     if (!isStep1InputReady) {
       setSpecInputError(
@@ -400,42 +400,119 @@ export function MarketplacePage({
     setIsGenerating(true);
 
     setTimeout(() => {
-      const sourceText =
-        intakeTab === 'IDEA'
-          ? promptInput.trim()
-          : intakeTab === 'FILE'
-          ? uploadedFileText || uploadedFileName || 'Uploaded Specification Project'
-          : `Web Application Build (${[figmaUrl.trim(), referenceWebsiteUrl.trim(), githubRepoUrl.trim()]
-              .filter(Boolean)
-              .join(' · ')})`;
+      let formattedTitle = '';
+      let clientExactSummary = '';
+      let requirementSourceForMilestones = '';
 
-      const customHeadline =
-        intakeTab === 'FILE' && uploadedFileName
-          ? uploadedFileName.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' ')
-          : sourceText
-              .replace(/^(build|create|develop|design|make)\s+(an?\s+|the\s+)?/i, '')
-              .replace(/[.!?]+$/, '')
-              .slice(0, 64);
+      if (intakeTab === 'IDEA') {
+        const cleanIdea = promptInput.trim();
+        const firstClause = cleanIdea
+          .split(/[.!?\r\n,;]/)[0]
+          .replace(/^(build|create|develop|design|make)\s+(an?\s+|the\s+)?/i, '')
+          .trim();
+        formattedTitle =
+          firstClause.length >= 4
+            ? firstClause.charAt(0).toUpperCase() + firstClause.slice(1)
+            : cleanIdea.slice(0, 60);
+        clientExactSummary = cleanIdea;
+        requirementSourceForMilestones = cleanIdea;
+      } else if (intakeTab === 'FILE') {
+        const rawText = (uploadedFileText || '').trim();
+        const baseFileTitle = (uploadedFileName || 'Project Spec')
+          .replace(/\.[^/.]+$/, '')
+          .replace(/[-_]+/g, ' ')
+          .trim();
 
-      const formattedTitle =
-        customHeadline.length >= 4
-          ? customHeadline.charAt(0).toUpperCase() + customHeadline.slice(1)
-          : 'Custom Software Delivery Contract';
+        if (rawText.startsWith('{')) {
+          try {
+            const parsedJson = JSON.parse(rawText);
+            formattedTitle =
+              parsedJson.title ||
+              parsedJson.info?.title ||
+              parsedJson.name ||
+              baseFileTitle;
+            clientExactSummary =
+              parsedJson.description ||
+              parsedJson.info?.description ||
+              parsedJson.summary ||
+              (Array.isArray(parsedJson.requirements)
+                ? parsedJson.requirements.join('. ')
+                : rawText.slice(0, 280));
+            requirementSourceForMilestones = `${formattedTitle}. ${clientExactSummary}`;
+          } catch {
+            formattedTitle = baseFileTitle;
+            clientExactSummary = rawText.slice(0, 280) || baseFileTitle;
+            requirementSourceForMilestones = rawText || baseFileTitle;
+          }
+        } else {
+          const lines = rawText
+            .split(/\r?\n/)
+            .map((l) => l.trim())
+            .filter(Boolean);
+          const headingLine = lines.find((l) => l.startsWith('#'))?.replace(/^#+\s*/, '');
+          formattedTitle =
+            headingLine ||
+            (baseFileTitle.charAt(0).toUpperCase() + baseFileTitle.slice(1));
+          const bodyLines = lines
+            .filter((l) => !l.startsWith('#'))
+            .map((l) => l.replace(/^[-*•]\s*/, ''))
+            .join(' · ');
+          clientExactSummary = bodyLines.slice(0, 300) || formattedTitle;
+          requirementSourceForMilestones = rawText || formattedTitle;
+        }
+      } else {
+        // LINKS tab: derive project title, summary, and milestones strictly from the pasted URLs
+        const fUrl = figmaUrl.trim();
+        const rUrl = referenceWebsiteUrl.trim();
+        const gUrl = githubRepoUrl.trim();
 
-      const isFintech = /payment|escrow|fintech|paypal/i.test(sourceText);
-      const isAi = /\b(ai|agent|gemini|llm|ml|verification)\b/i.test(sourceText);
+        const extractSlugName = (urlStr: string): string => {
+          try {
+            const u = new URL(urlStr);
+            const parts = u.pathname.split('/').filter(Boolean);
+            const last = parts[parts.length - 1] || u.hostname.replace(/^www\./, '');
+            return last.replace(/\.git$/i, '').replace(/[-_]+/g, ' ').trim();
+          } catch {
+            return urlStr;
+          }
+        };
 
-      const generatedMilestones = generateFunctionalMilestonesForPrompt(sourceText);
+        const primaryUrl = gUrl || fUrl || rUrl;
+        const slugTitle = extractSlugName(primaryUrl);
+        formattedTitle =
+          slugTitle.length >= 3
+            ? slugTitle.charAt(0).toUpperCase() + slugTitle.slice(1)
+            : 'Linked Software Build';
+
+        const linkDescriptions: string[] = [];
+        const milestoneHints: string[] = [];
+
+        if (fUrl) {
+          linkDescriptions.push(`Figma UI design (${fUrl})`);
+          milestoneHints.push(`Implement responsive Frontend UI screens from Figma design (${extractSlugName(fUrl)})`);
+        }
+        if (rUrl) {
+          linkDescriptions.push(`Reference web specification (${rUrl})`);
+          milestoneHints.push(`Implement core application workflow matching reference specification (${extractSlugName(rUrl)})`);
+        }
+        if (gUrl) {
+          linkDescriptions.push(`GitHub repository target (${gUrl})`);
+          milestoneHints.push(`Implement backend API & repository deliverables for ${extractSlugName(gUrl)}`);
+        }
+
+        clientExactSummary = linkDescriptions.join(' · ');
+        requirementSourceForMilestones = milestoneHints.join('. ');
+      }
+
+      const generatedMilestones = generateFunctionalMilestonesForPrompt(
+        requirementSourceForMilestones
+      );
       const totalUsd = generatedMilestones.reduce((s, m) => s + m.agreedAmountUsd, 0);
 
       setGeneratedSpec({
         title: formattedTitle,
-        summary: `Milestone-governed scope for "${formattedTitle}". Translates client requirements into verified functional layers with automated CI & security checks.`,
-        techStack: isFintech
-          ? ['TypeScript', 'Node.js', 'PayPal Orders v2', 'SQLite']
-          : isAi
-          ? ['Python', 'FastAPI', 'Gemini AI', 'PyTest']
-          : ['React', 'TypeScript', 'Node.js', 'REST API'],
+        summary: clientExactSummary,
+        techStack: ['React', 'TypeScript', 'FastAPI', 'SQLite'],
         baseTotalUsd: totalUsd,
         estimatedTotalUsd: totalUsd,
         milestones: generatedMilestones.map((m) => ({
@@ -452,7 +529,7 @@ export function MarketplacePage({
         })),
       });
       setIsGenerating(false);
-    }, 550);
+    }, 450);
   };
 
   // Finalize Existing Unassigned Contract OR Deploy New Contract (with optional "Assign Later")
@@ -693,9 +770,9 @@ export function MarketplacePage({
                     </p>
                   </div>
                   <div className="text-right font-mono">
-                    <div className="text-[10px] text-[#1c4b31] uppercase">Total Locked Budget</div>
+                    <div className="text-xs text-[#1c4b31] uppercase">Total Locked Budget</div>
                     <div className="text-2xl font-black text-[#116329]">
-                      ${confirmedContractInfo.totalUsd.toLocaleString()}.00 USD
+                      ₹{confirmedContractInfo.totalUsd.toLocaleString('en-IN')}
                     </div>
                   </div>
                 </div>
@@ -750,9 +827,9 @@ export function MarketplacePage({
                         <p className="text-xs text-[#3d5248]">{unassignedContract.description}</p>
                       </div>
                       <div className="text-right font-mono">
-                        <div className="text-[10px] text-[#6b7f75]">Locked Budget</div>
+                        <div className="text-xs text-[#6b7f75]">Locked Budget</div>
                         <div className="text-xl font-black text-[#0b1f17]">
-                          ${Math.round(unassignedContract.totalBudgetCents / 100).toLocaleString()} USD
+                          ₹{Math.round(unassignedContract.totalBudgetCents / 100).toLocaleString('en-IN')}
                         </div>
                       </div>
                     </div>
@@ -761,16 +838,16 @@ export function MarketplacePage({
                       {(unassignedContract.milestones ?? []).map((ms, i) => {
                         const badge = getMilestoneLayerBadge(ms.title, ms.sequenceOrder ?? i + 1);
                         return (
-                          <div key={ms.id} className="p-3.5 rounded-xl bg-[#f6f5f0] border border-[rgba(11,31,23,0.06)] space-y-1">
+                          <div key={ms.id} className="p-4 rounded-xl bg-[#f6f5f0] border border-[rgba(11,31,23,0.06)] space-y-1">
                             <div className="flex items-center justify-between gap-2">
-                              <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full border font-semibold ${badge.colorClass}`}>
+                              <span className={`text-xs font-mono px-2.5 py-0.5 rounded-full border font-semibold ${badge.colorClass}`}>
                                 {badge.label}
                               </span>
-                              <span className="text-xs font-bold text-[#2f7a50]">
-                                ${Math.round(ms.agreedAmountCents / 100)} USD
+                              <span className="text-sm font-bold text-[#2f7a50]">
+                                ₹{Math.round(ms.agreedAmountCents / 100).toLocaleString('en-IN')}
                               </span>
                             </div>
-                            <div className="text-xs font-bold text-[#0b1f17]">{ms.title}</div>
+                            <div className="text-sm font-bold text-[#0b1f17]">{ms.title}</div>
                           </div>
                         );
                       })}
@@ -994,19 +1071,19 @@ export function MarketplacePage({
 
                     {/* GENERATED SPEC + CLIENT BUDGET RANGE SLIDER */}
                     {generatedSpec && (
-                      <div className="p-5 rounded-2xl bg-[#f6f5f0] border border-[rgba(11,31,23,0.08)] space-y-4">
+                      <div className="p-6 rounded-2xl bg-[#f6f5f0] border border-[rgba(11,31,23,0.08)] space-y-5">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[rgba(11,31,23,0.08)] pb-4">
-                          <div>
-                            <span className="text-[10px] font-mono text-[#2f7a50] font-bold">
-                              ✓ {generatedSpec.milestones.length} FUNCTIONAL LAYERS GENERATED
+                          <div className="space-y-1">
+                            <span className="text-xs font-mono text-[#2f7a50] font-bold">
+                              ✓ {generatedSpec.milestones.length} MILESTONES READY
                             </span>
-                            <h3 className="text-base font-bold text-[#0b1f17]">{generatedSpec.title}</h3>
-                            <p className="text-xs text-[#3d5248] mt-0.5">{generatedSpec.summary}</p>
+                            <h3 className="text-xl font-bold text-[#0b1f17]">{generatedSpec.title}</h3>
+                            <p className="text-sm text-[#3d5248] line-clamp-2">{generatedSpec.summary}</p>
                           </div>
-                          <div className="text-right">
-                            <div className="text-[10px] text-[#6b7f75]">Contract Budget Cap</div>
-                            <div className="text-2xl font-black text-[#0b1f17] tabular-nums">
-                              ${generatedSpec.estimatedTotalUsd.toLocaleString()} USD
+                          <div className="text-right shrink-0">
+                            <div className="text-xs text-[#6b7f75]">Total Budget</div>
+                            <div className="text-3xl font-black text-[#0b1f17] tabular-nums">
+                              ₹{generatedSpec.estimatedTotalUsd.toLocaleString('en-IN')}
                             </div>
                           </div>
                         </div>
@@ -1016,38 +1093,38 @@ export function MarketplacePage({
                           const minUsd = Math.max(500, Math.round((generatedSpec.baseTotalUsd * 0.5) / 100) * 100);
                           const maxUsd = Math.min(25000, Math.round((generatedSpec.baseTotalUsd * 1.5) / 100) * 100);
                           return (
-                            <div className="p-4 rounded-xl bg-white border border-[rgba(11,31,23,0.08)] space-y-2">
-                              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <div className="p-5 rounded-xl bg-white border border-[rgba(11,31,23,0.08)] space-y-3">
+                              <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                                 <span className="font-bold text-[#0b1f17]">
-                                  Adjust Project Budget Within Allowed Range (${minUsd.toLocaleString()} – ${maxUsd.toLocaleString()}):
+                                  Adjust Budget (₹{minUsd.toLocaleString('en-IN')} – ₹{maxUsd.toLocaleString('en-IN')}):
                                 </span>
                                 <div className="flex flex-wrap items-center gap-2 font-mono">
                                   <button
                                     type="button"
                                     onClick={() => handleBudgetChange(1)}
-                                    className="px-3 py-1 rounded-lg bg-[#edf6f0] hover:bg-[#d5ebd9] border border-[#2f7a50] text-[#116329] text-[11px] font-bold cursor-pointer"
-                                    title="Set contract budget to ₹1 / $1 (100 subunits) for real live gateway hold & release testing"
+                                    className="px-3.5 py-1.5 rounded-lg bg-[#edf6f0] hover:bg-[#d5ebd9] border border-[#2f7a50] text-[#116329] text-xs font-bold cursor-pointer"
+                                    title="Set contract budget to ₹1 (100 paise) for live gateway hold & release testing"
                                   >
-                                    ⚡ Set ₹1 / $1 Live Test
+                                    ⚡ Set ₹1 Live Test
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => handleBudgetChange(generatedSpec.estimatedTotalUsd - 200)}
                                     disabled={generatedSpec.estimatedTotalUsd <= minUsd}
-                                    className="px-2.5 py-1 rounded-lg bg-[#f6f5f0] hover:bg-[#e9efe6] border border-[rgba(11,31,23,0.12)] font-bold disabled:opacity-40 cursor-pointer"
+                                    className="px-3 py-1.5 rounded-lg bg-[#f6f5f0] hover:bg-[#e9efe6] border border-[rgba(11,31,23,0.12)] font-bold disabled:opacity-40 cursor-pointer"
                                   >
-                                    − $200
+                                    − ₹200
                                   </button>
-                                  <span className="font-bold text-[#2f7a50]">
-                                    ${generatedSpec.estimatedTotalUsd.toLocaleString()}
+                                  <span className="font-bold text-base text-[#2f7a50]">
+                                    ₹{generatedSpec.estimatedTotalUsd.toLocaleString('en-IN')}
                                   </span>
                                   <button
                                     type="button"
                                     onClick={() => handleBudgetChange(generatedSpec.estimatedTotalUsd + 200)}
                                     disabled={generatedSpec.estimatedTotalUsd >= maxUsd}
-                                    className="px-2.5 py-1 rounded-lg bg-[#f6f5f0] hover:bg-[#e9efe6] border border-[rgba(11,31,23,0.12)] font-bold disabled:opacity-40 cursor-pointer"
+                                    className="px-3 py-1.5 rounded-lg bg-[#f6f5f0] hover:bg-[#e9efe6] border border-[rgba(11,31,23,0.12)] font-bold disabled:opacity-40 cursor-pointer"
                                   >
-                                    + $200
+                                    + ₹200
                                   </button>
                                 </div>
                               </div>
@@ -1064,21 +1141,21 @@ export function MarketplacePage({
                           );
                         })()}
 
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                           {generatedSpec.milestones.map((ms) => {
                             const badge = getMilestoneLayerBadge(ms.title, ms.sequenceOrder);
                             return (
-                              <div key={ms.sequenceOrder} className="p-4 rounded-xl bg-white border border-[rgba(11,31,23,0.06)] space-y-1.5">
+                              <div key={ms.sequenceOrder} className="p-5 rounded-xl bg-white border border-[rgba(11,31,23,0.06)] space-y-2">
                                 <div className="flex justify-between items-center gap-2">
-                                  <span className={`text-[10px] font-mono px-2.5 py-0.5 rounded-full font-semibold border ${badge.colorClass}`}>
+                                  <span className={`text-xs font-mono px-3 py-0.5 rounded-full font-semibold border ${badge.colorClass}`}>
                                     {badge.label}
                                   </span>
-                                  <span className="text-xs font-bold text-[#2f7a50] tabular-nums">
-                                    ${ms.agreedAmountUsd.toLocaleString()} USD
+                                  <span className="text-base font-extrabold text-[#2f7a50] tabular-nums">
+                                    ₹{ms.agreedAmountUsd.toLocaleString('en-IN')}
                                   </span>
                                 </div>
-                                <div className="text-xs font-bold text-[#0b1f17]">{ms.title}</div>
-                                <div className="text-[11px] text-[#3d5248]">{ms.description}</div>
+                                <div className="text-base font-bold text-[#0b1f17]">{ms.title}</div>
+                                <div className="text-sm text-[#3d5248] line-clamp-2">{ms.description}</div>
                               </div>
                             );
                           })}
@@ -1168,15 +1245,15 @@ export function MarketplacePage({
                           generatedSpec?.title ||
                           'Generate Milestones Above to Define Contract Scope'}
                       </div>
-                      <div className="text-xs text-[#3d5248]">
+                      <div className="text-sm text-[#3d5248]">
                         Client: <span className="font-semibold text-[#0b1f17]">{currentUser?.name || 'Client'}</span> · Developer:{' '}
                         <span className="font-semibold text-[#2f7a50]">{selectedDeveloper.name}</span> · Budget:{' '}
-                        <span className="font-mono font-bold">
-                          ${(
+                        <span className="font-mono font-bold text-base">
+                          ₹{(
                             unassignedContract
                               ? Math.round(unassignedContract.totalBudgetCents / 100)
                               : generatedSpec?.estimatedTotalUsd ?? 0
-                          ).toLocaleString()}.00 USD
+                          ).toLocaleString('en-IN')}
                         </span>
                       </div>
                     </div>
@@ -1226,14 +1303,14 @@ export function MarketplacePage({
                     <h3 className="text-lg font-bold text-[#0b1f17]">
                       Ready to finalize this contract?
                     </h3>
-                    <p className="text-xs text-[#3d5248] leading-relaxed">
+                    <p className="text-sm text-[#3d5248] leading-relaxed">
                       Once confirmed, the project scope, budget (
                       <strong className="text-[#0b1f17]">
-                        ${(
+                        ₹{(
                           unassignedContract
                             ? Math.round(unassignedContract.totalBudgetCents / 100)
                             : generatedSpec?.estimatedTotalUsd ?? 0
-                        ).toLocaleString()} USD
+                        ).toLocaleString('en-IN')}
                       </strong>
                       ), and assigned developer (<strong className="text-[#2f7a50]">{selectedDeveloper.name}</strong>) are locked and cannot be changed on this page.
                     </p>
@@ -1354,7 +1431,7 @@ export function MarketplacePage({
                           </span>
                           <span>•</span>
                           <span>
-                            Budget: <strong className="text-[#2f7a50]">${(contract.totalBudgetCents / 100).toLocaleString()} USD</strong>
+                            Budget: <strong className="text-[#2f7a50]">₹{(contract.totalBudgetCents / 100).toLocaleString('en-IN')}</strong>
                           </span>
                         </div>
                       </div>

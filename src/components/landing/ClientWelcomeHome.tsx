@@ -14,11 +14,7 @@ interface ClientWelcomeHomeProps {
 }
 
 function formatMoney(cents: number): string {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    maximumFractionDigits: 0,
-  }).format((cents || 0) / 100);
+  return `₹${Math.round((cents || 0) / 100).toLocaleString('en-IN')}`;
 }
 
 export function ClientWelcomeHome({

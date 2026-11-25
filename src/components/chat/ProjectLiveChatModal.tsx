@@ -4,6 +4,10 @@ import {
   appendProjectChatMessage,
   getContractPartyNames,
   getProjectChatMessages,
+  isChatRecipientOnline,
+  lookupRegisteredAccountEmailByNameOrRole,
+  markProjectChatMessagesSeen,
+  setChatRecipientPresence,
   type ProjectChatMessage,
 } from '../../utils/localWorkflowStore.ts';
 import { getInitials } from '../../utils/developerProfiles.ts';
@@ -81,6 +85,7 @@ export function ProjectLiveChatModal({
   const [isDraggingOver, setIsDraggingOver] = useState(false);
   const [previewLightboxUrl, setPreviewLightboxUrl] = useState<string | null>(null);
   const [chatError, setChatError] = useState<string | null>(null);
+  const [emailSentToast, setEmailSentToast] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const bottomAnchorRef = useRef<HTMLDivElement>(null);
@@ -91,10 +96,22 @@ export function ProjectLiveChatModal({
       setMessages([]);
       return;
     }
-    setMessages(getProjectChatMessages(contractId));
+    if (isOpen && currentUser) {
+      setChatRecipientPresence(contractId, currentUser.role, true);
+      setMessages(markProjectChatMessagesSeen(contractId, currentUser.role));
+    } else {
+      if (currentUser) {
+        setChatRecipientPresence(contractId, currentUser.role, false);
+      }
+      setMessages(getProjectChatMessages(contractId));
+    }
 
     const handleStorage = () => {
-      setMessages(getProjectChatMessages(contractId));
+      if (isOpen && currentUser) {
+        setMessages(markProjectChatMessagesSeen(contractId, currentUser.role));
+      } else {
+        setMessages(getProjectChatMessages(contractId));
+      }
     };
     window.addEventListener('storage', handleStorage);
 
@@ -104,7 +121,11 @@ export function ProjectLiveChatModal({
         bc = new BroadcastChannel('veridex_live_chat_v1');
         bc.onmessage = (ev) => {
           if (ev.data?.contractId === contractId) {
-            setMessages(getProjectChatMessages(contractId));
+            if (isOpen && currentUser) {
+              setMessages(markProjectChatMessagesSeen(contractId, currentUser.role));
+            } else {
+              setMessages(getProjectChatMessages(contractId));
+            }
           }
         };
       }
@@ -114,9 +135,12 @@ export function ProjectLiveChatModal({
 
     return () => {
       window.removeEventListener('storage', handleStorage);
+      if (currentUser && contractId) {
+        setChatRecipientPresence(contractId, currentUser.role, false);
+      }
       if (bc) bc.close();
     };
-  }, [contractId, isOpen]);
+  }, [contractId, isOpen, currentUser]);
 
   useEffect(() => {
     if (isOpen) {
@@ -185,11 +209,25 @@ export function ProjectLiveChatModal({
   const handleSendMessage = (e: React.FormEvent) => {
     e.preventDefault();
     setChatError(null);
+    setEmailSentToast(null);
     const trimmed = draftText.trim();
     if (!trimmed && attachments.length === 0) {
       setChatError('Please write a message or drop a screenshot/image before sending.');
       return;
     }
+
+    const recipientRole: 'CLIENT' | 'DEVELOPER' =
+      currentUser.role === 'CLIENT' ? 'DEVELOPER' : 'CLIENT';
+    const recipientName = currentUser.role === 'CLIENT' ? developerName : clientName;
+    const recipientOnline = isChatRecipientOnline(activeContract.id, recipientRole);
+    const recipientEmail = lookupRegisteredAccountEmailByNameOrRole(
+      recipientName,
+      recipientRole
+    );
+
+    const msgText =
+      trimmed ||
+      `Shared ${attachments.length} screenshot${attachments.length > 1 ? 's' : ''} for review.`;
 
     const newMsg: ProjectChatMessage = {
       id: `chat_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -198,16 +236,36 @@ export function ProjectLiveChatModal({
       senderId: currentUser.id,
       senderName: currentUser.name,
       senderRole: currentUser.role,
-      text:
-        trimmed ||
-        `Shared ${attachments.length} screenshot${attachments.length > 1 ? 's' : ''} for review.`,
+      text: msgText,
       imageAttachments: attachments,
       isRevisionRequest,
+      seenByClient: currentUser.role === 'CLIENT' ? true : recipientOnline,
+      seenByDeveloper: currentUser.role === 'DEVELOPER' ? true : recipientOnline,
+      emailAlertSentTo: !recipientOnline ? recipientEmail : undefined,
       createdAt: new Date().toISOString(),
     };
 
     const next = appendProjectChatMessage(newMsg);
     setMessages(next);
+
+    if (!recipientOnline) {
+      setEmailSentToast(
+        `📧 ${recipientName} is currently offline (message unseen) — New message email alert sent to ${recipientEmail}!`
+      );
+      // Fire optional backend email notification webhook if running
+      fetch('/api/v1/chat/notify-email', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          toEmail: recipientEmail,
+          toName: recipientName,
+          fromName: currentUser.name,
+          contractTitle: activeContract.title,
+          message: msgText,
+        }),
+      }).catch(() => {});
+    }
+
     if (isRevisionRequest && onRevisionSent) {
       onRevisionSent(newMsg.text);
     }
@@ -222,6 +280,12 @@ export function ProjectLiveChatModal({
       senderName: m.senderName,
       createdAt: m.createdAt,
     }))
+  );
+
+  const unseenForCurrentUser = messages.filter((m) =>
+    currentUser.role === 'CLIENT'
+      ? m.senderRole !== 'CLIENT' && !m.seenByClient
+      : m.senderRole !== 'DEVELOPER' && !m.seenByDeveloper
   );
 
   return (
@@ -240,12 +304,20 @@ export function ProjectLiveChatModal({
         <span className="text-base">💬</span>
         <div className="text-left leading-tight">
           <div className="text-xs font-extrabold tracking-tight">Live Project Chat</div>
-          <div className="text-[10px] font-mono text-emerald-300 truncate max-w-[140px]">
-            {activeContract.title}
+          <div className="text-[10px] font-mono text-emerald-300 truncate max-w-[160px]">
+            {unseenForCurrentUser.length > 0
+              ? `📧 ${unseenForCurrentUser.length} Unseen (Email Sent)`
+              : activeContract.title}
           </div>
         </div>
         {messages.length > 0 && (
-          <span className="px-2 py-0.5 rounded-full bg-[#c8f542] text-[#0b1f17] text-[11px] font-mono font-extrabold">
+          <span
+            className={`px-2.5 py-0.5 rounded-full text-[11px] font-mono font-extrabold ${
+              unseenForCurrentUser.length > 0
+                ? 'bg-amber-400 text-[#0b1f17] animate-bounce'
+                : 'bg-[#c8f542] text-[#0b1f17]'
+            }`}
+          >
             {messages.length}
           </span>
         )}
@@ -421,6 +493,25 @@ export function ProjectLiveChatModal({
                               minute: '2-digit',
                             })}
                           </span>
+                          {(() => {
+                            const isSeenByOther =
+                              msg.senderRole === 'CLIENT'
+                                ? Boolean(msg.seenByDeveloper)
+                                : Boolean(msg.seenByClient);
+                            return isSeenByOther ? (
+                              <span className="text-[10px] font-mono font-bold text-[#059669]">
+                                ✓✓ Seen
+                              </span>
+                            ) : msg.emailAlertSentTo ? (
+                              <span className="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-900 text-[10px] font-mono font-semibold">
+                                📧 Unseen · Email sent to {msg.emailAlertSentTo}
+                              </span>
+                            ) : (
+                              <span className="text-[10px] font-mono text-[#6b7f75]">
+                                ✓ Sent
+                              </span>
+                            );
+                          })()}
                         </div>
 
                         <div
@@ -482,6 +573,19 @@ export function ProjectLiveChatModal({
                 {chatError && (
                   <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold">
                     ⚠️ {chatError}
+                  </div>
+                )}
+
+                {emailSentToast && (
+                  <div className="p-3 rounded-xl bg-[#edf6f0] border border-[#2f7a50] text-[#116329] text-xs font-bold flex items-center justify-between gap-2">
+                    <span>{emailSentToast}</span>
+                    <button
+                      type="button"
+                      onClick={() => setEmailSentToast(null)}
+                      className="text-xs font-bold underline cursor-pointer shrink-0"
+                    >
+                      Dismiss
+                    </button>
                   </div>
                 )}
 

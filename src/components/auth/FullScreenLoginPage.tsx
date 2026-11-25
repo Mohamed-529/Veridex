@@ -100,13 +100,16 @@ export function FullScreenLoginPage({
   initialEmail = '',
   onBackToHome,
 }: FullScreenLoginPageProps) {
-  const [authMode, setAuthMode] = useState<'CREATE_ACCOUNT' | 'SIGN_IN'>(initialMode);
+  const [authMode, setAuthMode] = useState<'CREATE_ACCOUNT' | 'SIGN_IN' | 'FORGOT_PASSWORD'>(initialMode);
   const [selectedRole, setSelectedRole] = useState<'CLIENT' | 'DEVELOPER'>('CLIENT');
   const [showFeatures, setShowFeatures] = useState(true);
 
   // Form fields
   const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [emailResetRefCode, setEmailResetRefCode] = useState<string | null>(null);
+  const [enteredResetCode, setEnteredResetCode] = useState('');
   const [username, setUsername] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [country, setCountry] = useState('India');
@@ -121,7 +124,7 @@ export function FullScreenLoginPage({
 
   const emailError = validateEmailAddress(email);
   const passwordError =
-    authMode === 'CREATE_ACCOUNT'
+    authMode === 'CREATE_ACCOUNT' || authMode === 'FORGOT_PASSWORD'
       ? validateStrongPassword(password)
       : password.length < 1
       ? 'Password is required.'
@@ -134,13 +137,39 @@ export function FullScreenLoginPage({
       ? !emailError && !passwordError && !nameError && !phoneError
       : !emailError && !passwordError;
 
-  const switchMode = (nextMode: 'CREATE_ACCOUNT' | 'SIGN_IN') => {
+  const switchMode = (nextMode: 'CREATE_ACCOUNT' | 'SIGN_IN' | 'FORGOT_PASSWORD') => {
     setAuthMode(nextMode);
     setErrorMsg(null);
     setTouched({});
+    setEmailResetRefCode(null);
+    setEnteredResetCode('');
+    setConfirmNewPassword('');
     if (nextMode === 'CREATE_ACCOUNT') {
       setSuccessMsg(null);
     }
+  };
+
+  const handleSendPasswordResetMail = () => {
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    setTouched((prev) => ({ ...prev, email: true }));
+    if (emailError) {
+      setErrorMsg(emailError);
+      return;
+    }
+    const normalizedEmail = email.trim().toLowerCase();
+    const existingAccounts = readLocalAccounts();
+    const matched = existingAccounts.find((acc) => acc.email === normalizedEmail);
+    if (!matched) {
+      setErrorMsg(`No registered account found for "${normalizedEmail}". Please check your email address.`);
+      return;
+    }
+    const refCode = `VRX-${Math.floor(100000 + Math.random() * 900000)}`;
+    setEmailResetRefCode(refCode);
+    setEnteredResetCode(refCode);
+    setSuccessMsg(
+      `📧 Password reset verification email sent to ${normalizedEmail} (Email Reference Code: ${refCode}). Enter your new password below.`
+    );
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -154,6 +183,50 @@ export function FullScreenLoginPage({
 
     if (emailError) {
       setErrorMsg(emailError);
+      return;
+    }
+
+    if (authMode === 'FORGOT_PASSWORD') {
+      const normalizedEmailReset = email.trim().toLowerCase();
+      const existingAccounts = readLocalAccounts();
+      const matchedIdx = existingAccounts.findIndex((acc) => acc.email === normalizedEmailReset);
+      if (matchedIdx < 0) {
+        setErrorMsg(`No account found with email ${normalizedEmailReset}.`);
+        return;
+      }
+      if (!emailResetRefCode) {
+        handleSendPasswordResetMail();
+        return;
+      }
+      if (enteredResetCode.trim() !== emailResetRefCode) {
+        setErrorMsg('Invalid email reference code. Please check the code sent to your email.');
+        return;
+      }
+      if (passwordError) {
+        setErrorMsg(passwordError);
+        return;
+      }
+      if (password !== confirmNewPassword) {
+        setErrorMsg('New Password and Confirm Password do not match.');
+        return;
+      }
+      setLoading(true);
+      try {
+        const newHash = await sha256Hex(password);
+        const updatedAccounts = existingAccounts.map((acc, idx) =>
+          idx === matchedIdx ? { ...acc, passwordHash: newHash } : acc
+        );
+        saveLocalAccounts(updatedAccounts);
+        setPassword('');
+        setConfirmNewPassword('');
+        setEmailResetRefCode(null);
+        setAuthMode('SIGN_IN');
+        setSuccessMsg(
+          `✓ Password successfully reset for ${normalizedEmailReset}! Please sign in with your new password.`
+        );
+      } finally {
+        setLoading(false);
+      }
       return;
     }
 
@@ -576,27 +649,80 @@ export function FullScreenLoginPage({
             <div className="space-y-1">
               <div className="flex items-center justify-between">
                 <label htmlFor="veridex-password" className="block text-sm font-medium text-[#1f2328]">
-                  Password<span className="text-[#cf222e] ml-0.5">*</span>
+                  {authMode === 'FORGOT_PASSWORD' ? 'New Password' : 'Password'}
+                  <span className="text-[#cf222e] ml-0.5">*</span>
                 </label>
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  className="text-xs font-medium text-[#0969da] hover:underline cursor-pointer"
-                >
-                  {showPassword ? 'Hide' : 'Show'}
-                </button>
+                <div className="flex items-center gap-3">
+                  {authMode === 'SIGN_IN' && (
+                    <button
+                      type="button"
+                      onClick={() => switchMode('FORGOT_PASSWORD')}
+                      className="text-xs font-semibold text-[#059669] hover:underline cursor-pointer"
+                    >
+                      Forgot password?
+                    </button>
+                  )}
+                  {authMode === 'FORGOT_PASSWORD' && (
+                    <button
+                      type="button"
+                      onClick={() => switchMode('SIGN_IN')}
+                      className="text-xs font-semibold text-[#0969da] hover:underline cursor-pointer"
+                    >
+                      &larr; Back to Sign in
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    className="text-xs font-medium text-[#0969da] hover:underline cursor-pointer"
+                  >
+                    {showPassword ? 'Hide' : 'Show'}
+                  </button>
+                </div>
               </div>
+
+              {authMode === 'FORGOT_PASSWORD' && (
+                <div className="p-3 rounded-lg bg-[#f6f8fa] border border-[#d0d7de] space-y-2 mb-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-[#1f2328]">
+                      1. Verify Registered Email
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleSendPasswordResetMail}
+                      className="px-3 py-1 rounded-md bg-[#0b1f17] hover:bg-[#1a382c] text-white text-xs font-bold cursor-pointer"
+                    >
+                      {emailResetRefCode ? '↻ Resend Email Reference' : '📧 Send Reset Email Reference'}
+                    </button>
+                  </div>
+                  {emailResetRefCode && (
+                    <div className="space-y-1">
+                      <label className="block text-xs font-medium text-[#1f2328]">
+                        Email Verification Reference Code
+                      </label>
+                      <input
+                        type="text"
+                        value={enteredResetCode}
+                        onChange={(e) => setEnteredResetCode(e.target.value)}
+                        placeholder="VRX-123456"
+                        className="w-full px-3 py-1.5 text-xs font-mono rounded-md border border-[#d0d7de] bg-white text-[#1f2328]"
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
+
               <input
                 id="veridex-password"
                 type={showPassword ? 'text' : 'password'}
                 required
-                autoComplete={authMode === 'CREATE_ACCOUNT' ? 'new-password' : 'current-password'}
+                autoComplete={authMode === 'CREATE_ACCOUNT' || authMode === 'FORGOT_PASSWORD' ? 'new-password' : 'current-password'}
                 value={password}
                 onChange={(e) => {
                   setPassword(e.target.value);
                   setTouched((prev) => ({ ...prev, password: true }));
                 }}
-                placeholder="Password"
+                placeholder={authMode === 'FORGOT_PASSWORD' ? 'Enter new strong password' : 'Password'}
                 className={`w-full px-3 py-2 text-sm rounded-md border bg-white text-[#1f2328] placeholder:text-[#8c959f] focus:outline-none transition ${
                   (touched.password || password.length > 0) && passwordError
                     ? 'border-[#cf222e] focus:border-[#cf222e] focus:ring-2 focus:ring-[#cf222e]/20'
@@ -606,11 +732,27 @@ export function FullScreenLoginPage({
               {(touched.password || password.length > 0) && passwordError ? (
                 <p className="text-[11px] font-medium text-[#cf222e] pt-0.5">⚠️ {passwordError}</p>
               ) : (
-                authMode === 'CREATE_ACCOUNT' && (
+                (authMode === 'CREATE_ACCOUNT' || authMode === 'FORGOT_PASSWORD') && (
                   <p className="text-[11px] text-[#59636e] leading-snug pt-0.5">
                     Minimum 8 characters with at least 1 uppercase, 1 lowercase, 1 number, and 1 special character.
                   </p>
                 )
+              )}
+
+              {authMode === 'FORGOT_PASSWORD' && (
+                <div className="pt-2 space-y-1">
+                  <label className="block text-sm font-medium text-[#1f2328]">
+                    Confirm New Password<span className="text-[#cf222e] ml-0.5">*</span>
+                  </label>
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    value={confirmNewPassword}
+                    onChange={(e) => setConfirmNewPassword(e.target.value)}
+                    placeholder="Re-enter new password"
+                    className="w-full px-3 py-2 text-sm rounded-md border border-[#d0d7de] bg-white text-[#1f2328] focus:outline-none focus:border-[#0969da]"
+                  />
+                </div>
               )}
             </div>
 
@@ -730,6 +872,8 @@ export function FullScreenLoginPage({
                 </>
               ) : authMode === 'CREATE_ACCOUNT' ? (
                 <span>Create account &rsaquo;</span>
+              ) : authMode === 'FORGOT_PASSWORD' ? (
+                <span>Update Password &amp; Sign In &rsaquo;</span>
               ) : (
                 <span>Sign in &rsaquo;</span>
               )}

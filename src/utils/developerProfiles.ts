@@ -132,7 +132,7 @@ export function getUserFullProfile(user: User | null): UserFullProfile | null {
     location: devProf?.location || 'India',
     phone: devProf?.phone || '',
     companyName: devProf?.companyName || '',
-    hourlyRate: devProf?.hourlyRate || '$50/hr',
+    hourlyRate: (devProf?.hourlyRate || '₹950/hr').replace(/^\$/, '₹'),
     yearsExperience: devProf?.yearsExperience || '3+ Years',
     availability: devProf?.availability || 'Available Now',
     skills: devProf?.skills || [],
