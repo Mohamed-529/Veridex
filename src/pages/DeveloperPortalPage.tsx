@@ -218,13 +218,13 @@ console.log('Evidence Passport Digest:', passport.passportDigest);`;
       {activeTab === 'catalog' && (
         <div className="space-y-6">
           {/* Controls Bar */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 bg-zinc-900/50 p-4 rounded-xl border border-zinc-800/80">
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 sm:gap-4 bg-zinc-900/50 p-3.5 sm:p-4 rounded-xl border border-zinc-800/80">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 sm:pb-0">
               {tags.map((tag) => (
                 <button
                   key={tag}
                   onClick={() => setSelectedTag(tag)}
-                  className={`px-3 py-1.5 text-xs rounded-lg transition-colors font-medium ${
+                  className={`shrink-0 whitespace-nowrap px-3 py-1.5 text-xs rounded-lg transition-colors font-medium ${
                     selectedTag === tag
                       ? 'bg-emerald-500 text-zinc-950 font-bold'
                       : 'bg-zinc-800/70 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800'
@@ -235,18 +235,18 @@ console.log('Evidence Passport Digest:', passport.passportDigest);`;
               ))}
             </div>
 
-            <div className="relative min-w-[240px]">
+            <div className="relative w-full sm:w-auto sm:min-w-[240px] min-w-0">
               <input
                 type="text"
                 placeholder="Search endpoints by path or description..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-1.5 text-xs text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-emerald-500 transition-colors"
+                className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 sm:py-1.5 text-xs text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-emerald-500 transition-colors"
               />
               {searchQuery && (
                 <button
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-2.5 top-1.5 text-zinc-500 hover:text-zinc-300 text-xs"
+                  className="absolute right-2.5 top-2 sm:top-1.5 text-zinc-500 hover:text-zinc-300 text-xs"
                 >
                   ✕
                 </button>

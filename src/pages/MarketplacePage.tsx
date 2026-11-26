@@ -1,19 +1,25 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from '../router/Router.tsx';
-import type { User, Contract } from '../types/domain.ts';
+import type { User, Contract, PayPalTransactionRecord } from '../types/domain.ts';
 import { DeveloperFullProfileModal } from '../components/marketplace/DeveloperFullProfileModal.tsx';
 import { DeveloperAccordionShowcase } from '../components/marketplace/DeveloperAccordionShowcase.tsx';
 import {
   getAllRegisteredDeveloperProfiles,
   getDeveloperProfile,
   getInitials,
+  getUserProfileById,
   isDemoSandboxUser,
   type DeveloperShowcaseProfile,
 } from '../utils/developerProfiles.ts';
-import { getContractPartyNames, saveLocalContract } from '../utils/localWorkflowStore.ts';
+import {
+  getContractPartyNames,
+  getLocalMilestoneState,
+  saveLocalContract,
+} from '../utils/localWorkflowStore.ts';
 import {
   generateFunctionalMilestonesForPrompt,
   getMilestoneLayerBadge,
+  maskBankAccountNumber,
   validateHttpsUrl,
   validateMeaningfulText,
   type MilestoneDeliveryMode,
@@ -164,6 +170,7 @@ export function MarketplacePage({
   selectedContractId,
   onSelectContract,
   onAssignDeveloper,
+  onFreezeEscrowHold,
   onRefreshData,
 }: {
   token: string;
@@ -176,6 +183,11 @@ export function MarketplacePage({
     developerId: string,
     developerName: string
   ) => Promise<void> | void;
+  onFreezeEscrowHold?: (
+    contractId?: string,
+    milestoneId?: string,
+    overrideAmountCents?: number
+  ) => Promise<PayPalTransactionRecord | null>;
   onRefreshData?: () => void;
 }) {
   const navigate = useNavigate();
@@ -224,9 +236,14 @@ export function MarketplacePage({
 
   const [contractCreationLoading, setContractCreationLoading] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [escrowFreezing, setEscrowFreezing] = useState(false);
+  const [frozenEscrowTx, setFrozenEscrowTx] = useState<PayPalTransactionRecord | null>(null);
   const [confirmedContractInfo, setConfirmedContractInfo] = useState<{
     id: string;
+    firstMilestoneId: string;
+    firstMilestoneAmountCents: number;
     title: string;
+    developerId: string;
     developerName: string;
     totalUsd: number;
     isAssigned: boolean;
@@ -508,9 +525,17 @@ export function MarketplacePage({
             selectedDeveloper.name
           );
         }
+        const firstMs = unassignedContract.milestones?.[0];
+        const firstMsId = firstMs?.id ?? `${unassignedContract.id}_ms_1`;
+        const existingTx = getLocalMilestoneState(unassignedContract.id, firstMsId)?.paypalTx ?? null;
+        setFrozenEscrowTx(existingTx);
         setConfirmedContractInfo({
           id: unassignedContract.id,
+          firstMilestoneId: firstMsId,
+          firstMilestoneAmountCents:
+            firstMs?.agreedAmountCents ?? unassignedContract.totalBudgetCents,
           title: unassignedContract.title,
+          developerId: selectedDeveloper.id,
           developerName: selectedDeveloper.name,
           totalUsd: Math.round(unassignedContract.totalBudgetCents / 100),
           isAssigned: true,
@@ -623,15 +648,41 @@ export function MarketplacePage({
         return;
       }
 
+      const firstMs = finalContract.milestones?.[0];
+      setFrozenEscrowTx(null);
       setConfirmedContractInfo({
         id: finalContract.id,
+        firstMilestoneId: firstMs?.id ?? `${finalContract.id}_ms_1`,
+        firstMilestoneAmountCents:
+          firstMs?.agreedAmountCents ?? finalContract.totalBudgetCents,
         title: finalContract.title,
+        developerId: targetDevId,
         developerName: targetDevName,
         totalUsd: generatedSpec.estimatedTotalUsd,
         isAssigned: true,
       });
     } finally {
       setContractCreationLoading(false);
+    }
+  };
+
+  const handleImmediateEscrowFreeze = async (oneRupeeMode = false) => {
+    if (!confirmedContractInfo || !onFreezeEscrowHold) return;
+    setEscrowFreezing(true);
+    try {
+      const amountToFreeze = oneRupeeMode
+        ? 100
+        : confirmedContractInfo.firstMilestoneAmountCents;
+      const tx = await onFreezeEscrowHold(
+        confirmedContractInfo.id,
+        confirmedContractInfo.firstMilestoneId,
+        amountToFreeze
+      );
+      if (tx) {
+        setFrozenEscrowTx(tx);
+      }
+    } finally {
+      setEscrowFreezing(false);
     }
   };
 
@@ -715,19 +766,26 @@ export function MarketplacePage({
               ))}
             </div>
 
-            {/* IF CONTRACT CONFIRMED ON THIS PAGE -> LOCKED IMMUTABLE READ-ONLY SUMMARY */}
-            {confirmedContractInfo ? (
-              <section className="p-7 rounded-3xl bg-[#edf6f0] border-2 border-[#2f7a50] space-y-5 shadow-md">
+            {/* IF CONTRACT CONFIRMED ON THIS PAGE -> LOCKED SUMMARY + IMMEDIATE ESCROW FREEZE PROMPT */}
+            {confirmedContractInfo ? (() => {
+              const assignedDevProfile = getUserProfileById(confirmedContractInfo.developerId);
+              const isEscrowFrozen = Boolean(
+                frozenEscrowTx &&
+                  (frozenEscrowTx.status === 'AUTHORIZED' || frozenEscrowTx.status === 'CAPTURED')
+              );
+              const ms1Inr = Math.round(confirmedContractInfo.firstMilestoneAmountCents / 100);
+              return (
+              <section className="p-4 sm:p-7 rounded-3xl bg-[#edf6f0] border-2 border-[#2f7a50] space-y-5 shadow-md">
                 <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#a8d8b9] pb-4">
                   <div className="space-y-1">
                     <span className="px-3 py-0.5 rounded-full bg-[#116329] text-white text-[10px] font-mono font-bold uppercase">
-                      ✓ Contract Fixed &amp; Locked (Read-Only)
+                      ✓ Contract Fixed &amp; Developer Assigned
                     </span>
                     <h2 className="text-xl font-bold text-[#0b1f17] pt-1">
                       {confirmedContractInfo.title}
                     </h2>
                     <p className="text-xs text-[#1c4b31]">
-                      Scope, budget, and assigned developer are locked and immutable on this page.
+                      Scope, budget, and assigned developer are locked. Freeze the Milestone 1 ₹ hold in Escrow now so the developer can safely start Stage 1 delivery.
                     </p>
                   </div>
                   <div className="text-right font-mono">
@@ -741,11 +799,19 @@ export function MarketplacePage({
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                   <div className="p-3.5 rounded-2xl bg-white border border-[#a8d8b9]">
                     <div className="text-[10px] font-mono text-[#6b7f75] uppercase">Contract ID</div>
-                    <div className="font-mono font-bold text-[#0b1f17] mt-0.5">{confirmedContractInfo.id}</div>
+                    <div className="font-mono font-bold text-[#0b1f17] mt-0.5 truncate">{confirmedContractInfo.id}</div>
                   </div>
                   <div className="p-3.5 rounded-2xl bg-white border border-[#a8d8b9]">
                     <div className="text-[10px] font-mono text-[#6b7f75] uppercase">Assigned Developer</div>
                     <div className="font-bold text-[#0b1f17] mt-0.5">{confirmedContractInfo.developerName}</div>
+                    {assignedDevProfile?.upiId && (
+                      <div className="text-[11px] font-mono text-[#059669] truncate mt-0.5">
+                        UPI: {assignedDevProfile.upiId}
+                        {assignedDevProfile.bankAccountNumber
+                          ? ` · ${maskBankAccountNumber(assignedDevProfile.bankAccountNumber)}`
+                          : ''}
+                      </div>
+                    )}
                   </div>
                   <div className="p-3.5 rounded-2xl bg-white border border-[#a8d8b9]">
                     <div className="text-[10px] font-mono text-[#6b7f75] uppercase">Delivery Mode</div>
@@ -755,28 +821,108 @@ export function MarketplacePage({
                   </div>
                 </div>
 
+                {/* IMMEDIATE ESCROW HOLD FREEZE PANEL (Order Created + Hold Authorized, payment_capture: 0) */}
+                {isEscrowFrozen ? (
+                  <div className="p-4 sm:p-5 rounded-2xl bg-[#0f0f10] text-[#ededed] border border-white/[0.08] space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="w-2.5 h-2.5 rounded-full bg-[#4cc38a]" />
+                        <span className="text-sm font-semibold text-[#ededed]">
+                          Escrow Funds Frozen — Order Created &amp; Hold Authorized
+                        </span>
+                      </div>
+                      <span className="px-2.5 py-0.5 rounded-[6px] bg-[#4cc38a]/20 text-[#4cc38a] border border-[#4cc38a]/30 text-xs font-mono font-semibold">
+                        AUTHORIZED · payment_capture: 0
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 font-mono text-xs">
+                      <div className="p-2.5 rounded-[8px] bg-[#19191b] border border-white/[0.08]">
+                        <span className="text-[#85858b] block">Frozen Amount</span>
+                        <span className="text-[#4cc38a] font-semibold">
+                          ₹{((frozenEscrowTx?.authorizedAmountCents ?? confirmedContractInfo.firstMilestoneAmountCents) / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </span>
+                      </div>
+                      <div className="p-2.5 rounded-[8px] bg-[#19191b] border border-white/[0.08]">
+                        <span className="text-[#85858b] block">Order ID</span>
+                        <span className="truncate block">{frozenEscrowTx?.paypalOrderId}</span>
+                      </div>
+                      <div className="p-2.5 rounded-[8px] bg-[#19191b] border border-white/[0.08]">
+                        <span className="text-[#85858b] block">29-Day Auth Hold ID</span>
+                        <span className="truncate block">{frozenEscrowTx?.paypalAuthorizationId}</span>
+                      </div>
+                    </div>
+                    <p className="text-xs text-[#a1a1a6]">
+                      Funds stay safely locked in your non-custodial bank hold until Stage 2 AI Deep Code Verification passes and you approve release in Stage 3.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="p-4 sm:p-5 rounded-2xl bg-white border-2 border-[#059669] space-y-3.5 shadow-xs">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="px-2.5 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-mono font-semibold">
+                            ACTION REQUIRED BEFORE STAGE 1
+                          </span>
+                          <span className="text-xs font-mono text-[#059669]">
+                            UPI / Razorpay · payment_capture: 0
+                          </span>
+                        </div>
+                        <h3 className="text-base font-bold text-[#0F172A]">
+                          Freeze Milestone 1 Escrow Hold (₹{ms1Inr.toLocaleString('en-IN')}) Now
+                        </h3>
+                        <p className="text-xs text-[#334155] leading-relaxed">
+                          Lock funds immediately via Order Created + 29-Day Authorization Hold (<code className="font-mono">payment_capture: 0</code>) before {confirmedContractInfo.developerName} submits code in Stage 1. Money is never released until AI verification passes and you explicitly approve payout.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <button
+                        type="button"
+                        disabled={escrowFreezing}
+                        onClick={() => void handleImmediateEscrowFreeze(false)}
+                        className="w-full sm:w-auto px-5 py-2.5 min-h-[44px] rounded-full bg-[#059669] hover:bg-[#047857] disabled:opacity-50 text-white text-xs font-bold shadow-sm transition text-center cursor-pointer"
+                      >
+                        {escrowFreezing
+                          ? 'Freezing Escrow Hold...'
+                          : `🔒 Freeze ₹${ms1Inr.toLocaleString('en-IN')} in Escrow Now (Order + Auth Hold)`}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={escrowFreezing}
+                        onClick={() => void handleImmediateEscrowFreeze(true)}
+                        className="w-full sm:w-auto px-4 py-2.5 min-h-[44px] rounded-full bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#059669]/35 text-[#059669] text-xs font-semibold transition text-center cursor-pointer"
+                        title="Test live UPI/Razorpay authorization hold with ₹1 (100 paise)"
+                      >
+                        ⚡ Freeze ₹1.00 Live Hold Test
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
                   <button
                     type="button"
                     onClick={() => navigate('/dashboard')}
-                    className="px-5 py-2.5 rounded-full bg-white hover:bg-[#f6f5f0] border border-[#2f7a50]/30 text-[#0b1f17] text-xs font-semibold transition cursor-pointer"
+                    className="w-full sm:w-auto px-5 py-2.5 min-h-[44px] rounded-full bg-white hover:bg-[#f6f5f0] border border-[#2f7a50]/30 text-[#0b1f17] text-xs font-semibold transition text-center cursor-pointer"
                   >
                     View Contracts Dashboard
                   </button>
                   <button
                     type="button"
                     onClick={() => navigate('/reviews')}
-                    className="px-6 py-2.5 rounded-full bg-[#0b1f17] hover:bg-[#1a382c] text-white text-xs font-bold shadow-sm transition cursor-pointer"
+                    className="w-full sm:w-auto px-6 py-2.5 min-h-[44px] rounded-full bg-[#0b1f17] hover:bg-[#1a382c] text-white text-xs font-bold shadow-sm transition text-center cursor-pointer"
                   >
-                    Open Escrow &amp; Payouts &rarr;
+                    {isEscrowFrozen ? 'Open Escrow & Stage 1 Workbench →' : 'Skip for Now → Escrow & Payouts'}
                   </button>
                 </div>
               </section>
-            ) : (
+              );
+            })() : (
               <>
                 {/* STEP 01: PROJECT INTAKE OR EXISTING UNASSIGNED CONTRACT SUMMARY */}
                 {unassignedContract ? (
-                  <section className="p-6 rounded-3xl bg-white border-2 border-[#2f7a50]/40 space-y-4 shadow-sm">
+                  <section className="p-4 sm:p-6 lg:p-7 rounded-3xl bg-white border-2 border-[#2f7a50]/40 space-y-4 shadow-sm">
                     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[rgba(11,31,23,0.08)] pb-3">
                       <div className="space-y-0.5">
                         <span className="px-2.5 py-0.5 rounded-full bg-[#e9efe6] text-[#2f7a50] text-[10px] font-mono font-bold">
@@ -819,14 +965,14 @@ export function MarketplacePage({
                     </div>
                   </section>
                 ) : (
-                  <section className="bg-white rounded-2xl p-6 sm:p-7 border border-[#171717]/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.05)] space-y-5">
+                  <section className="bg-white rounded-2xl p-4 sm:p-6 lg:p-7 border border-[#171717]/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.05)] space-y-5">
                     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#171717]/[0.08] pb-4">
                       <h2 className="text-base sm:text-lg font-medium text-[#171717]">
                         Define software scope
                       </h2>
 
                       {/* 2 Clean Client Requirement Options (Paste Links removed — links can be pasted directly inside Describe Idea) */}
-                      <div className="inline-flex p-1 rounded-[10px] bg-[#f4f4f5] border border-[#171717]/[0.08]">
+                      <div className="grid grid-cols-1 sm:inline-flex w-full sm:w-auto p-1 rounded-[10px] bg-[#f4f4f5] border border-[#171717]/[0.08] gap-1 sm:gap-0">
                         {[
                           { id: 'IDEA' as const, label: 'Describe Idea (or Paste Links)' },
                           { id: 'FILE' as const, label: 'Upload PRD / File' },
@@ -839,7 +985,7 @@ export function MarketplacePage({
                               setSpecInputError(null);
                               setPendingScopeSuggestion(null);
                             }}
-                            className={`px-3.5 py-1.5 rounded-[8px] text-xs font-medium transition-colors cursor-pointer ${
+                            className={`px-3.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 rounded-[8px] text-xs font-medium text-center transition-colors cursor-pointer ${
                               intakeTab === opt.id
                                 ? 'bg-white text-[#171717] shadow-[0_1px_2px_rgba(0,0,0,0.05)] border border-[#171717]/[0.08]'
                                 : 'text-[#525252] hover:text-[#171717]'
@@ -922,7 +1068,7 @@ export function MarketplacePage({
                             if (pendingScopeSuggestion) setPendingScopeSuggestion(null);
                           }}
                           placeholder="Describe the application or feature you want built (you can also paste any Figma, GitHub, or reference links directly here)..."
-                          className={`w-full p-4 rounded-2xl border bg-[#fdfdfc] text-xs sm:text-sm outline-none transition ${
+                          className={`w-full p-3.5 sm:p-4 min-h-[110px] rounded-2xl border bg-[#fdfdfc] text-xs sm:text-sm outline-none transition ${
                             promptInput.trim().length > 0 && promptValidationErr
                               ? 'border-[#dc2626] ring-2 ring-[#dc2626]/20'
                               : 'border-[rgba(11,31,23,0.12)] focus:border-[#0b1f17]'
@@ -1000,7 +1146,7 @@ export function MarketplacePage({
                               setPromptInput(pendingScopeSuggestion.suggestedFullPrompt);
                               buildSpecFromConfirmedText(pendingScopeSuggestion.suggestedFullPrompt);
                             }}
-                            className="px-4 py-2 rounded-[10px] bg-[#059669] hover:bg-[#047857] text-white font-medium cursor-pointer"
+                            className="w-full sm:w-auto px-4 py-2.5 min-h-[44px] rounded-[10px] bg-[#059669] hover:bg-[#047857] text-white font-medium text-center cursor-pointer"
                           >
                             ✓ Confirm with Recommended Default Layers &amp; Fix Budget
                           </button>
@@ -1009,7 +1155,7 @@ export function MarketplacePage({
                             onClick={() =>
                               buildSpecFromConfirmedText(pendingScopeSuggestion.originalPrompt)
                             }
-                            className="px-4 py-2 rounded-[10px] bg-white hover:bg-[#f4f4f5] border border-[#171717]/15 text-[#171717] font-medium cursor-pointer"
+                            className="w-full sm:w-auto px-4 py-2.5 min-h-[44px] rounded-[10px] bg-white hover:bg-[#f4f4f5] border border-[#171717]/15 text-[#171717] font-medium text-center cursor-pointer"
                           >
                             Use My Exact Input Only &amp; Fix Budget
                           </button>
@@ -1031,7 +1177,7 @@ export function MarketplacePage({
                         style={{
                           boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.14), 0 1px 2px rgba(0,0,0,0.06)',
                         }}
-                        className="px-5 py-2.5 rounded-[10px] bg-[#171717] hover:bg-[#262626] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-medium transition-colors flex items-center gap-2 cursor-pointer"
+                        className="w-full sm:w-auto justify-center px-5 py-2.5 min-h-[44px] rounded-[10px] bg-[#171717] hover:bg-[#262626] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-medium transition-colors flex items-center gap-2 cursor-pointer"
                       >
                         {isGenerating ? (
                           <>
@@ -1141,7 +1287,7 @@ export function MarketplacePage({
                 )}
 
                 {/* STEP 02: DEVELOPER DIRECTORY */}
-                <section className="bg-white rounded-3xl p-6 sm:p-7 border border-[rgba(11,31,23,0.08)] shadow-sm space-y-5">
+                <section className="bg-white rounded-3xl p-4 sm:p-6 lg:p-7 border border-[rgba(11,31,23,0.08)] shadow-sm space-y-5">
                   <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[rgba(11,31,23,0.06)] pb-4">
                     <div>
                       <h2 className="text-base sm:text-lg font-bold text-[#0b1f17]">
@@ -1209,9 +1355,9 @@ export function MarketplacePage({
                 />
 
                 {/* STEP 03: FINALIZE & LOCK CONTRACT BAR */}
-                <section className="bg-white rounded-3xl p-6 border border-[rgba(11,31,23,0.08)] shadow-sm">
-                  <div className="p-5 rounded-2xl bg-[#f6f5f0] border border-[rgba(11,31,23,0.08)] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                    <div className="space-y-1">
+                <section className="bg-white rounded-3xl p-4 sm:p-6 border border-[rgba(11,31,23,0.08)] shadow-sm">
+                  <div className="p-4 sm:p-5 rounded-2xl bg-[#f6f5f0] border border-[rgba(11,31,23,0.08)] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div className="space-y-1 min-w-0">
                       <div className="text-[10px] font-mono font-bold text-[#2f7a50] uppercase">
                         Contract Agreement Summary
                       </div>
@@ -1233,13 +1379,13 @@ export function MarketplacePage({
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                    <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5 w-full lg:w-auto shrink-0">
                       {!unassignedContract && generatedSpec && (
                         <button
                           type="button"
                           disabled={contractCreationLoading}
                           onClick={() => void handleFinalizeContract(true)}
-                          className="px-5 py-3 rounded-full bg-white hover:bg-[#e9efe6] border border-[rgba(11,31,23,0.15)] text-[#0b1f17] text-xs font-semibold transition cursor-pointer"
+                          className="w-full sm:w-auto px-5 py-3 min-h-[44px] rounded-full bg-white hover:bg-[#e9efe6] border border-[rgba(11,31,23,0.15)] text-[#0b1f17] text-xs font-semibold text-center transition cursor-pointer"
                         >
                           Save &amp; Assign Developer Later
                         </button>
@@ -1251,7 +1397,7 @@ export function MarketplacePage({
                           (!unassignedContract && !generatedSpec && !isDemoUser)
                         }
                         onClick={() => setShowConfirmModal(true)}
-                        className="px-7 py-3 rounded-full bg-[#0b1f17] hover:bg-[#1a382c] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold transition shadow-sm whitespace-nowrap cursor-pointer"
+                        className="w-full sm:w-auto px-5 sm:px-7 py-3 min-h-[44px] rounded-full bg-[#0b1f17] hover:bg-[#1a382c] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold text-center transition shadow-sm whitespace-normal sm:whitespace-nowrap cursor-pointer"
                       >
                         {contractCreationLoading
                           ? 'Finalizing Contract...'
@@ -1269,8 +1415,8 @@ export function MarketplacePage({
 
             {/* FINALIZE CONFIRMATION MODAL */}
             {showConfirmModal && (
-              <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0b1f17]/50 backdrop-blur-sm">
-                <div className="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 border border-[rgba(11,31,23,0.12)] shadow-2xl">
+              <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#0b1f17]/50 backdrop-blur-sm">
+                <div className="bg-white rounded-3xl max-w-md w-full max-h-[90dvh] overflow-y-auto p-5 sm:p-6 space-y-4 border border-[rgba(11,31,23,0.12)] shadow-2xl">
                   <div className="space-y-1.5">
                     <span className="px-2.5 py-0.5 rounded-full bg-[#e9efe6] text-[#2f7a50] text-[10px] font-mono font-bold uppercase">
                       Final Contract Lock
@@ -1290,18 +1436,18 @@ export function MarketplacePage({
                       ), and assigned developer (<strong className="text-[#2f7a50]">{selectedDeveloper.name}</strong>) are locked and cannot be changed on this page.
                     </p>
                   </div>
-                  <div className="flex items-center justify-end gap-2.5 pt-2">
+                  <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5 pt-2">
                     <button
                       type="button"
                       onClick={() => setShowConfirmModal(false)}
-                      className="px-4 py-2 rounded-full bg-[#f6f5f0] hover:bg-[#ecebe4] text-xs font-semibold text-[#0b1f17] cursor-pointer"
+                      className="w-full sm:w-auto px-4 py-2.5 min-h-[44px] rounded-full bg-[#f6f5f0] hover:bg-[#ecebe4] text-xs font-semibold text-[#0b1f17] text-center cursor-pointer"
                     >
                       Go Back &amp; Edit
                     </button>
                     <button
                       type="button"
                       onClick={() => void handleFinalizeContract(false)}
-                      className="px-5 py-2 rounded-full bg-[#059669] hover:bg-[#047857] text-xs font-bold text-white shadow-sm cursor-pointer"
+                      className="w-full sm:w-auto px-5 py-2.5 min-h-[44px] rounded-full bg-[#059669] hover:bg-[#047857] text-xs font-bold text-white text-center shadow-sm cursor-pointer"
                     >
                       Yes, Finalize &amp; Lock Contract
                     </button>
@@ -1316,14 +1462,14 @@ export function MarketplacePage({
           /* ============================================================ */
           <div className="space-y-6">
             {/* Developer Real Credentials Summary (Zero Fake Seed Numbers) */}
-            <section className="bg-white rounded-3xl p-6 sm:p-7 border border-[rgba(11,31,23,0.08)] shadow-sm space-y-5">
+            <section className="bg-white rounded-3xl p-4 sm:p-6 lg:p-7 border border-[rgba(11,31,23,0.08)] shadow-sm space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-4">
-                <div className="flex items-center gap-4">
-                  <div className="w-12 h-12 rounded-2xl bg-[#0b1f17] text-white font-black text-lg flex items-center justify-center shadow-sm">
+                <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+                  <div className="w-12 h-12 rounded-2xl bg-[#0b1f17] text-white font-black text-lg flex items-center justify-center shadow-sm shrink-0">
                     {getInitials(currentUser?.name || 'Developer')}
                   </div>
-                  <div>
-                    <div className="flex items-center gap-2">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
                       <h2 className="text-lg font-bold text-[#0b1f17]">{currentUser?.name || 'Developer'}</h2>
                       <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#c8f542] text-[#0b1f17] font-bold">
                         VERIFIED ENGINEER
@@ -1361,7 +1507,7 @@ export function MarketplacePage({
             </section>
 
             {/* MY ASSIGNED CLIENT CONTRACTS */}
-            <section className="bg-white rounded-3xl p-6 sm:p-7 border border-[rgba(11,31,23,0.08)] shadow-sm space-y-4">
+            <section className="bg-white rounded-3xl p-4 sm:p-6 lg:p-7 border border-[rgba(11,31,23,0.08)] shadow-sm space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[rgba(11,31,23,0.06)] pb-4">
                 <div>
                   <h2 className="text-lg font-bold text-[#0b1f17]">My Assigned Client Contracts</h2>
@@ -1375,7 +1521,7 @@ export function MarketplacePage({
               </div>
 
               {!contracts || contracts.length === 0 ? (
-                <div className="p-8 rounded-2xl bg-[#f6f5f0] border border-dashed border-[rgba(11,31,23,0.15)] text-center space-y-2">
+                <div className="p-6 sm:p-8 rounded-2xl bg-[#f6f5f0] border border-dashed border-[rgba(11,31,23,0.15)] text-center space-y-2">
                   <div className="text-sm font-bold text-[#0b1f17]">No Contracts Assigned Yet</div>
                   <p className="text-xs text-[#6b7f75] max-w-md mx-auto">
                     Unassigned projects stay hidden until a client explicitly selects you from the Developer Directory.
@@ -1386,17 +1532,17 @@ export function MarketplacePage({
                   {contracts.map((contract) => (
                     <div
                       key={contract.id}
-                      className="p-5 rounded-2xl bg-[#f6f5f0] border border-[rgba(11,31,23,0.08)] flex flex-col md:flex-row md:items-center justify-between gap-4 hover:border-[#2563eb] transition"
+                      className="p-4 sm:p-5 rounded-2xl bg-[#f6f5f0] border border-[rgba(11,31,23,0.08)] flex flex-col md:flex-row md:items-center justify-between gap-4 hover:border-[#2563eb] transition"
                     >
-                      <div className="space-y-1.5 max-w-2xl">
-                        <div className="flex items-center gap-2">
+                      <div className="space-y-1.5 max-w-2xl min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="text-sm font-bold text-[#0b1f17]">{contract.title}</span>
                           <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#e9efe6] text-[#2f7a50] font-bold">
                             {contract.status}
                           </span>
                         </div>
                         <p className="text-xs text-[#3d5248] leading-relaxed">{contract.description}</p>
-                        <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono text-[#6b7f75]">
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono text-[#6b7f75]">
                           <span>
                             Client: <strong className="text-[#0b1f17]">{getContractPartyNames(contract.id)?.clientName || 'Client'}</strong>
                           </span>
@@ -1417,7 +1563,7 @@ export function MarketplacePage({
                           onSelectContract?.(contract.id);
                           navigate('/reviews');
                         }}
-                        className="px-5 py-2.5 rounded-full bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-bold transition shadow-sm whitespace-nowrap flex items-center gap-1.5 shrink-0 cursor-pointer"
+                        className="w-full md:w-auto justify-center px-5 py-2.5 min-h-[44px] rounded-full bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-bold transition shadow-sm whitespace-nowrap flex items-center gap-1.5 shrink-0 cursor-pointer"
                       >
                         <span>Work on Deliverables</span>
                         <span>&rarr;</span>

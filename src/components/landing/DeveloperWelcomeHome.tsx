@@ -4,19 +4,22 @@ import type { Contract, User } from '../../types/domain.ts';
 import {
   getDeveloperProfile,
   getInitials,
-  upsertDeveloperProfile,
+  getUserFullProfile,
+  saveUserFullProfile,
   type DeveloperPortfolioProject,
-  type DeveloperShowcaseProfile,
 } from '../../utils/developerProfiles.ts';
 import { acceptLocalContract, getContractPartyNames } from '../../utils/localWorkflowStore.ts';
 import {
   getMilestoneLayerBadge,
+  validateBankAccountNumber,
   validateGithubProfileUrl,
   validateHeadline,
   validateHourlyRate,
   validateHttpsUrl,
+  validateIfscCode,
   validateMeaningfulText,
   validateSkillsList,
+  validateUpiId,
 } from '../../utils/inputValidation.ts';
 
 interface DeveloperWelcomeHomeProps {
@@ -88,21 +91,37 @@ export function DeveloperWelcomeHome({
   const [messageText, setMessageText] = useState('');
   const [sentMessage, setSentMessage] = useState<string | null>(null);
 
-  // Portfolio & Profile Builder State (Persisted so Clients see full details)
+  // Portfolio & Profile Builder State (Persisted via saveUserFullProfile + Cloud Sync)
+  const existingFullProfile = getUserFullProfile(currentUser);
   const existingProfile = getDeveloperProfile(userId);
-  const [headline, setHeadline] = useState(existingProfile?.headline ?? '');
-  const [bio, setBio] = useState(existingProfile?.bio ?? '');
-  const [location, setLocation] = useState(existingProfile?.location ?? '');
-  const [hourlyRate, setHourlyRate] = useState(existingProfile?.hourlyRate ?? '');
-  const [yearsExperience, setYearsExperience] = useState(existingProfile?.yearsExperience ?? '');
-  const [availability, setAvailability] = useState<'Available Now' | 'Open to Offers' | 'Booked'>(
-    existingProfile?.availability ?? 'Available Now'
+  const [headline, setHeadline] = useState(existingProfile?.headline ?? existingFullProfile?.headline ?? '');
+  const [bio, setBio] = useState(existingProfile?.bio ?? existingFullProfile?.bio ?? '');
+  const [location, setLocation] = useState(existingProfile?.location ?? existingFullProfile?.location ?? '');
+  const [hourlyRate, setHourlyRate] = useState(
+    (existingProfile?.hourlyRate ?? existingFullProfile?.hourlyRate ?? '').replace(/^\$/, '₹')
   );
-  const [githubUrl, setGithubUrl] = useState(existingProfile?.githubUrl ?? '');
-  const [portfolioUrl, setPortfolioUrl] = useState(existingProfile?.portfolioUrl ?? '');
-  const [skillsInput, setSkillsInput] = useState(existingProfile?.skills?.join(', ') ?? '');
+  const [yearsExperience, setYearsExperience] = useState(
+    existingProfile?.yearsExperience ?? existingFullProfile?.yearsExperience ?? ''
+  );
+  const [availability, setAvailability] = useState<'Available Now' | 'Open to Offers' | 'Booked'>(
+    existingProfile?.availability ?? existingFullProfile?.availability ?? 'Available Now'
+  );
+  const [githubUrl, setGithubUrl] = useState(existingProfile?.githubUrl ?? existingFullProfile?.githubUrl ?? '');
+  const [portfolioUrl, setPortfolioUrl] = useState(
+    existingProfile?.portfolioUrl ?? existingFullProfile?.portfolioUrl ?? ''
+  );
+  const [upiId, setUpiId] = useState(existingFullProfile?.upiId ?? existingProfile?.upiId ?? '');
+  const [bankAccountNumber, setBankAccountNumber] = useState(
+    existingFullProfile?.bankAccountNumber ?? existingProfile?.bankAccountNumber ?? ''
+  );
+  const [ifscCode, setIfscCode] = useState(
+    existingFullProfile?.ifscCode ?? existingProfile?.ifscCode ?? ''
+  );
+  const [skillsInput, setSkillsInput] = useState(
+    existingProfile?.skills?.join(', ') ?? existingFullProfile?.skills?.join(', ') ?? ''
+  );
   const [projects, setProjects] = useState<DeveloperPortfolioProject[]>(
-    existingProfile?.projects ?? []
+    existingProfile?.projects ?? existingFullProfile?.projects ?? []
   );
 
   // New Showcase Project Form
@@ -112,22 +131,31 @@ export function DeveloperWelcomeHome({
   const [newProjTech, setNewProjTech] = useState('');
   const [profileSavedNotice, setProfileSavedNotice] = useState<string | null>(null);
   const [profileErrorNotice, setProfileErrorNotice] = useState<string | null>(null);
-  const [showProfileEditor, setShowProfileEditor] = useState(assignedContracts.length === 0);
+  const [showProfileEditor, setShowProfileEditor] = useState(
+    assignedContracts.length === 0 || !upiId || !bankAccountNumber || !ifscCode
+  );
   const [touched, setTouched] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
+    const full = getUserFullProfile(currentUser);
     const saved = getDeveloperProfile(userId);
-    setHeadline(saved?.headline ?? '');
-    setBio(saved?.bio ?? '');
-    setLocation(saved?.location ?? '');
-    setHourlyRate(saved?.hourlyRate ?? '');
-    setYearsExperience(saved?.yearsExperience ?? '');
-    setAvailability(saved?.availability ?? 'Available Now');
-    setGithubUrl(saved?.githubUrl ?? '');
-    setPortfolioUrl(saved?.portfolioUrl ?? '');
-    setSkillsInput(saved?.skills?.join(', ') ?? '');
-    setProjects(saved?.projects ?? []);
-    setShowProfileEditor(assignedContracts.length === 0);
+    const nextUpi = full?.upiId ?? saved?.upiId ?? '';
+    const nextBank = full?.bankAccountNumber ?? saved?.bankAccountNumber ?? '';
+    const nextIfsc = full?.ifscCode ?? saved?.ifscCode ?? '';
+    setHeadline(saved?.headline ?? full?.headline ?? '');
+    setBio(saved?.bio ?? full?.bio ?? '');
+    setLocation(saved?.location ?? full?.location ?? '');
+    setHourlyRate((saved?.hourlyRate ?? full?.hourlyRate ?? '').replace(/^\$/, '₹'));
+    setYearsExperience(saved?.yearsExperience ?? full?.yearsExperience ?? '');
+    setAvailability(saved?.availability ?? full?.availability ?? 'Available Now');
+    setGithubUrl(saved?.githubUrl ?? full?.githubUrl ?? '');
+    setPortfolioUrl(saved?.portfolioUrl ?? full?.portfolioUrl ?? '');
+    setUpiId(nextUpi);
+    setBankAccountNumber(nextBank);
+    setIfscCode(nextIfsc);
+    setSkillsInput(saved?.skills?.join(', ') ?? full?.skills?.join(', ') ?? '');
+    setProjects(saved?.projects ?? full?.projects ?? []);
+    setShowProfileEditor(assignedContracts.length === 0 || !nextUpi || !nextBank || !nextIfsc);
     setProfileSavedNotice(null);
   }, [userId, assignedContracts.length]);
 
@@ -152,32 +180,38 @@ export function DeveloperWelcomeHome({
 
   const persistProfile = (projectsOverride?: DeveloperPortfolioProject[]) => {
     if (!currentUser) return;
+    const prevFull = getUserFullProfile(currentUser);
     const skills = skillsInput
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean);
 
-    const profile: DeveloperShowcaseProfile = {
+    saveUserFullProfile({
       userId: currentUser.id,
+      role: 'DEVELOPER',
       name: currentUser.name,
       email: currentUser.email,
-      avatar: getInitials(currentUser.name),
       headline: headline.trim() || 'Full-Stack Software Engineer',
       bio: bio.trim(),
-      location: location.trim(),
-      hourlyRate: hourlyRate.trim(),
-      yearsExperience: yearsExperience.trim(),
+      location: location.trim() || 'India',
+      phone: prevFull?.phone || '',
+      companyName: prevFull?.companyName || '',
+      hourlyRate: hourlyRate.trim() || '₹950/hr',
+      yearsExperience: yearsExperience.trim() || '3+ Years',
       availability,
+      skills,
       githubUrl: githubUrl.trim(),
       portfolioUrl: portfolioUrl.trim(),
-      skills,
+      upiId: upiId.trim(),
+      bankAccountNumber: bankAccountNumber.replace(/\s+/g, '').trim(),
+      ifscCode: ifscCode.trim().toUpperCase(),
+      paypalEmail: prevFull?.paypalEmail || currentUser.email,
+      preferredCurrency: 'INR',
       projects: projectsOverride ?? projects,
-      isRegisteredUser: !currentUser.isDemoAccount,
       updatedAt: new Date().toISOString(),
-    };
-    upsertDeveloperProfile(profile);
+    });
     setProfileSavedNotice(
-      'Profile and portfolio published. Clients can now review your work in the Developer Directory.'
+      'Profile, portfolio, and INR UPI / Bank payout details saved and synced across all devices.'
     );
   };
 
@@ -188,6 +222,9 @@ export function DeveloperWelcomeHome({
   const portfolioUrlErr = portfolioUrl.trim()
     ? validateHttpsUrl(portfolioUrl, false, 'Live Portfolio Website')
     : null;
+  const upiErr = validateUpiId(upiId, true);
+  const bankAccErr = validateBankAccountNumber(bankAccountNumber, true);
+  const ifscErr = validateIfscCode(ifscCode, true);
   const bioErr = bio.trim()
     ? validateMeaningfulText(bio, {
         minChars: 15,
@@ -200,6 +237,9 @@ export function DeveloperWelcomeHome({
     if (headlineErr) return headlineErr;
     if (skillsErr) return skillsErr;
     if (hourlyRateErr) return hourlyRateErr;
+    if (upiErr) return upiErr;
+    if (bankAccErr) return bankAccErr;
+    if (ifscErr) return ifscErr;
     if (githubUrlErr) return githubUrlErr;
     if (portfolioUrlErr) return portfolioUrlErr;
     if (bioErr) return bioErr;
@@ -270,6 +310,9 @@ export function DeveloperWelcomeHome({
       skills: true,
       githubUrl: true,
       portfolioUrl: true,
+      upiId: true,
+      bankAccountNumber: true,
+      ifscCode: true,
       bio: true,
     });
     setProfileSavedNotice(null);
@@ -480,8 +523,8 @@ export function DeveloperWelcomeHome({
               </div>
 
               {sentMessage && (
-                <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs text-[#0F172A] flex items-center justify-between gap-2">
-                  <span>
+                <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs text-[#0F172A] flex flex-wrap items-center justify-between gap-2">
+                  <span className="min-w-0 break-words">
                     <strong>Sent to {clientDisplayName}:</strong> &ldquo;{sentMessage}&rdquo;
                   </span>
                   <button
@@ -537,12 +580,12 @@ export function DeveloperWelcomeHome({
                     return (
                       <div
                         key={m.id}
-                        className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] flex items-center justify-between gap-3"
+                        className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 sm:gap-3"
                       >
-                        <div className="min-w-0 space-y-1">
-                          <div className="flex items-center gap-2">
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
                             <span
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold border ${badge.colorClass}`}
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold border shrink-0 ${badge.colorClass}`}
                             >
                               {badge.label}
                             </span>
@@ -577,7 +620,7 @@ export function DeveloperWelcomeHome({
           </section>
         </>
       ) : (
-        <section className="rounded-2xl bg-white border border-dashed border-[#CBD5E1] p-8 text-center space-y-2">
+        <section className="rounded-2xl bg-white border border-dashed border-[#CBD5E1] p-5 sm:p-8 text-center space-y-2">
           <h2 className="text-base font-bold text-[#0F172A]">No Assigned Contracts Yet</h2>
           <p className="text-sm text-[#475569] max-w-lg mx-auto">
             Publish your developer profile and showcase past projects below so clients can inspect your work and assign you a funded milestone contract.
@@ -587,7 +630,7 @@ export function DeveloperWelcomeHome({
 
       {/* 3. DEVELOPER PROFILE & PORTFOLIO BUILDER */}
       <section className="rounded-2xl bg-white border border-[#E2E8F0] shadow-[0_1px_2px_rgba(15,23,42,0.04)] overflow-hidden">
-        <div className="px-6 py-4 bg-[#F8FAFC] border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
+        <div className="px-4 sm:px-6 py-4 bg-[#F8FAFC] border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-bold text-[#0F172A]">
               Developer Profile &amp; Portfolio
@@ -661,7 +704,7 @@ export function DeveloperWelcomeHome({
 
               <div className="space-y-1">
                 <label className="block text-xs font-semibold text-[#0F172A]">
-                  Hourly Rate ($5 – $500)
+                  Hourly Rate (₹ INR)
                 </label>
                 <input
                   type="text"
@@ -670,7 +713,7 @@ export function DeveloperWelcomeHome({
                     setHourlyRate(e.target.value);
                     setTouched((prev) => ({ ...prev, hourlyRate: true }));
                   }}
-                  placeholder="e.g. $65/hr"
+                  placeholder="e.g. ₹950/hr"
                   className={`w-full px-3.5 py-2.5 rounded-lg border text-sm text-[#0F172A] focus:outline-none ${
                     (touched.hourlyRate || hourlyRate.length > 0) && hourlyRateErr
                       ? 'border-rose-500 bg-rose-50/30 focus:border-rose-600'
@@ -746,6 +789,97 @@ export function DeveloperWelcomeHome({
                 {(touched.portfolioUrl || portfolioUrl.length > 0) && portfolioUrlErr && (
                   <p className="text-[11px] font-medium text-rose-600 pt-0.5">⚠️ {portfolioUrlErr}</p>
                 )}
+              </div>
+            </div>
+
+            {/* Mandatory Payout Coordinates (UPI ID + Bank Account + IFSC) */}
+            <div className="p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-semibold text-[#0F172A]">
+                    INR Payout Coordinates (Required for Escrow Settlement)
+                  </h3>
+                  <p className="text-xs text-[#475569]">
+                    Approved milestone funds are released directly to this UPI ID and Bank Account.
+                  </p>
+                </div>
+                <span className="px-2.5 py-0.5 rounded-md bg-emerald-50 text-[#059669] border border-emerald-200 text-xs font-mono">
+                  UPI / IMPS Ready
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="space-y-1">
+                  <label className="block text-xs font-semibold text-[#0F172A]">
+                    UPI ID <span className="text-rose-600">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={upiId}
+                    onChange={(e) => {
+                      setUpiId(e.target.value);
+                      setTouched((prev) => ({ ...prev, upiId: true }));
+                    }}
+                    placeholder="name@okaxis"
+                    className={`w-full px-3.5 py-2.5 rounded-lg border bg-white text-sm font-mono text-[#0F172A] focus:outline-none ${
+                      (touched.upiId || upiId.length > 0) && upiErr
+                        ? 'border-rose-500 bg-rose-50/30 focus:border-rose-600'
+                        : 'border-[#E2E8F0] focus:border-[#059669]'
+                    }`}
+                  />
+                  {(touched.upiId || upiId.length > 0) && upiErr && (
+                    <p className="text-[11px] font-medium text-rose-600 pt-0.5">{upiErr}</p>
+                  )}
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-xs font-semibold text-[#0F172A]">
+                    Bank Account Number <span className="text-rose-600">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={18}
+                    value={bankAccountNumber}
+                    onChange={(e) => {
+                      setBankAccountNumber(e.target.value.replace(/\D/g, '').slice(0, 18));
+                      setTouched((prev) => ({ ...prev, bankAccountNumber: true }));
+                    }}
+                    placeholder="9–18 digits"
+                    className={`w-full px-3.5 py-2.5 rounded-lg border bg-white text-sm font-mono text-[#0F172A] focus:outline-none ${
+                      (touched.bankAccountNumber || bankAccountNumber.length > 0) && bankAccErr
+                        ? 'border-rose-500 bg-rose-50/30 focus:border-rose-600'
+                        : 'border-[#E2E8F0] focus:border-[#059669]'
+                    }`}
+                  />
+                  {(touched.bankAccountNumber || bankAccountNumber.length > 0) && bankAccErr && (
+                    <p className="text-[11px] font-medium text-rose-600 pt-0.5">{bankAccErr}</p>
+                  )}
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-xs font-semibold text-[#0F172A]">
+                    IFSC Code <span className="text-rose-600">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={11}
+                    value={ifscCode}
+                    onChange={(e) => {
+                      setIfscCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 11));
+                      setTouched((prev) => ({ ...prev, ifscCode: true }));
+                    }}
+                    placeholder="HDFC0001234"
+                    className={`w-full px-3.5 py-2.5 rounded-lg border bg-white text-sm font-mono uppercase text-[#0F172A] focus:outline-none ${
+                      (touched.ifscCode || ifscCode.length > 0) && ifscErr
+                        ? 'border-rose-500 bg-rose-50/30 focus:border-rose-600'
+                        : 'border-[#E2E8F0] focus:border-[#059669]'
+                    }`}
+                  />
+                  {(touched.ifscCode || ifscCode.length > 0) && ifscErr && (
+                    <p className="text-[11px] font-medium text-rose-600 pt-0.5">{ifscErr}</p>
+                  )}
+                </div>
               </div>
             </div>
 

@@ -3,10 +3,13 @@ import type { User } from '../../types/domain.ts';
 import { SiteFooter } from '../layout/SiteFooter.tsx';
 import { VeridexLogo } from '../brand/VeridexLogo.tsx';
 import {
+  validateBankAccountNumber,
   validateEmailAddress,
   validateFullName,
+  validateIfscCode,
   validatePhoneNumber,
   validateStrongPassword,
+  validateUpiId,
 } from '../../utils/inputValidation.ts';
 import {
   checkRateLimit,
@@ -122,6 +125,9 @@ export function FullScreenLoginPage({
   const [resetMobileNumber, setResetMobileNumber] = useState('');
   const [username, setUsername] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
+  const [upiId, setUpiId] = useState('');
+  const [bankAccountNumber, setBankAccountNumber] = useState('');
+  const [ifscCode, setIfscCode] = useState('');
   const [country, setCountry] = useState('India');
   const [emailUpdates, setEmailUpdates] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -146,10 +152,20 @@ export function FullScreenLoginPage({
       : null;
   const nameError = authMode === 'CREATE_ACCOUNT' ? validateFullName(username) : null;
   const phoneError = authMode === 'CREATE_ACCOUNT' ? validatePhoneNumber(phoneNumber, false) : null;
+  const upiError = authMode === 'CREATE_ACCOUNT' ? validateUpiId(upiId, true) : null;
+  const bankAccountError =
+    authMode === 'CREATE_ACCOUNT' ? validateBankAccountNumber(bankAccountNumber, true) : null;
+  const ifscError = authMode === 'CREATE_ACCOUNT' ? validateIfscCode(ifscCode, true) : null;
 
   const isAuthFormValid =
     authMode === 'CREATE_ACCOUNT'
-      ? !emailError && !passwordError && !nameError && !phoneError
+      ? !emailError &&
+        !passwordError &&
+        !nameError &&
+        !phoneError &&
+        !upiError &&
+        !bankAccountError &&
+        !ifscError
       : !emailError && !passwordError;
 
   const switchMode = (nextMode: 'CREATE_ACCOUNT' | 'SIGN_IN' | 'FORGOT_PASSWORD') => {
@@ -206,7 +222,15 @@ export function FullScreenLoginPage({
     e.preventDefault();
     setErrorMsg(null);
     setSuccessMsg(null);
-    setTouched({ email: true, password: true, username: true, phone: true });
+    setTouched({
+      email: true,
+      password: true,
+      username: true,
+      phone: true,
+      upiId: true,
+      bankAccountNumber: true,
+      ifscCode: true,
+    });
 
     const normalizedEmail = email.trim().toLowerCase();
     const trimmedName = username.trim();
@@ -273,6 +297,18 @@ export function FullScreenLoginPage({
         setErrorMsg(phoneError);
         return;
       }
+      if (upiError) {
+        setErrorMsg(upiError);
+        return;
+      }
+      if (bankAccountError) {
+        setErrorMsg(bankAccountError);
+        return;
+      }
+      if (ifscError) {
+        setErrorMsg(ifscError);
+        return;
+      }
     } else if (passwordError) {
       setErrorMsg(passwordError);
       return;
@@ -298,11 +334,40 @@ export function FullScreenLoginPage({
         const hasJson = contentType.includes('application/json');
 
         if (res.ok && hasJson) {
-          // Real backend registration succeeded -> redirect user to Sign In (never auto-enter home)
+          // Real backend registration succeeded -> persist full profile with UPI & Bank details and redirect to Sign In
+          const regData = await res.json().catch(() => ({}));
+          const createdUserId = regData?.user?.id || `${selectedRole.toLowerCase()}_${Date.now().toString(36)}`;
+          saveUserFullProfile({
+            userId: createdUserId,
+            role: selectedRole,
+            name: trimmedName,
+            email: normalizedEmail,
+            headline:
+              selectedRole === 'DEVELOPER'
+                ? 'Full-Stack Software Engineer'
+                : 'Software Product Client & Contract Fiduciary',
+            bio: '',
+            location: country || 'India',
+            phone: phoneNumber.trim(),
+            companyName: '',
+            hourlyRate: '₹950/hr',
+            yearsExperience: '3+ Years',
+            availability: 'Available Now',
+            skills: selectedRole === 'DEVELOPER' ? ['React', 'TypeScript', 'Node.js'] : ['Product Scope'],
+            githubUrl: '',
+            portfolioUrl: '',
+            upiId: upiId.trim(),
+            bankAccountNumber: bankAccountNumber.replace(/\s+/g, '').trim(),
+            ifscCode: ifscCode.trim().toUpperCase(),
+            paypalEmail: normalizedEmail,
+            preferredCurrency: 'INR',
+            projects: [],
+            updatedAt: new Date().toISOString(),
+          });
           setPassword('');
           setAuthMode('SIGN_IN');
           setSuccessMsg(
-            `Account created for ${normalizedEmail}! Please sign in with your new credentials to continue.`
+            `Account created for ${normalizedEmail} with verified UPI & Bank details! Please sign in to continue.`
           );
           return;
         }
@@ -355,7 +420,9 @@ export function FullScreenLoginPage({
           skills: newAccount.role === 'DEVELOPER' ? ['React', 'TypeScript', 'Node.js'] : ['Product Scope'],
           githubUrl: '',
           portfolioUrl: '',
-          upiId: '',
+          upiId: upiId.trim(),
+          bankAccountNumber: bankAccountNumber.replace(/\s+/g, '').trim(),
+          ifscCode: ifscCode.trim().toUpperCase(),
           paypalEmail: newAccount.email,
           preferredCurrency: 'INR',
           projects: [],
@@ -566,11 +633,11 @@ export function FullScreenLoginPage({
       {/* RIGHT PANEL: Clean Crisp White Registration / Sign-In Form (Shown FIRST on mobile) */}
       <div className="order-1 lg:order-2 bg-white text-[#1f2328] flex flex-col justify-between px-5 sm:px-12 lg:px-16 py-5 sm:py-8 overflow-y-auto">
         {/* Top bar: mobile brand logo + top-right mode switcher */}
-        <div className="flex justify-between lg:justify-end items-center gap-3 text-xs sm:text-sm text-[#59636e]">
+        <div className="flex flex-wrap justify-between lg:justify-end items-center gap-2 sm:gap-3 text-xs sm:text-sm text-[#59636e]">
           <button
             type="button"
             onClick={() => onBackToHome?.()}
-            className="lg:hidden flex items-center cursor-pointer"
+            className="lg:hidden flex items-center cursor-pointer shrink-0"
             title="Back to Veridex Home"
           >
             <VeridexLogo size="sm" theme="light" showWordmark />
@@ -635,29 +702,29 @@ export function FullScreenLoginPage({
               <label className="block text-sm font-medium text-[#1f2328]">
                 Account Role<span className="text-[#cf222e] ml-0.5">*</span>
               </label>
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <button
                   type="button"
                   onClick={() => setSelectedRole('CLIENT')}
-                  className={`px-3 py-2.5 rounded-[10px] border text-xs font-medium transition-colors flex items-center justify-center gap-2 cursor-pointer ${
+                  className={`px-3 py-2.5 min-h-[44px] rounded-[10px] border text-xs font-medium transition-colors flex items-center justify-center gap-2 cursor-pointer ${
                     selectedRole === 'CLIENT'
                       ? 'border-[#16a34a] bg-[#16a34a]/[0.06] text-[#171717] ring-1 ring-[#16a34a]'
                       : 'border-[#171717]/12 bg-white text-[#525252] hover:bg-[#f4f4f5]'
                   }`}
                 >
-                  <span className={`w-2 h-2 rounded-full ${selectedRole === 'CLIENT' ? 'bg-[#16a34a]' : 'bg-[#737373]'}`} />
+                  <span className={`w-2 h-2 rounded-full shrink-0 ${selectedRole === 'CLIENT' ? 'bg-[#16a34a]' : 'bg-[#737373]'}`} />
                   <span>Client (Hiring)</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setSelectedRole('DEVELOPER')}
-                  className={`px-3 py-2.5 rounded-[10px] border text-xs font-medium transition-colors flex items-center justify-center gap-2 cursor-pointer ${
+                  className={`px-3 py-2.5 min-h-[44px] rounded-[10px] border text-xs font-medium transition-colors flex items-center justify-center gap-2 cursor-pointer ${
                     selectedRole === 'DEVELOPER'
                       ? 'border-[#16a34a] bg-[#16a34a]/[0.06] text-[#171717] ring-1 ring-[#16a34a]'
                       : 'border-[#171717]/12 bg-white text-[#525252] hover:bg-[#f4f4f5]'
                   }`}
                 >
-                  <span className={`w-2 h-2 rounded-full ${selectedRole === 'DEVELOPER' ? 'bg-[#16a34a]' : 'bg-[#737373]'}`} />
+                  <span className={`w-2 h-2 rounded-full shrink-0 ${selectedRole === 'DEVELOPER' ? 'bg-[#16a34a]' : 'bg-[#737373]'}`} />
                   <span>Developer (Building)</span>
                 </button>
               </div>
@@ -694,12 +761,12 @@ export function FullScreenLoginPage({
 
             {/* Password */}
             <div className="space-y-1">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
                 <label htmlFor="veridex-password" className="block text-sm font-medium text-[#1f2328]">
                   {authMode === 'FORGOT_PASSWORD' ? 'New Password' : 'Password'}
                   <span className="text-[#cf222e] ml-0.5">*</span>
                 </label>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3">
                   {authMode === 'SIGN_IN' && (
                     <button
                       type="button"
@@ -740,13 +807,13 @@ export function FullScreenLoginPage({
                       maxLength={10}
                       value={resetMobileNumber}
                       onChange={(e) => setResetMobileNumber(e.target.value.replace(/\D/g, ''))}
-                      placeholder="Enter 10-digit Mobile Number (e.g. 9876543210)"
-                      className="flex-1 px-3 py-1.5 text-xs font-mono rounded-[8px] border border-[#171717]/15 bg-white text-[#171717]"
+                      placeholder="10-digit Mobile Number"
+                      className="w-full sm:flex-1 px-3 py-2 text-xs font-mono rounded-[8px] border border-[#171717]/15 bg-white text-[#171717]"
                     />
                     <button
                       type="button"
                       onClick={() => void handleSendPasswordResetMail()}
-                      className="px-3.5 py-1.5 rounded-[8px] bg-[#059669] hover:bg-[#047857] text-white text-xs font-medium cursor-pointer whitespace-nowrap"
+                      className="w-full sm:w-auto px-3.5 py-2 min-h-[40px] rounded-[8px] bg-[#059669] hover:bg-[#047857] text-white text-xs font-medium cursor-pointer whitespace-nowrap"
                     >
                       {emailResetRefCode ? '↻ Resend Mobile OTP' : '📱 Send Mobile OTP'}
                     </button>
@@ -874,6 +941,104 @@ export function FullScreenLoginPage({
                 {(touched.phone || phoneNumber.length > 0) && phoneError && (
                   <p className="text-[11px] font-medium text-[#cf222e] pt-0.5">⚠️ {phoneError}</p>
                 )}
+              </div>
+            )}
+
+            {/* Mandatory UPI & Bank Settlement Coordinates (Sign Up only) */}
+            {authMode === 'CREATE_ACCOUNT' && (
+              <div className="p-3.5 rounded-[10px] bg-[#f8fafc] border border-[#e2e8f0] space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <span className="text-xs font-semibold text-[#0f172a]">
+                    Escrow UPI &amp; Bank Coordinates <span className="text-[#cf222e]">*</span>
+                  </span>
+                  <span className="text-[11px] font-mono text-[#059669]">INR (₹) Required</span>
+                </div>
+
+                <div className="space-y-1">
+                  <label htmlFor="veridex-upi" className="block text-xs font-medium text-[#1f2328]">
+                    UPI ID<span className="text-[#cf222e] ml-0.5">*</span>
+                  </label>
+                  <input
+                    id="veridex-upi"
+                    type="text"
+                    required
+                    value={upiId}
+                    onChange={(e) => {
+                      setUpiId(e.target.value);
+                      setTouched((prev) => ({ ...prev, upiId: true }));
+                    }}
+                    placeholder="yourname@okaxis or name@upi"
+                    className={`w-full px-3 py-2 text-sm font-mono rounded-md border bg-white text-[#1f2328] placeholder:text-[#8c959f] focus:outline-none transition ${
+                      (touched.upiId || upiId.length > 0) && upiError
+                        ? 'border-[#cf222e] focus:border-[#cf222e] focus:ring-2 focus:ring-[#cf222e]/20'
+                        : 'border-[#d0d7de] focus:border-[#059669] focus:ring-2 focus:ring-[#059669]/20'
+                    }`}
+                  />
+                  {(touched.upiId || upiId.length > 0) && upiError && (
+                    <p className="text-[11px] font-medium text-[#cf222e] pt-0.5">{upiError}</p>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="space-y-1">
+                    <label htmlFor="veridex-bank-acc" className="block text-xs font-medium text-[#1f2328]">
+                      Bank Account Number<span className="text-[#cf222e] ml-0.5">*</span>
+                    </label>
+                    <input
+                      id="veridex-bank-acc"
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={18}
+                      required
+                      value={bankAccountNumber}
+                      onChange={(e) => {
+                        setBankAccountNumber(e.target.value.replace(/\D/g, '').slice(0, 18));
+                        setTouched((prev) => ({ ...prev, bankAccountNumber: true }));
+                      }}
+                      placeholder="9–18 digits"
+                      className={`w-full px-3 py-2 text-sm font-mono rounded-md border bg-white text-[#1f2328] placeholder:text-[#8c959f] focus:outline-none transition ${
+                        (touched.bankAccountNumber || bankAccountNumber.length > 0) && bankAccountError
+                          ? 'border-[#cf222e] focus:border-[#cf222e] focus:ring-2 focus:ring-[#cf222e]/20'
+                          : 'border-[#d0d7de] focus:border-[#059669] focus:ring-2 focus:ring-[#059669]/20'
+                      }`}
+                    />
+                    {(touched.bankAccountNumber || bankAccountNumber.length > 0) && bankAccountError && (
+                      <p className="text-[11px] font-medium text-[#cf222e] pt-0.5">{bankAccountError}</p>
+                    )}
+                  </div>
+
+                  <div className="space-y-1">
+                    <label htmlFor="veridex-ifsc" className="block text-xs font-medium text-[#1f2328]">
+                      IFSC Code<span className="text-[#cf222e] ml-0.5">*</span>
+                    </label>
+                    <input
+                      id="veridex-ifsc"
+                      type="text"
+                      maxLength={11}
+                      required
+                      value={ifscCode}
+                      onChange={(e) => {
+                        setIfscCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 11));
+                        setTouched((prev) => ({ ...prev, ifscCode: true }));
+                      }}
+                      placeholder="HDFC0001234"
+                      className={`w-full px-3 py-2 text-sm font-mono uppercase rounded-md border bg-white text-[#1f2328] placeholder:text-[#8c959f] focus:outline-none transition ${
+                        (touched.ifscCode || ifscCode.length > 0) && ifscError
+                          ? 'border-[#cf222e] focus:border-[#cf222e] focus:ring-2 focus:ring-[#cf222e]/20'
+                          : 'border-[#d0d7de] focus:border-[#059669] focus:ring-2 focus:ring-[#059669]/20'
+                      }`}
+                    />
+                    {(touched.ifscCode || ifscCode.length > 0) && ifscError && (
+                      <p className="text-[11px] font-medium text-[#cf222e] pt-0.5">{ifscError}</p>
+                    )}
+                  </div>
+                </div>
+
+                <p className="text-[11px] text-[#59636e] leading-snug">
+                  {selectedRole === 'DEVELOPER'
+                    ? 'Verified milestones settle directly to your registered UPI ID / Bank Account after client sign-off.'
+                    : 'Used for INR escrow authorization holds and instant refunds if a milestone is rejected.'}
+                </p>
               </div>
             )}
 

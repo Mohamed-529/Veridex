@@ -24,6 +24,8 @@ export interface DeveloperShowcaseProfile {
   skills: string[];
   projects: DeveloperPortfolioProject[];
   upiId?: string;
+  bankAccountNumber?: string;
+  ifscCode?: string;
   paypalEmail?: string;
   preferredCurrency?: 'INR' | 'USD';
   phone?: string;
@@ -50,6 +52,8 @@ export interface UserFullProfile {
   githubUrl: string;
   portfolioUrl: string;
   upiId: string;
+  bankAccountNumber: string;
+  ifscCode: string;
   paypalEmail: string;
   preferredCurrency: 'INR' | 'USD';
   projects: DeveloperPortfolioProject[];
@@ -108,13 +112,63 @@ export function upsertDeveloperProfile(profile: DeveloperShowcaseProfile): Devel
   return next;
 }
 
+export function getUserProfileById(userId: string): UserFullProfile | null {
+  if (!userId) return null;
+  try {
+    const raw = window.localStorage.getItem(USER_PROFILES_KEY);
+    const map: Record<string, UserFullProfile> = raw ? JSON.parse(raw) : {};
+    if (map[userId]) {
+      return {
+        ...map[userId],
+        upiId: map[userId].upiId ?? '',
+        bankAccountNumber: map[userId].bankAccountNumber ?? '',
+        ifscCode: map[userId].ifscCode ?? '',
+      };
+    }
+  } catch {
+    // fallback to developer profile store
+  }
+
+  const devProf = getDeveloperProfile(userId);
+  if (!devProf) return null;
+  return {
+    userId: devProf.userId,
+    role: devProf.role ?? 'DEVELOPER',
+    name: devProf.name,
+    email: devProf.email,
+    headline: devProf.headline,
+    bio: devProf.bio,
+    location: devProf.location,
+    phone: devProf.phone ?? '',
+    companyName: devProf.companyName ?? '',
+    hourlyRate: devProf.hourlyRate,
+    yearsExperience: devProf.yearsExperience,
+    availability: devProf.availability,
+    skills: devProf.skills,
+    githubUrl: devProf.githubUrl,
+    portfolioUrl: devProf.portfolioUrl,
+    upiId: devProf.upiId ?? '',
+    bankAccountNumber: devProf.bankAccountNumber ?? '',
+    ifscCode: devProf.ifscCode ?? '',
+    paypalEmail: devProf.paypalEmail ?? devProf.email,
+    preferredCurrency: devProf.preferredCurrency ?? 'INR',
+    projects: devProf.projects ?? [],
+    updatedAt: devProf.updatedAt,
+  };
+}
+
 export function getUserFullProfile(user: User | null): UserFullProfile | null {
   if (!user) return null;
   try {
     const raw = window.localStorage.getItem(USER_PROFILES_KEY);
     const map: Record<string, UserFullProfile> = raw ? JSON.parse(raw) : {};
     if (map[user.id]) {
-      return map[user.id];
+      return {
+        ...map[user.id],
+        upiId: map[user.id].upiId ?? '',
+        bankAccountNumber: map[user.id].bankAccountNumber ?? '',
+        ifscCode: map[user.id].ifscCode ?? '',
+      };
     }
   } catch {
     // fallback below
@@ -140,6 +194,8 @@ export function getUserFullProfile(user: User | null): UserFullProfile | null {
     githubUrl: devProf?.githubUrl || '',
     portfolioUrl: devProf?.portfolioUrl || '',
     upiId: devProf?.upiId || '',
+    bankAccountNumber: devProf?.bankAccountNumber || '',
+    ifscCode: devProf?.ifscCode || '',
     paypalEmail: devProf?.paypalEmail || user.email,
     preferredCurrency: devProf?.preferredCurrency || 'INR',
     projects: devProf?.projects || [],
@@ -175,6 +231,8 @@ export function saveUserFullProfile(profile: UserFullProfile): UserFullProfile {
       skills: profile.skills,
       projects: profile.projects,
       upiId: profile.upiId,
+      bankAccountNumber: profile.bankAccountNumber,
+      ifscCode: profile.ifscCode,
       paypalEmail: profile.paypalEmail,
       preferredCurrency: profile.preferredCurrency,
       phone: profile.phone,

@@ -3,7 +3,7 @@ import { useNavigate } from '../router/Router.tsx';
 import { AiDecisionInspectorModal } from '../components/dashboard/AiDecisionInspectorModal.tsx';
 import { DeliveryFileTree } from '../components/reviews/DeliveryFileTree.tsx';
 import { SettlementReceiptPrinter } from '../components/reviews/SettlementReceiptPrinter.tsx';
-import { isDemoSandboxUser } from '../utils/developerProfiles.ts';
+import { getUserProfileById, isDemoSandboxUser } from '../utils/developerProfiles.ts';
 import {
   acceptLocalContract,
   getContractPartyNames,
@@ -16,6 +16,7 @@ import {
 import {
   deriveAutoVerifiedCiTelemetry,
   getMilestoneLayerBadge,
+  maskBankAccountNumber,
   validateBranchName,
   validateCommitSha,
   validateDisbursementAmount,
@@ -71,6 +72,12 @@ interface ReviewsPageProps {
   onRunAiEvaluation: () => Promise<void>;
   onReviewAction: (action: 'approve' | 'reject' | 'request-changes') => Promise<void>;
   onPayPalAction: (step: 'order' | 'authorize' | 'capture') => Promise<void>;
+  onFreezeEscrowHold?: (
+    contractId?: string,
+    milestoneId?: string,
+    overrideAmountCents?: number
+  ) => Promise<PayPalTransactionRecord | null>;
+  onApproveAndReleaseToUpi?: (customJustification?: string) => Promise<void>;
   onPayPalReconcile: () => Promise<void>;
   onOpenAiInspector: () => void;
   onOpenPassport: () => void;
@@ -106,6 +113,8 @@ export function ReviewsPage({
   onRunAiEvaluation,
   onReviewAction,
   onPayPalAction,
+  onFreezeEscrowHold,
+  onApproveAndReleaseToUpi,
   onPayPalReconcile,
   onOpenAiInspector,
   onOpenPassport,
@@ -129,6 +138,14 @@ export function ReviewsPage({
   const realDeveloperName =
     partyNames?.developerName ||
     (currentUser?.role === 'DEVELOPER' ? currentUser.name : 'Assigned Developer');
+
+  const assignedDeveloperProfile = activeContract?.developerId
+    ? getUserProfileById(activeContract.developerId)
+    : null;
+  const developerUpiId = assignedDeveloperProfile?.upiId || '';
+  const developerBankAccount = assignedDeveloperProfile?.bankAccountNumber || '';
+  const developerIfsc = assignedDeveloperProfile?.ifscCode || '';
+  const maskedDeveloperBank = maskBankAccountNumber(developerBankAccount);
 
   const [devAcceptedLocal, setDevAcceptedLocal] = useState(false);
 
@@ -227,10 +244,11 @@ export function ReviewsPage({
   const isStage4Complete = isCaptured;
 
   // Auto-advance spotlight stage on initial page mount or milestone switch
+  // Note: Upfront escrow freeze (isAuthorized) keeps users in Stage 1 until delivery, AI verification, and approval complete.
   useEffect(() => {
     if (isStage4Complete) {
       setActiveStage(4);
-    } else if (isStage3Complete || isAuthorized) {
+    } else if (isStage3Complete) {
       setActiveStage(4);
     } else if (isStage2Complete) {
       setActiveStage(3);
@@ -682,22 +700,22 @@ export function ReviewsPage({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* CENTER HERO SPOTLIGHT STAGE (Col-span 8) */}
         <div className="lg:col-span-8 space-y-4">
-          <div className="p-6 sm:p-7 rounded-3xl bg-white border border-[rgba(11,31,23,0.08)] shadow-[0_4px_24px_-4px_rgba(11,31,23,0.06)] min-h-[480px] flex flex-col justify-between transition-all">
+          <div className="p-4 sm:p-6 lg:p-7 rounded-3xl bg-white border border-[rgba(11,31,23,0.08)] shadow-[0_4px_24px_-4px_rgba(11,31,23,0.06)] min-h-0 lg:min-h-[480px] flex flex-col justify-between transition-all">
             {/* ============================================================== */}
             {/* STAGE 1 SPOTLIGHT: DELIVERY EVIDENCE & CUSTOM INTAKE          */}
             {/* ============================================================== */}
             {activeStage === 1 && (
               <div className="space-y-5 animate-fadeIn">
-                <div className="flex items-center justify-between border-b border-[rgba(11,31,23,0.08)] pb-4">
-                  <div className="flex items-center gap-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[rgba(11,31,23,0.08)] pb-4">
+                  <div className="flex items-center gap-2.5 min-w-0">
                     <span
-                      className={`w-8 h-8 rounded-2xl flex items-center justify-center text-sm font-bold ${
+                      className={`w-8 h-8 rounded-2xl flex items-center justify-center text-sm font-bold shrink-0 ${
                         isDeveloper ? 'bg-[#e0e7ff] text-[#2563eb]' : 'bg-[#e9efe6] text-[#2f7a50]'
                       }`}
                     >
                       1
                     </span>
-                    <div>
+                    <div className="min-w-0">
                       <h2 className="text-base font-semibold text-[#0b1f17]">
                         {isDeveloper
                           ? 'Stage 1 · Code & Automated Telemetry Submission'
@@ -710,19 +728,110 @@ export function ReviewsPage({
                       </p>
                     </div>
                   </div>
-                  <span className="px-3 py-1 rounded-full text-xs font-mono bg-[#f6f5f0] text-[#0b1f17] border border-[rgba(11,31,23,0.1)]">
+                  <span className="px-3 py-1 rounded-full text-xs font-mono bg-[#f6f5f0] text-[#0b1f17] border border-[rgba(11,31,23,0.1)] max-w-full truncate">
                     {selectedMilestoneId}
                   </span>
                 </div>
 
+                {/* PRE-WORK ESCROW FREEZE BANNER (Client freezes ₹ amount BEFORE Developer submits code) */}
+                {!isAuthorized && !isCaptured ? (
+                  !isDeveloper ? (
+                    <div className="p-4 sm:p-5 rounded-2xl bg-[#fffbeb] border-2 border-[#f59e0b] space-y-3">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="space-y-1 min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="px-2 py-0.5 rounded bg-[#0f172a] text-white text-[10px] font-mono font-bold">
+                              STEP 0 · FREEZE ESCROW BEFORE CODE DELIVERY
+                            </span>
+                            <span className="text-xs font-mono text-[#92400e]">
+                              UPI / Razorpay · payment_capture: 0
+                            </span>
+                          </div>
+                          <div className="text-sm font-bold text-[#0F172A]">
+                            Freeze {formatUsdCents(reviewDetails?.milestone.agreedAmountCents ?? activeContract?.totalBudgetCents ?? 100)} in Escrow Now
+                          </div>
+                          <p className="text-xs text-[#78350f] leading-relaxed">
+                            Lock the milestone funds (Order Created + 29-Day Authorization Hold) immediately so {realDeveloperName} has payment assurance before submitting GitHub PR code.
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <button
+                          type="button"
+                          disabled={loading}
+                          onClick={() => {
+                            if (onFreezeEscrowHold && activeContract) {
+                              void onFreezeEscrowHold(
+                                activeContract.id,
+                                selectedMilestoneId,
+                                reviewDetails?.milestone.agreedAmountCents ?? activeContract.totalBudgetCents
+                              );
+                            } else {
+                              void onPayPalAction('authorize');
+                            }
+                          }}
+                          className="w-full sm:w-auto px-5 py-2.5 min-h-[44px] rounded-full bg-[#059669] hover:bg-[#047857] disabled:opacity-50 text-white text-xs font-bold shadow-sm transition text-center cursor-pointer"
+                        >
+                          {loading
+                            ? 'Freezing Escrow...'
+                            : `🔒 Freeze ${formatUsdCents(reviewDetails?.milestone.agreedAmountCents ?? activeContract?.totalBudgetCents ?? 100)} in Escrow (Order + Auth Hold)`}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={loading}
+                          onClick={() => {
+                            setApprovedAmountCentsInput(100);
+                            if (onFreezeEscrowHold && activeContract) {
+                              void onFreezeEscrowHold(activeContract.id, selectedMilestoneId, 100);
+                            }
+                          }}
+                          className="w-full sm:w-auto px-4 py-2.5 min-h-[44px] rounded-full bg-white hover:bg-[#f8fafc] border border-[#059669]/40 text-[#059669] text-xs font-semibold transition text-center cursor-pointer"
+                        >
+                          ⚡ Freeze ₹1.00 Live Hold Test
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="p-3.5 rounded-2xl bg-[#fffbeb] border border-amber-200 text-amber-900 text-xs flex flex-wrap items-center justify-between gap-2">
+                      <span>
+                        <strong>Escrow Hold Pending:</strong> {realClientName} has not frozen the Milestone ₹ hold yet. Once frozen (<code className="font-mono">payment_capture: 0</code>), your payout is guaranteed upon AI verification &amp; sign-off.
+                      </span>
+                      <span className="px-2.5 py-0.5 rounded-full bg-white border border-amber-300 font-mono text-[10px] font-bold">
+                        AWAITING FREEZE
+                      </span>
+                    </div>
+                  )
+                ) : (
+                  <div className="p-3.5 rounded-2xl bg-[#edf6f0] border border-[#a8d8b9] text-[#116329] text-xs flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="w-2 h-2 rounded-full bg-[#059669]" />
+                      <span>
+                        <strong>
+                          {isCaptured ? 'Escrow Settled & Released:' : 'Escrow Hold Frozen (AUTHORIZED · payment_capture: 0):'}
+                        </strong>{' '}
+                        {formatUsdCents(
+                          latestTx?.authorizedAmountCents ??
+                            reviewDetails?.milestone.agreedAmountCents ??
+                            activeContract?.totalBudgetCents ??
+                            0
+                        )}{' '}
+                        locked{developerUpiId ? ` · Destination UPI: ${developerUpiId}` : ''}.
+                      </span>
+                    </div>
+                    <span className="px-2.5 py-0.5 rounded-full bg-white border border-[#a8d8b9] font-mono text-[10px] font-bold">
+                      {latestTx?.paypalAuthorizationId || (isCaptured ? 'SETTLED' : 'HOLD ACTIVE')}
+                    </span>
+                  </div>
+                )}
+
                 {/* COMPACT 2-PILL DELIVERY MODE TOGGLE */}
-                <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-[#f6f5f0] border border-[rgba(11,31,23,0.08)]">
+                <div className="flex flex-wrap items-center justify-between gap-2.5 px-3.5 sm:px-4 py-2.5 rounded-2xl bg-[#f6f5f0] border border-[rgba(11,31,23,0.08)]">
                   <span className="text-xs font-bold text-[#0b1f17]">Delivery Scope:</span>
-                  <div className="inline-flex p-1 rounded-full bg-white border border-[rgba(11,31,23,0.1)] gap-1">
+                  <div className="grid grid-cols-1 sm:inline-flex w-full sm:w-auto p-1 rounded-2xl sm:rounded-full bg-white border border-[rgba(11,31,23,0.1)] gap-1">
                     <button
                       type="button"
                       onClick={() => handleModeChange('EXISTING_CODEBASE')}
-                      className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer ${
+                      className={`px-3.5 py-2 sm:py-1.5 rounded-xl sm:rounded-full text-xs font-semibold text-center transition cursor-pointer ${
                         deliveryMode === 'EXISTING_CODEBASE'
                           ? 'bg-[#0b1f17] text-white shadow-xs'
                           : 'text-[#3d5248] hover:text-[#0b1f17]'
@@ -733,7 +842,7 @@ export function ReviewsPage({
                     <button
                       type="button"
                       onClick={() => handleModeChange('FULL_STACK_APP')}
-                      className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer ${
+                      className={`px-3.5 py-2 sm:py-1.5 rounded-xl sm:rounded-full text-xs font-semibold text-center transition cursor-pointer ${
                         deliveryMode === 'FULL_STACK_APP'
                           ? 'bg-[#0b1f17] text-white shadow-xs'
                           : 'text-[#3d5248] hover:text-[#0b1f17]'
@@ -778,15 +887,15 @@ export function ReviewsPage({
                     )}
 
                     {isDemoUser && (
-                      <div className="flex items-center justify-between border-b border-[rgba(11,31,23,0.08)] pb-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[rgba(11,31,23,0.08)] pb-2.5">
                         <span className="text-xs font-semibold text-[#0b1f17]">
                           Select Delivery Input Mode:
                         </span>
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <button
                             type="button"
                             onClick={() => setIntakeMode('CUSTOM')}
-                            className={`px-3 py-1 rounded-full text-xs font-medium transition ${
+                            className={`px-3 py-1.5 rounded-full text-xs font-medium transition ${
                               intakeMode === 'CUSTOM'
                                 ? 'bg-[#2563eb] text-white shadow-sm'
                                 : 'bg-[#f6f5f0] text-[#6b7f75] hover:text-[#0b1f17]'
@@ -797,7 +906,7 @@ export function ReviewsPage({
                           <button
                             type="button"
                             onClick={() => setIntakeMode('PRESET')}
-                            className={`px-3 py-1 rounded-full text-xs font-medium transition ${
+                            className={`px-3 py-1.5 rounded-full text-xs font-medium transition ${
                               intakeMode === 'PRESET'
                                 ? 'bg-[#2563eb] text-white shadow-sm'
                                 : 'bg-[#f6f5f0] text-[#6b7f75] hover:text-[#0b1f17]'
@@ -811,15 +920,15 @@ export function ReviewsPage({
 
                     {intakeMode === 'CUSTOM' ? (
                       /* Custom Deliverable Intake Form */
-                      <div className="p-4 rounded-2xl bg-[#f0f4ff] border border-[rgba(37,99,235,0.15)] space-y-3.5">
-                        <div className="flex items-center justify-between">
+                      <div className="p-3.5 sm:p-4 rounded-2xl bg-[#f0f4ff] border border-[rgba(37,99,235,0.15)] space-y-3.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="text-xs font-bold text-[#1e40af] flex items-center gap-1.5">
                             <span>✈️</span>{' '}
                             <span>
                               Real Repository Telemetry Intake (Auto-Verified CI &amp; Security)
                             </span>
                           </span>
-                          <span className="text-[10px] font-mono bg-white px-2 py-0.5 rounded text-[#2563eb] border border-[#2563eb]/20">
+                          <span className="text-[10px] font-mono bg-white px-2 py-0.5 rounded text-[#2563eb] border border-[#2563eb]/20 shrink-0">
                             {deliveryMode === 'FULL_STACK_APP' ? 'MODE 2 · FULL-STACK' : 'MODE 1 · CODEBASE'}
                           </span>
                         </div>
@@ -877,7 +986,7 @@ export function ReviewsPage({
                             <label className="text-[11px] font-semibold text-[#3d5248] block mb-1">
                               Commit SHA <span className="text-rose-600">*</span> &amp; Branch <span className="text-rose-600">*</span>
                             </label>
-                            <div className="flex gap-2">
+                            <div className="flex flex-col sm:flex-row gap-2">
                               <input
                                 type="text"
                                 value={customCommit}
@@ -887,7 +996,7 @@ export function ReviewsPage({
                                   if (submitValidationError) setSubmitValidationError(null);
                                 }}
                                 placeholder="7c4e21a93d8b1f52"
-                                className={`w-2/3 px-3 py-2 rounded-xl bg-white border text-[#0b1f17] text-xs font-mono outline-none ${
+                                className={`w-full sm:w-2/3 px-3 py-2 rounded-xl bg-white border text-[#0b1f17] text-xs font-mono outline-none ${
                                   (touchedStage1.commit || customCommit.length > 0) && commitErr
                                     ? 'border-rose-500 ring-1 ring-rose-500/30'
                                     : 'border-[rgba(37,99,235,0.2)] focus:border-[#2563eb]'
@@ -902,7 +1011,7 @@ export function ReviewsPage({
                                   if (submitValidationError) setSubmitValidationError(null);
                                 }}
                                 placeholder="main"
-                                className={`w-1/3 px-3 py-2 rounded-xl bg-white border text-[#0b1f17] text-xs font-mono outline-none ${
+                                className={`w-full sm:w-1/3 px-3 py-2 rounded-xl bg-white border text-[#0b1f17] text-xs font-mono outline-none ${
                                   (touchedStage1.branch || customBranch.length > 0) && branchErr
                                     ? 'border-rose-500 ring-1 ring-rose-500/30'
                                     : 'border-[rgba(37,99,235,0.2)] focus:border-[#2563eb]'
@@ -1013,7 +1122,7 @@ export function ReviewsPage({
                           <button
                             disabled={loading || (isContractAccepted && !isStage1InputReady)}
                             onClick={() => void handleCustomSubmit()}
-                            className="px-6 py-2.5 rounded-full bg-[#2563eb] hover:bg-[#1d4ed8] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold shadow-md transition flex items-center gap-2 cursor-pointer"
+                            className="w-full sm:w-auto justify-center px-6 py-2.5 min-h-[44px] rounded-full bg-[#2563eb] hover:bg-[#1d4ed8] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold shadow-md transition flex items-center gap-2 cursor-pointer"
                           >
                             <span>🚀 Ingest &amp; Submit Code Deliverables</span>
                           </button>
@@ -1021,7 +1130,7 @@ export function ReviewsPage({
                       </div>
                     ) : (
                       /* Preset Demo State */
-                      <div className="p-4 rounded-2xl bg-[#f6f5f0] border border-[rgba(11,31,23,0.08)] flex items-center justify-between">
+                      <div className="p-4 rounded-2xl bg-[#f6f5f0] border border-[rgba(11,31,23,0.08)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                         <div>
                           <div className="text-xs font-bold text-[#0b1f17]">Storefront Microservice Preset</div>
                           <div className="text-[11px] text-[#6b7f75]">Pre-loaded repository with 64/64 passing tests and zero CVEs.</div>
@@ -1029,7 +1138,7 @@ export function ReviewsPage({
                         <button
                           disabled={loading}
                           onClick={() => void onSubmitDemoEvidence()}
-                          className="px-5 py-2 rounded-full bg-[#0b1f17] hover:bg-[#1a382c] text-white text-xs font-semibold shadow-sm transition"
+                          className="w-full sm:w-auto px-5 py-2.5 min-h-[40px] rounded-full bg-[#0b1f17] hover:bg-[#1a382c] text-white text-xs font-semibold shadow-sm transition text-center"
                         >
                           Submit Preset Evidence
                         </button>
@@ -1043,7 +1152,7 @@ export function ReviewsPage({
                   <div className="space-y-4">
                     <div className="p-4 rounded-2xl bg-[#f6f5f0] border border-[rgba(11,31,23,0.06)] space-y-3 font-mono text-xs">
                       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[rgba(11,31,23,0.08)] pb-2.5">
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="px-2.5 py-0.5 rounded-full text-[10px] bg-[#e9efe6] text-[#2f7a50] font-semibold">
                             Attempt #{latestSub.attemptNumber}
                           </span>
@@ -1679,18 +1788,42 @@ export function ReviewsPage({
                       setIsInspectorOpen(true);
                       onOpenAiInspector();
                     }}
-                    className="px-4 py-2.5 rounded-full bg-[#f6f5f0] hover:bg-[#ecebe4] border border-[rgba(11,31,23,0.12)] text-[#0b1f17] text-xs font-medium transition"
+                    className="px-4 py-2.5 rounded-full bg-[#f6f5f0] hover:bg-[#ecebe4] border border-[rgba(11,31,23,0.12)] text-[#0b1f17] text-xs font-medium transition cursor-pointer"
                   >
                     🔍 Inspect AI Reasoning
                   </button>
 
-                  <button
-                    onClick={() => setActiveStage(3)}
-                    className="px-6 py-2.5 rounded-full bg-[#0b1f17] hover:bg-[#1a382c] text-white text-xs font-semibold shadow-md transition flex items-center gap-2 group"
-                  >
-                    <span>{isDeveloper ? 'Check My Payout Status' : 'Proceed to Fiduciary Gate'}</span>
-                    <span className="group-hover:translate-x-0.5 transition-transform">→</span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {!isDeveloper &&
+                      !isEvalFail &&
+                      isAuthorized &&
+                      !isCaptured &&
+                      onApproveAndReleaseToUpi && (
+                        <button
+                          type="button"
+                          disabled={loading}
+                          onClick={() => {
+                            void onApproveAndReleaseToUpi(
+                              `Stage 2 Deep Code AI verification passed; Client approves milestone and releases frozen escrow hold directly to ${
+                                developerUpiId || realDeveloperName
+                              }.`
+                            ).then(() => setActiveStage(4));
+                          }}
+                          className="px-5 py-2.5 rounded-full bg-[#059669] hover:bg-[#047857] disabled:opacity-50 text-white text-xs font-bold shadow-md transition cursor-pointer"
+                        >
+                          {loading
+                            ? 'Releasing to UPI...'
+                            : `✓ Approve & Release to ${developerUpiId || 'Developer UPI'} →`}
+                        </button>
+                      )}
+                    <button
+                      onClick={() => setActiveStage(3)}
+                      className="px-6 py-2.5 rounded-full bg-[#0b1f17] hover:bg-[#1a382c] text-white text-xs font-semibold shadow-md transition flex items-center gap-2 group cursor-pointer"
+                    >
+                      <span>{isDeveloper ? 'Check My Payout Status' : 'Proceed to Fiduciary Gate'}</span>
+                      <span className="group-hover:translate-x-0.5 transition-transform">→</span>
+                    </button>
+                  </div>
                 </div>
                   </>
                 )}
@@ -1752,6 +1885,17 @@ export function ReviewsPage({
                     </span>
                     <span className={`text-xl font-bold ${(policy?.permittedAmountCents ?? 250000) === 0 ? 'text-[#dc2626]' : 'text-[#10b981]'}`}>
                       {formatUsdCents(policy?.permittedAmountCents ?? 250000)}
+                    </span>
+                  </div>
+                  <div className="pt-2.5 border-t border-[rgba(11,31,23,0.08)] flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    <span className="text-[#6b7f75]">
+                      Developer Payout Destination ({realDeveloperName}):
+                    </span>
+                    <span className="font-semibold text-[#059669]">
+                      UPI: {developerUpiId || 'Pending Profile Setup'}
+                      {maskedDeveloperBank || developerIfsc
+                        ? ` · Bank: ${[maskedDeveloperBank, developerIfsc].filter(Boolean).join(' / ')}`
+                        : ''}
                     </span>
                   </div>
                 </div>
@@ -1871,7 +2015,32 @@ export function ReviewsPage({
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-2 pt-2">
+                        <div className="flex flex-wrap items-center gap-2 pt-2">
+                          {isAuthorized &&
+                            !isCaptured &&
+                            latestEval?.arbitratorRecommendation.recommendedOutcome !== 'FAIL' &&
+                            onApproveAndReleaseToUpi && (
+                              <button
+                                type="button"
+                                disabled={loading || Boolean(amountErr)}
+                                onClick={() => {
+                                  const finalNote =
+                                    !rationaleErr && justification.trim()
+                                      ? justification.trim()
+                                      : `AI deep code verification passed; Client approves milestone and releases frozen escrow hold directly to ${
+                                          developerUpiId || realDeveloperName
+                                        }.`;
+                                  void onApproveAndReleaseToUpi(finalNote).then(() =>
+                                    setActiveStage(4)
+                                  );
+                                }}
+                                className="w-full sm:w-auto px-5 py-2.5 min-h-[44px] rounded-full bg-[#059669] hover:bg-[#047857] font-bold text-white text-xs text-center shadow-sm transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                              >
+                                {loading
+                                  ? 'Releasing Funds...'
+                                  : `⚡ One-Click Approve & Release to ${developerUpiId || 'Developer UPI'} →`}
+                              </button>
+                            )}
                           <button
                             disabled={
                               loading ||
@@ -1882,10 +2051,10 @@ export function ReviewsPage({
                             onClick={() => void handleValidatedReviewAction('approve')}
                             title={
                               latestEval?.arbitratorRecommendation.recommendedOutcome === 'FAIL'
-                                ? 'Cannot approve payout when repository scope fails acceptance criteria ($0.00 permitted)'
+                                ? 'Cannot approve payout when repository scope fails acceptance criteria (₹0.00 permitted)'
                                 : rationaleErr || amountErr || undefined
                             }
-                            className="px-5 py-2.5 rounded-full bg-[#0b1f17] hover:bg-[#1a382c] font-semibold text-white text-xs transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                            className="w-full sm:w-auto px-5 py-2.5 min-h-[44px] rounded-full bg-[#0b1f17] hover:bg-[#1a382c] font-semibold text-white text-xs text-center transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                           >
                             {latestEval?.arbitratorRecommendation.recommendedOutcome === 'FAIL'
                               ? '🔒 Payout Blocked (Scope Mismatch)'
@@ -1900,7 +2069,7 @@ export function ReviewsPage({
                                 void handleValidatedReviewAction('request-changes');
                               }
                             }}
-                            className="px-4 py-2.5 rounded-full bg-[#fbf7ed] hover:bg-[#f5edd4] border border-[#e8dcb8] font-semibold text-[#8a681c] text-xs transition cursor-pointer flex items-center gap-1.5"
+                            className="w-full sm:w-auto justify-center px-4 py-2.5 min-h-[44px] rounded-full bg-[#fbf7ed] hover:bg-[#f5edd4] border border-[#e8dcb8] font-semibold text-[#8a681c] text-xs transition cursor-pointer flex items-center gap-1.5"
                           >
                             <span>💬</span>
                             <span>Discuss &amp; Request Changes (Live Chat)</span>
@@ -1908,7 +2077,7 @@ export function ReviewsPage({
                           <button
                             disabled={loading || Boolean(rationaleErr)}
                             onClick={() => void handleValidatedReviewAction('reject')}
-                            className="px-4 py-2.5 rounded-full bg-[#fdf2f2] hover:bg-[#fbe4e4] border border-[#f3c2c2] font-medium text-[#a62b2b] text-xs transition disabled:opacity-40 cursor-pointer"
+                            className="w-full sm:w-auto px-4 py-2.5 min-h-[44px] rounded-full bg-[#fdf2f2] hover:bg-[#fbe4e4] border border-[#f3c2c2] font-medium text-[#a62b2b] text-xs text-center transition disabled:opacity-40 cursor-pointer"
                           >
                             Reject
                           </button>
@@ -1919,10 +2088,10 @@ export function ReviewsPage({
                 )}
 
                 {/* Stage 3 Actions */}
-                <div className="pt-4 border-t border-[rgba(11,31,23,0.08)] flex items-center justify-between">
+                <div className="pt-4 border-t border-[rgba(11,31,23,0.08)] flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3">
                   <button
                     onClick={() => setActiveStage(2)}
-                    className="text-xs text-[#6b7f75] hover:text-[#0b1f17] font-medium cursor-pointer"
+                    className="py-2 sm:py-0 text-xs text-[#6b7f75] hover:text-[#0b1f17] font-medium text-center sm:text-left cursor-pointer"
                   >
                     ← Back to AI Consensus
                   </button>
@@ -1932,7 +2101,7 @@ export function ReviewsPage({
                       if (isStage3Complete) setActiveStage(4);
                     }}
                     title={!isStage3Complete ? 'Client approval is required in Stage 3 before proceeding to PayPal Settlement' : undefined}
-                    className="px-6 py-2.5 rounded-full bg-[#0b1f17] hover:bg-[#1a382c] disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold shadow-md transition flex items-center gap-2 group cursor-pointer"
+                    className="w-full sm:w-auto justify-center px-6 py-2.5 min-h-[44px] rounded-full bg-[#0b1f17] hover:bg-[#1a382c] disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold shadow-md transition flex items-center gap-2 group cursor-pointer"
                   >
                     <span>{!isStage3Complete ? '🔒 Awaiting Stage 3 Approval' : isDeveloper ? 'View Escrow Protection' : 'Proceed to Settlement Vault'}</span>
                     <span className="group-hover:translate-x-0.5 transition-transform">→</span>
@@ -1946,12 +2115,12 @@ export function ReviewsPage({
             {/* ============================================================== */}
             {activeStage === 4 && (
               <div className="space-y-5 animate-fadeIn">
-                <div className="flex items-center justify-between border-b border-[rgba(11,31,23,0.08)] pb-4">
-                  <div className="flex items-center gap-2.5">
-                    <span className="w-8 h-8 rounded-2xl bg-[#e9efe6] text-[#2f7a50] flex items-center justify-center text-sm font-bold">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[rgba(11,31,23,0.08)] pb-4">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="w-8 h-8 rounded-2xl bg-[#e9efe6] text-[#2f7a50] flex items-center justify-center text-sm font-bold shrink-0">
                       4
                     </span>
-                    <div>
+                    <div className="min-w-0">
                       <h2 className="text-base font-semibold text-[#0b1f17]">
                         {isDeveloper
                           ? 'Stage 4 · Escrow Protection & Bank Disbursement'
@@ -1964,7 +2133,7 @@ export function ReviewsPage({
                       </p>
                     </div>
                   </div>
-                  <span className="px-2.5 py-0.5 rounded-full text-[10px] bg-[#e9efe6] text-[#2f7a50] border border-[rgba(47,122,80,0.2)] font-mono font-medium">
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] bg-[#e9efe6] text-[#2f7a50] border border-[rgba(47,122,80,0.2)] font-mono font-medium shrink-0">
                     ORDERS V2
                   </span>
                 </div>
@@ -1972,7 +2141,7 @@ export function ReviewsPage({
                 {/* Regulatory Non-Escrow Disclosure & Real ₹1 / $1 FastAPI Gateway Console */}
                 <div className="p-4 rounded-2xl bg-[#f6f5f0] border border-[rgba(11,31,23,0.1)] space-y-3 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="px-2.5 py-0.5 rounded-full bg-[#0b1f17] text-[#c8f542] font-mono text-[10px] font-bold">
                         FASTAPI ESCROW GATEWAY
                       </span>
@@ -1980,7 +2149,7 @@ export function ReviewsPage({
                         Real Authorization Hold (payment_capture: 0 / AUTHORIZE) &amp; Capture
                       </span>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       {!isDeveloper && !isCaptured && (
                         <button
                           type="button"
@@ -1993,7 +2162,7 @@ export function ReviewsPage({
                             });
                             setGatewayConfig(next);
                           }}
-                          className="px-3 py-1 rounded-full bg-[#059669] hover:bg-[#047857] text-white text-[11px] font-bold transition cursor-pointer"
+                          className="px-3 py-1.5 rounded-full bg-[#059669] hover:bg-[#047857] text-white text-[11px] font-bold transition cursor-pointer"
                         >
                           ⚡ Set ₹1.00 (100 Paise) Live Hold Test
                         </button>
@@ -2001,7 +2170,7 @@ export function ReviewsPage({
                       <button
                         type="button"
                         onClick={() => setShowGatewaySettings((prev) => !prev)}
-                        className="px-3 py-1 rounded-full bg-white hover:bg-[#e9efe6] border border-[rgba(11,31,23,0.15)] text-[#0b1f17] text-[11px] font-semibold cursor-pointer"
+                        className="px-3 py-1.5 rounded-full bg-white hover:bg-[#e9efe6] border border-[rgba(11,31,23,0.15)] text-[#0b1f17] text-[11px] font-semibold cursor-pointer"
                       >
                         ⚙️ {showGatewaySettings ? 'Hide Gateway Settings' : 'FastAPI / Gateway Config'}
                       </button>
@@ -2071,8 +2240,8 @@ export function ReviewsPage({
                 </div>
 
                 {/* Virtual Hold Vault Card (Unslop dark graphite #0f0f10 moment card) */}
-                <div className="p-6 rounded-2xl bg-[#0f0f10] text-[#ededed] border border-white/[0.08] space-y-4 shadow-[0_8px_24px_rgba(0,0,0,0.06)]">
-                  <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
+                <div className="p-4 sm:p-6 rounded-2xl bg-[#0f0f10] text-[#ededed] border border-white/[0.08] space-y-4 shadow-[0_8px_24px_rgba(0,0,0,0.06)]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
                     <div className="flex items-center gap-2">
                       <span className="w-2 h-2 rounded-full bg-[#4cc38a]" />
                       <span className="text-xs font-mono text-[#ededed] font-medium">
@@ -2119,11 +2288,22 @@ export function ReviewsPage({
                         <div className="flex items-center gap-2">
                           <span className="text-base font-bold">✓</span>
                           <span>
-                            <strong>Milestone Settled:</strong> Approved funds released, source code unlocked, and 45-Day Support activated!
+                            <strong>Milestone Settled:</strong> Approved INR funds released to{' '}
+                            <code className="font-mono font-bold text-[#c8f542]">
+                              {developerUpiId || realDeveloperName}
+                            </code>
+                            , source code unlocked, and 45-Day Support activated!
                           </span>
                         </div>
                         <span className="px-3 py-1 rounded-full bg-[#c8f542] text-[#0b1f17] font-mono text-[11px] font-extrabold">
-                          🛡️ 45-Day Support Active (45 days remaining)
+                          🛡️ 45-Day Support Active (
+                          {activeContract
+                            ? getContractSupportWarrantyStatus(
+                                activeContract.id,
+                                activeContract.milestones
+                              ).daysRemaining
+                            : 45}{' '}
+                          days remaining)
                         </span>
                       </div>
 
@@ -2171,16 +2351,20 @@ export function ReviewsPage({
                   )}
                 </div>
 
-                {/* Animated Thermal Settlement Receipt Printer (Scrolltide Receipt Printer UI) */}
+                {/* Animated Thermal Settlement Receipt Printer (Displays Destination UPI ID + Bank/IFSC) */}
                 <SettlementReceiptPrinter
                   milestoneTitle={reviewDetails?.milestone.title ?? 'Milestone 1 Delivery'}
                   agreedCents={reviewDetails?.milestone.agreedAmountCents ?? 250000}
-                  penaltyCents={policy?.latePenaltyCents ?? 22500}
-                  netCents={policy?.permittedAmountCents ?? 227500}
+                  penaltyCents={policy?.latePenaltyCents ?? 0}
+                  netCents={policy?.permittedAmountCents ?? reviewDetails?.milestone.agreedAmountCents ?? 250000}
                   orderId={latestTx?.paypalOrderId}
                   authId={latestTx?.paypalAuthorizationId}
                   paymentState={latestTx?.status ?? reviewDetails?.milestone.paymentStatus ?? 'NOT_READY'}
                   isSettled={isCaptured}
+                  developerName={realDeveloperName}
+                  developerUpiId={developerUpiId}
+                  developerBankAccount={developerBankAccount}
+                  developerIfsc={developerIfsc}
                 />
 
                 {/* Role Specific Actions */}
@@ -2220,21 +2404,21 @@ export function ReviewsPage({
 
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                         <button
-                          disabled={loading || !isApprovedByHuman || isOrderCreated}
+                          disabled={loading || isOrderCreated}
                           onClick={() => void onPayPalAction('order')}
-                          className={`px-3.5 py-2.5 rounded-full text-xs font-medium border transition disabled:opacity-50 disabled:cursor-not-allowed ${
+                          className={`px-3.5 py-2.5 min-h-[44px] rounded-full text-xs font-medium text-center border transition disabled:opacity-50 disabled:cursor-not-allowed ${
                             isOrderCreated
                               ? 'bg-[#edf6f0] text-[#1c4b31] border-[#a8d8b9]'
                               : 'bg-[#f6f5f0] hover:bg-[#ecebe4] text-[#0b1f17] border-[rgba(11,31,23,0.12)] cursor-pointer'
                           }`}
                         >
-                          {isOrderCreated ? '✓ 1. Order Created' : '1. Create Order (AUTHORIZE)'}
+                          {isOrderCreated ? '✓ 1. Order Created' : '1. Create Order (payment_capture: 0)'}
                         </button>
                         <button
                           disabled={loading || !isOrderCreated || isAuthorized || isCaptured}
                           onClick={() => void onPayPalAction('authorize')}
                           title={!isOrderCreated ? 'Click Step 1 (Create Order) first' : undefined}
-                          className={`px-3.5 py-2.5 rounded-full border text-xs font-medium transition disabled:opacity-50 disabled:cursor-not-allowed ${
+                          className={`px-3.5 py-2.5 min-h-[44px] rounded-full border text-xs font-medium text-center transition disabled:opacity-50 disabled:cursor-not-allowed ${
                             isAuthorized || isCaptured
                               ? 'bg-[#edf6f0] text-[#1c4b31] border-[#a8d8b9]'
                               : 'bg-[#fbf7ed] hover:bg-[#f5edd4] border-[#e8dcb8] text-[#8a681c] cursor-pointer'
@@ -2251,12 +2435,12 @@ export function ReviewsPage({
                           onClick={() => void onPayPalAction('capture')}
                           title={
                             !isApprovedByHuman
-                              ? 'Human client approval in Stage 3 is required before capturing payment'
+                              ? 'Human client approval in Stage 3 is required before releasing payment'
                               : !isAuthorized
-                              ? 'Click Step 2 (Authorize Hold) before capturing settlement'
+                              ? 'Freeze the Escrow Hold first before releasing settlement'
                               : undefined
                           }
-                          className={`px-3.5 py-2.5 rounded-full text-xs font-bold transition shadow-sm disabled:opacity-45 disabled:cursor-not-allowed ${
+                          className={`px-3.5 py-2.5 min-h-[44px] rounded-full text-xs font-bold text-center transition shadow-sm disabled:opacity-45 disabled:cursor-not-allowed ${
                             isCaptured
                               ? 'bg-[#edf6f0] text-[#1c4b31] border border-[#a8d8b9]'
                               : isAuthorized && isApprovedByHuman
@@ -2265,12 +2449,12 @@ export function ReviewsPage({
                           }`}
                         >
                           {isCaptured
-                            ? '✓ 3. Funds Released'
+                            ? `✓ 3. Released to ${developerUpiId || 'Developer UPI'}`
                             : !isApprovedByHuman
                             ? '🔒 3. Approve in Stage 3 First'
                             : !isAuthorized
-                            ? '🔒 3. Authorize Hold First'
-                            : '3. Capture Settlement & Release Funds →'}
+                            ? '🔒 3. Freeze Hold First'
+                            : `3. Release Hold to ${developerUpiId || 'Developer UPI'} →`}
                         </button>
                       </div>
 
@@ -2293,16 +2477,16 @@ export function ReviewsPage({
         {/* 3. STICKY SIDEBAR TAILORED BY ROLE (Col-span 4)                */}
         {/* ============================================================== */}
         <div className="lg:col-span-4 space-y-4">
-          <div className="sticky top-6 p-6 rounded-3xl bg-white border border-[rgba(11,31,23,0.08)] shadow-[0_4px_24px_-4px_rgba(11,31,23,0.06)] space-y-5">
-            <div className="flex items-center justify-between border-b border-[rgba(11,31,23,0.08)] pb-3.5">
-              <div className="flex items-center gap-2">
-                <span className={`w-2 h-2 rounded-full animate-pulse ${isDeveloper ? 'bg-[#2563eb]' : 'bg-[#10b981]'}`} />
+          <div className="lg:sticky lg:top-6 p-4 sm:p-6 rounded-3xl bg-white border border-[rgba(11,31,23,0.08)] shadow-[0_4px_24px_-4px_rgba(11,31,23,0.06)] space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[rgba(11,31,23,0.08)] pb-3.5">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className={`w-2 h-2 rounded-full animate-pulse shrink-0 ${isDeveloper ? 'bg-[#2563eb]' : 'bg-[#10b981]'}`} />
                 <span className="text-xs font-mono uppercase tracking-wider text-[#0b1f17] font-semibold">
                   {isDeveloper ? 'Developer Earnings Vault' : 'Client Fiduciary Vault'}
                 </span>
               </div>
               <span
-                className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono font-medium ${
+                className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono font-medium shrink-0 ${
                   isDeveloper ? 'bg-[#e0e7ff] text-[#2563eb]' : 'bg-[#e9efe6] text-[#2f7a50]'
                 }`}
               >
@@ -2326,11 +2510,11 @@ export function ReviewsPage({
 
             {/* Status Checks Tailored by Persona */}
             <div className="space-y-2.5 text-xs font-mono">
-              <div className="flex items-center justify-between p-2.5 rounded-xl bg-white border border-[rgba(11,31,23,0.06)]">
-                <span className="text-[#6b7f75]">
+              <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white border border-[rgba(11,31,23,0.06)]">
+                <span className="text-[#6b7f75] shrink-0">
                   {isDeveloper ? 'My Code Deliverable:' : 'Developer Submission:'}
                 </span>
-                <span className="font-semibold text-[#0b1f17] truncate max-w-[150px]">
+                <span className="font-semibold text-[#0b1f17] truncate min-w-0 text-right">
                   {latestSub
                     ? !isDeveloper && !isCaptured
                       ? '🔒 Locked until SETTLED'
@@ -2338,23 +2522,23 @@ export function ReviewsPage({
                     : 'Pending'}
                 </span>
               </div>
-              <div className="flex items-center justify-between p-2.5 rounded-xl bg-white border border-[rgba(11,31,23,0.06)]">
-                <span className="text-[#6b7f75]">AI Verification:</span>
-                <span className="font-semibold text-[#10b981]">
+              <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white border border-[rgba(11,31,23,0.06)]">
+                <span className="text-[#6b7f75] shrink-0">AI Verification:</span>
+                <span className="font-semibold text-[#10b981] truncate min-w-0 text-right">
                   {latestEval ? `${latestEval.arbitratorRecommendation.recommendedOutcome} (3/3 AC)` : 'PENDING'}
                 </span>
               </div>
-              <div className="flex items-center justify-between p-2.5 rounded-xl bg-white border border-[rgba(11,31,23,0.06)]">
-                <span className="text-[#6b7f75]">
+              <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white border border-[rgba(11,31,23,0.06)]">
+                <span className="text-[#6b7f75] shrink-0">
                   {isDeveloper ? 'Escrow Protection:' : 'Bank Escrow Hold:'}
                 </span>
-                <span className="font-semibold text-[#0b1f17]">
+                <span className="font-semibold text-[#0b1f17] truncate min-w-0 text-right">
                   {isCaptured ? 'SETTLED' : isAuthorized ? 'AUTHORIZED (29d)' : 'PENDING'}
                 </span>
               </div>
-              <div className="flex items-center justify-between p-2.5 rounded-xl bg-white border border-[rgba(11,31,23,0.06)]">
-                <span className="text-[#6b7f75]">Audit Trail:</span>
-                <span className="font-semibold text-[#2f7a50]">
+              <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white border border-[rgba(11,31,23,0.06)]">
+                <span className="text-[#6b7f75] shrink-0">Audit Trail:</span>
+                <span className="font-semibold text-[#2f7a50] truncate min-w-0 text-right">
                   SHA-256 VERIFIED
                 </span>
               </div>

@@ -377,9 +377,9 @@ export function CreateProjectModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#0b1f17]/40 backdrop-blur-sm animate-fadeIn">
       <div className="bg-[#f6f5f0] border border-[rgba(11,31,23,0.12)] rounded-3xl w-full max-w-2xl max-h-[92vh] overflow-y-auto shadow-2xl flex flex-col font-sans text-[#0b1f17]">
         {/* HEADER WITH 3-STEP WIZARD INDICATOR */}
-        <div className="px-5 sm:px-6 py-4 border-b border-[rgba(11,31,23,0.08)] bg-white flex items-center justify-between sticky top-0 z-20">
-          <div>
-            <div className="flex items-center gap-2">
+        <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-[rgba(11,31,23,0.08)] bg-white flex items-start sm:items-center justify-between gap-3 sticky top-0 z-20">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
               <span className="text-[10px] font-mono font-medium px-2.5 py-0.5 rounded-full bg-[#e9efe6] text-[#2f7a50] border border-[rgba(47,122,80,0.15)] uppercase">
                 CLIENT CONTRACT STUDIO · STEP {wizardStep} OF 3
               </span>
@@ -391,14 +391,14 @@ export function CreateProjectModal({
                   : '3. Escrow Lock Confirmation'}
               </span>
             </div>
-            <h2 className="text-lg font-semibold text-[#0b1f17] tracking-tight mt-1">
+            <h2 className="text-base sm:text-lg font-semibold text-[#0b1f17] tracking-tight mt-1">
               Create New Software Contract
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-[#f6f5f0] hover:bg-[#ecebe4] text-[#3d5248] hover:text-[#0b1f17] flex items-center justify-center border border-[rgba(11,31,23,0.1)] text-xs transition cursor-pointer"
+            className="w-9 h-9 rounded-full bg-[#f6f5f0] hover:bg-[#ecebe4] text-[#3d5248] hover:text-[#0b1f17] flex items-center justify-center border border-[rgba(11,31,23,0.1)] text-xs transition cursor-pointer shrink-0"
           >
             ✕
           </button>
@@ -408,16 +408,16 @@ export function CreateProjectModal({
         {/* STEP 1 — PROJECT INTAKE ONLY                                   */}
         {/* ============================================================== */}
         {wizardStep === 1 && (
-          <div className="p-6 space-y-5 text-xs">
+          <div className="p-4 sm:p-6 space-y-5 text-xs">
             {/* 3-TAB INTAKE SELECTOR */}
-            <div className="grid grid-cols-3 gap-1.5 p-1 bg-[#e9efe6]/70 rounded-2xl border border-[rgba(11,31,23,0.08)]">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 p-1 bg-[#e9efe6]/70 rounded-2xl border border-[rgba(11,31,23,0.08)]">
               <button
                 type="button"
                 onClick={() => {
                   setActiveTab('AI_QUICK_SPEC');
                   setParseNotice(null);
                 }}
-                className={`py-2.5 px-2 rounded-xl text-xs font-medium transition flex items-center justify-center gap-1.5 cursor-pointer ${
+                className={`py-2.5 px-3 min-h-[42px] rounded-xl text-xs font-medium transition flex items-center justify-center gap-1.5 cursor-pointer ${
                   activeTab === 'AI_QUICK_SPEC'
                     ? 'bg-white text-[#0b1f17] shadow-sm font-semibold'
                     : 'text-[#3d5248] hover:text-[#0b1f17]'
@@ -433,7 +433,7 @@ export function CreateProjectModal({
                   setActiveTab('UPLOAD_FILE');
                   setParseNotice(null);
                 }}
-                className={`py-2.5 px-2 rounded-xl text-xs font-medium transition flex items-center justify-center gap-1.5 cursor-pointer ${
+                className={`py-2.5 px-3 min-h-[42px] rounded-xl text-xs font-medium transition flex items-center justify-center gap-1.5 cursor-pointer ${
                   activeTab === 'UPLOAD_FILE'
                     ? 'bg-white text-[#0b1f17] shadow-sm font-semibold'
                     : 'text-[#3d5248] hover:text-[#0b1f17]'
@@ -449,7 +449,7 @@ export function CreateProjectModal({
                   setActiveTab('MANUAL_SPEC');
                   setParseNotice(null);
                 }}
-                className={`py-2.5 px-2 rounded-xl text-xs font-medium transition flex items-center justify-center gap-1.5 cursor-pointer ${
+                className={`py-2.5 px-3 min-h-[42px] rounded-xl text-xs font-medium transition flex items-center justify-center gap-1.5 cursor-pointer ${
                   activeTab === 'MANUAL_SPEC'
                     ? 'bg-white text-[#0b1f17] shadow-sm font-semibold'
                     : 'text-[#3d5248] hover:text-[#0b1f17]'
@@ -462,7 +462,7 @@ export function CreateProjectModal({
 
             {/* Milestone Delivery Mode Selector */}
             <div className="p-3.5 rounded-2xl bg-white border border-[rgba(11,31,23,0.08)] space-y-2">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
                 <span className="text-[11px] font-bold text-[#0b1f17]">
                   Milestone Delivery Mode:
                 </span>
@@ -476,7 +476,7 @@ export function CreateProjectModal({
                 <button
                   type="button"
                   onClick={() => setDeliveryMode('EXISTING_CODEBASE')}
-                  className={`p-2.5 rounded-xl border text-left transition cursor-pointer ${
+                  className={`p-3 rounded-xl border text-left transition cursor-pointer ${
                     deliveryMode === 'EXISTING_CODEBASE'
                       ? 'bg-[#0b1f17] text-white border-[#0b1f17]'
                       : 'bg-[#f6f5f0] text-[#0b1f17] border-[rgba(11,31,23,0.1)]'
@@ -490,7 +490,7 @@ export function CreateProjectModal({
                 <button
                   type="button"
                   onClick={() => setDeliveryMode('FULL_STACK_APP')}
-                  className={`p-2.5 rounded-xl border text-left transition cursor-pointer ${
+                  className={`p-3 rounded-xl border text-left transition cursor-pointer ${
                     deliveryMode === 'FULL_STACK_APP'
                       ? 'bg-[#0b1f17] text-white border-[#0b1f17]'
                       : 'bg-[#f6f5f0] text-[#0b1f17] border-[rgba(11,31,23,0.1)]'
@@ -506,12 +506,12 @@ export function CreateProjectModal({
 
             {/* TAB 1: AI QUICK SPEC */}
             {activeTab === 'AI_QUICK_SPEC' && (
-              <div className="p-5 rounded-2xl bg-white border border-[rgba(11,31,23,0.08)] space-y-3 shadow-xs">
-                <div className="flex items-center justify-between">
+              <div className="p-4 sm:p-5 rounded-2xl bg-white border border-[rgba(11,31,23,0.08)] space-y-3 shadow-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-semibold text-[#0b1f17]">
                     Describe what you want to build in plain words:
                   </span>
-                  <span className="text-[10px] font-mono text-[#2f7a50] bg-[#e9efe6] px-2 py-0.5 rounded-full">
+                  <span className="text-[10px] font-mono text-[#2f7a50] bg-[#e9efe6] px-2 py-0.5 rounded-full shrink-0">
                     AI Functional Layers
                   </span>
                 </div>

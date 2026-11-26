@@ -84,7 +84,7 @@ export function EvidencePassportViewer({
 
   if (!passport) {
     return (
-      <div className="p-8 rounded-3xl bg-white border border-[rgba(11,31,23,0.08)] text-center space-y-3 font-sans">
+      <div className="p-5 sm:p-8 rounded-3xl bg-white border border-[rgba(11,31,23,0.08)] text-center space-y-3 font-sans">
         <div className="text-[#6b7f75] text-sm">
           No Evidence Passport generated yet for this milestone.
         </div>
@@ -115,7 +115,7 @@ export function EvidencePassportViewer({
   } = passport;
 
   return (
-    <div className="bg-white p-6 space-y-5 text-[#0b1f17] font-sans">
+    <div className="bg-white p-4 sm:p-6 space-y-5 text-[#0b1f17] font-sans">
       {/* Top Header Banner */}
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[rgba(11,31,23,0.08)] pb-4">
         <div>
@@ -501,7 +501,7 @@ export function EvidencePassportViewer({
       {activeTab === 'runtime' && (
         <div className="space-y-4 text-xs">
           <div className="p-4 rounded-2xl bg-[#f6f5f0] border border-[rgba(11,31,23,0.06)] space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="font-semibold text-[#0b1f17] text-sm">Deployment Preview & Smoke Checks</h3>
               <span
                 className={`px-2.5 py-0.5 rounded-full font-mono font-semibold text-[10px] border ${getStatusBadgeClass(
@@ -526,7 +526,7 @@ export function EvidencePassportViewer({
                   if (runtimeUrlError) setRuntimeUrlError(null);
                 }}
                 placeholder="https://veridex.embarko.app"
-                className={`flex-1 min-w-[240px] px-3.5 py-2 rounded-xl bg-white border text-[#0b1f17] font-mono text-xs outline-none ${
+                className={`w-full sm:flex-1 sm:min-w-[220px] min-w-0 px-3.5 py-2 rounded-xl bg-white border text-[#0b1f17] font-mono text-xs outline-none ${
                   runtimeUrlError || previewUrlValidationErr
                     ? 'border-rose-500 ring-1 ring-rose-500/30'
                     : 'border-[rgba(11,31,23,0.12)] focus:border-[#2f7a50]'
@@ -537,12 +537,12 @@ export function EvidencePassportViewer({
                 value={customHealthEndpoint}
                 onChange={(e) => setCustomHealthEndpoint(e.target.value)}
                 placeholder="/api/health"
-                className="w-32 px-3.5 py-2 rounded-xl bg-white border border-[rgba(11,31,23,0.12)] text-[#0b1f17] font-mono text-xs outline-none focus:border-[#2f7a50]"
+                className="w-full sm:w-32 px-3.5 py-2 rounded-xl bg-white border border-[rgba(11,31,23,0.12)] text-[#0b1f17] font-mono text-xs outline-none focus:border-[#2f7a50]"
               />
               <button
                 disabled={validatingRuntime || Boolean(previewUrlValidationErr)}
                 onClick={handleRunSmokeTest}
-                className="px-4 py-2 rounded-full bg-[#0b1f17] hover:bg-[#1a382c] font-medium text-white transition disabled:opacity-50 text-xs shadow-sm"
+                className="w-full sm:w-auto px-4 py-2.5 min-h-[42px] rounded-full bg-[#0b1f17] hover:bg-[#1a382c] font-medium text-white text-center transition disabled:opacity-50 text-xs shadow-sm"
               >
                 {validatingRuntime ? 'Executing...' : 'Run Smoke Check'}
               </button>

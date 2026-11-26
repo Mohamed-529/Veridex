@@ -9,10 +9,13 @@ import {
   type UserFullProfile,
 } from '../utils/developerProfiles.ts';
 import {
+  validateBankAccountNumber,
   validateEmailAddress,
   validateFullName,
   validateGithubProfileUrl,
   validateHttpsUrl,
+  validateIfscCode,
+  validateUpiId,
 } from '../utils/inputValidation.ts';
 
 interface ProfilePageProps {
@@ -46,6 +49,10 @@ export function ProfilePage({ currentUser, onUpdateUser }: ProfilePageProps) {
   const [githubUrl, setGithubUrl] = useState(initialProfile?.githubUrl ?? '');
   const [portfolioUrl, setPortfolioUrl] = useState(initialProfile?.portfolioUrl ?? '');
   const [upiId, setUpiId] = useState(initialProfile?.upiId ?? '');
+  const [bankAccountNumber, setBankAccountNumber] = useState(
+    initialProfile?.bankAccountNumber ?? ''
+  );
+  const [ifscCode, setIfscCode] = useState(initialProfile?.ifscCode ?? '');
   const [paypalEmail, setPaypalEmail] = useState(
     initialProfile?.paypalEmail ?? currentUser?.email ?? ''
   );
@@ -133,8 +140,19 @@ export function ProfilePage({ currentUser, onUpdateUser }: ProfilePageProps) {
         return;
       }
     }
-    if (upiId.trim() && !/^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$/.test(upiId.trim())) {
-      setErrorBanner('UPI ID must follow standard VPA format (e.g., username@okaxis or name@upi).');
+    const upiErr = validateUpiId(upiId, true);
+    if (upiErr) {
+      setErrorBanner(upiErr);
+      return;
+    }
+    const bankAccErr = validateBankAccountNumber(bankAccountNumber, true);
+    if (bankAccErr) {
+      setErrorBanner(bankAccErr);
+      return;
+    }
+    const ifscErr = validateIfscCode(ifscCode, true);
+    if (ifscErr) {
+      setErrorBanner(ifscErr);
       return;
     }
 
@@ -150,13 +168,15 @@ export function ProfilePage({ currentUser, onUpdateUser }: ProfilePageProps) {
       location: location.trim() || 'India',
       phone: phone.trim(),
       companyName: companyName.trim(),
-      hourlyRate: hourlyRate.trim() || '$50/hr',
+      hourlyRate: hourlyRate.trim() || '₹950/hr',
       yearsExperience: yearsExperience.trim() || '3+ Years',
       availability,
       skills: parsedSkills,
       githubUrl: githubUrl.trim(),
       portfolioUrl: portfolioUrl.trim(),
       upiId: upiId.trim(),
+      bankAccountNumber: bankAccountNumber.replace(/\s+/g, '').trim(),
+      ifscCode: ifscCode.trim().toUpperCase(),
       paypalEmail: paypalEmail.trim() || currentUser.email,
       preferredCurrency,
       projects,
@@ -177,16 +197,16 @@ export function ProfilePage({ currentUser, onUpdateUser }: ProfilePageProps) {
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-7 space-y-6 font-sans">
       {/* Top Profile Identity Header */}
-      <section className="rounded-3xl bg-white border border-[#0b1f17]/10 p-6 sm:p-7 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-5">
-        <div className="flex items-center gap-4">
+      <section className="rounded-3xl bg-white border border-[#0b1f17]/10 p-4 sm:p-7 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4 sm:gap-5">
+        <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
           <div
-            className={`w-16 h-16 rounded-2xl text-white font-black text-xl flex items-center justify-center shadow-md shrink-0 ${
+            className={`w-14 h-14 sm:w-16 sm:h-16 rounded-2xl text-white font-black text-lg sm:text-xl flex items-center justify-center shadow-md shrink-0 ${
               isDeveloper ? 'bg-blue-600' : 'bg-[#059669]'
             }`}
           >
             {getInitials(name || currentUser.name)}
           </div>
-          <div className="space-y-1">
+          <div className="space-y-1 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <span
                 className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase ${
@@ -197,9 +217,9 @@ export function ProfilePage({ currentUser, onUpdateUser }: ProfilePageProps) {
               >
                 {currentUser.role} PROFILE
               </span>
-              <span className="text-xs font-mono text-[#6b7f75]">{currentUser.email}</span>
+              <span className="text-xs font-mono text-[#6b7f75] break-all">{currentUser.email}</span>
             </div>
-            <h1 className="text-2xl font-extrabold text-[#0b1f17] tracking-tight">
+            <h1 className="text-xl sm:text-2xl font-extrabold text-[#0b1f17] tracking-tight">
               {name || currentUser.name}
             </h1>
             <p className="text-xs text-[#3d5248]">
@@ -211,18 +231,18 @@ export function ProfilePage({ currentUser, onUpdateUser }: ProfilePageProps) {
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto shrink-0">
           <button
             type="button"
             onClick={() => navigate('/')}
-            className="px-4 py-2 rounded-full bg-[#f6f5f0] hover:bg-[#e9efe6] text-[#0b1f17] text-xs font-semibold border border-[#0b1f17]/10 transition cursor-pointer"
+            className="flex-1 sm:flex-none px-4 py-2.5 min-h-[42px] rounded-full bg-[#f6f5f0] hover:bg-[#e9efe6] text-[#0b1f17] text-xs font-semibold text-center border border-[#0b1f17]/10 transition cursor-pointer"
           >
             &larr; Workspace Home
           </button>
           <button
             type="button"
             onClick={() => navigate(isDeveloper ? '/reviews' : '/marketplace')}
-            className="px-4 py-2 rounded-full bg-[#0b1f17] hover:bg-[#1a382c] text-white text-xs font-bold transition cursor-pointer"
+            className="flex-1 sm:flex-none px-4 py-2.5 min-h-[42px] rounded-full bg-[#0b1f17] hover:bg-[#1a382c] text-white text-xs font-bold text-center transition cursor-pointer"
           >
             {isDeveloper ? 'Submit Delivery →' : 'Build & Match →'}
           </button>
@@ -243,7 +263,7 @@ export function ProfilePage({ currentUser, onUpdateUser }: ProfilePageProps) {
 
       <form onSubmit={handleSave} className="space-y-6">
         {/* 1. Core Identity & Bio */}
-        <section className="rounded-3xl bg-white border border-[#0b1f17]/10 p-6 sm:p-7 shadow-sm space-y-4">
+        <section className="rounded-3xl bg-white border border-[#0b1f17]/10 p-4 sm:p-7 shadow-sm space-y-4">
           <div className="border-b border-[#0b1f17]/10 pb-3">
             <h2 className="text-base font-bold text-[#0b1f17]">
               1. Identity, Bio &amp; Professional Summary
@@ -436,29 +456,30 @@ export function ProfilePage({ currentUser, onUpdateUser }: ProfilePageProps) {
           </div>
         </section>
 
-        {/* 3. Payout, UPI & PayPal Settlement Coordinates */}
+        {/* 3. Payout, UPI & Bank Settlement Coordinates */}
         <section className="rounded-3xl bg-white border border-[#0b1f17]/10 p-6 sm:p-7 shadow-sm space-y-4">
           <div className="border-b border-[#0b1f17]/10 pb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-base font-bold text-[#0b1f17]">
-                3. Payout, UPI &amp; PayPal Settlement Coordinates
+                3. Mandatory UPI &amp; Bank Settlement Coordinates
               </h2>
               <p className="text-xs text-[#6b7f75]">
-                Used for ₹1 / INR instant UPI &amp; Razorpay Auth Hold releases and $ USD PayPal Orders v2 settlements.
+                Required for ₹1 / INR instant UPI &amp; Razorpay Auth Hold releases and direct bank payouts.
               </p>
             </div>
             <span className="px-3 py-1 rounded-full bg-[#edf6f0] text-[#116329] text-[10px] font-mono font-bold border border-[#a8d8b9]">
-              ₹1 / $1 LIVE ESCROW READY
+              ₹1 INR LIVE ESCROW READY
             </span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
             <div>
               <label className="block font-semibold text-[#0b1f17] mb-1">
-                UPI ID (For ₹ INR Payout / Hold)
+                UPI ID (For ₹ INR Payout / Hold) <span className="text-rose-600">*</span>
               </label>
               <input
                 type="text"
+                required
                 value={upiId}
                 onChange={(e) => setUpiId(e.target.value)}
                 placeholder="yourname@okaxis or name@upi"
@@ -468,7 +489,44 @@ export function ProfilePage({ currentUser, onUpdateUser }: ProfilePageProps) {
 
             <div>
               <label className="block font-semibold text-[#0b1f17] mb-1">
-                PayPal Email (For $ USD Orders v2)
+                Bank Account Number <span className="text-rose-600">*</span>
+              </label>
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={18}
+                required
+                value={bankAccountNumber}
+                onChange={(e) =>
+                  setBankAccountNumber(e.target.value.replace(/\D/g, '').slice(0, 18))
+                }
+                placeholder="9 to 18 digits"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#f6f5f0] border border-[#0b1f17]/15 text-[#0b1f17] font-mono focus:outline-none focus:border-[#059669]"
+              />
+            </div>
+
+            <div>
+              <label className="block font-semibold text-[#0b1f17] mb-1">
+                IFSC Code <span className="text-rose-600">*</span>
+              </label>
+              <input
+                type="text"
+                maxLength={11}
+                required
+                value={ifscCode}
+                onChange={(e) =>
+                  setIfscCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 11))
+                }
+                placeholder="HDFC0001234"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#f6f5f0] border border-[#0b1f17]/15 text-[#0b1f17] font-mono uppercase focus:outline-none focus:border-[#059669]"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs pt-1">
+            <div>
+              <label className="block font-semibold text-[#0b1f17] mb-1">
+                PayPal Email (Optional Secondary)
               </label>
               <input
                 type="email"
@@ -583,7 +641,7 @@ export function ProfilePage({ currentUser, onUpdateUser }: ProfilePageProps) {
         <div className="flex items-center justify-end gap-3">
           <button
             type="submit"
-            className="px-8 py-3.5 rounded-full bg-[#059669] hover:bg-[#047857] text-white text-sm font-extrabold shadow-md transition cursor-pointer"
+            className="w-full sm:w-auto px-8 py-3.5 min-h-[48px] rounded-full bg-[#059669] hover:bg-[#047857] text-white text-sm font-extrabold text-center shadow-md transition cursor-pointer"
           >
             💾 Save &amp; Update Profile
           </button>

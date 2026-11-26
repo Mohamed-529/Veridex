@@ -191,6 +191,7 @@ const CLOUD_APP_TOKEN = 'vdx94218a';
 const SYNCED_KEYS = [
   'veridex_registered_accounts_v1',
   'veridex_registered_dev_profiles_v1',
+  'veridex_developer_profiles_v1',
   'veridex_user_full_profiles_v1',
   'veridex_custom_contracts_v1',
   'veridex_milestone_workflow_v1',

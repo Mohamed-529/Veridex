@@ -147,12 +147,12 @@ export function PublicLandingPage({ onOpenAuth }: PublicLandingPageProps) {
     <div className="min-h-screen bg-[#fafafa] text-[#171717] flex flex-col selection:bg-[#16a34a] selection:text-white font-sans">
       {/* PASS 6 — QUIET NAVIGATION: Logo, existing links, quiet Log in text link + 1 solid button */}
       <header className="sticky top-0 z-40 w-full bg-[#fafafa]/95 backdrop-blur-md border-b border-[#171717]/[0.08]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-8">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
+          <div className="flex items-center gap-4 lg:gap-8 min-w-0">
             <button
               type="button"
               onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-              className="flex items-center cursor-pointer group"
+              className="flex items-center cursor-pointer group shrink-0"
             >
               <VeridexLogo size="sm" theme="light" showWordmark className="group-hover:opacity-85 transition-opacity" />
             </button>
@@ -161,28 +161,28 @@ export function PublicLandingPage({ onOpenAuth }: PublicLandingPageProps) {
               <button
                 type="button"
                 onClick={scrollToVideo}
-                className="hover:text-[#171717] transition-colors cursor-pointer"
+                className="hover:text-[#171717] transition-colors cursor-pointer whitespace-nowrap"
               >
                 How it works
               </button>
               <button
                 type="button"
                 onClick={() => onOpenAuth('CREATE_ACCOUNT')}
-                className="hover:text-[#171717] transition-colors cursor-pointer"
+                className="hover:text-[#171717] transition-colors cursor-pointer whitespace-nowrap"
               >
                 Clients
               </button>
               <button
                 type="button"
                 onClick={() => onOpenAuth('CREATE_ACCOUNT')}
-                className="hover:text-[#171717] transition-colors cursor-pointer"
+                className="hover:text-[#171717] transition-colors cursor-pointer whitespace-nowrap"
               >
                 Developers
               </button>
               <button
                 type="button"
                 onClick={scrollToVideo}
-                className="hover:text-[#171717] transition-colors cursor-pointer"
+                className="hover:text-[#171717] transition-colors cursor-pointer whitespace-nowrap"
               >
                 Verification
               </button>
@@ -190,11 +190,11 @@ export function PublicLandingPage({ onOpenAuth }: PublicLandingPageProps) {
           </div>
 
           {/* Quiet text link for Sign in + 1 primary button */}
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2.5 sm:gap-4 shrink-0">
             <button
               type="button"
               onClick={() => onOpenAuth('SIGN_IN')}
-              className="text-sm font-normal text-[#525252] hover:text-[#171717] transition-colors cursor-pointer"
+              className="text-sm font-normal text-[#525252] hover:text-[#171717] transition-colors cursor-pointer whitespace-nowrap px-1 py-2"
             >
               Sign in
             </button>
@@ -204,7 +204,7 @@ export function PublicLandingPage({ onOpenAuth }: PublicLandingPageProps) {
               style={{
                 boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.14), 0 1px 2px rgba(0,0,0,0.06)',
               }}
-              className="px-4 py-2 rounded-[10px] bg-[#171717] hover:bg-[#262626] text-white text-sm font-medium transition-colors cursor-pointer"
+              className="px-3 sm:px-4 py-2 min-h-[38px] rounded-[10px] bg-[#171717] hover:bg-[#262626] text-white text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap"
             >
               Start escrow
             </button>
@@ -223,7 +223,7 @@ export function PublicLandingPage({ onOpenAuth }: PublicLandingPageProps) {
                 <span>Non-custodial INR milestone escrow</span>
               </div>
 
-              <h1 className="text-4xl sm:text-5xl lg:text-[56px] font-medium tracking-[-0.03em] text-[#171717] leading-[1.05]">
+              <h1 className="text-3xl sm:text-5xl lg:text-[56px] font-medium tracking-[-0.03em] text-[#171717] leading-[1.08] text-balance">
                 Release milestone payouts when the code passes inspection
               </h1>
 
@@ -242,48 +242,48 @@ export function PublicLandingPage({ onOpenAuth }: PublicLandingPageProps) {
                   onChange={(e) => setHeroEmail(e.target.value)}
                   placeholder="Work email address"
                   aria-label="Work email address"
-                  className="flex-1 h-12 px-4 rounded-[10px] bg-white border border-[#171717]/12 text-sm text-[#171717] placeholder:text-[#737373] focus:outline-none focus:border-[#171717] transition-colors"
+                  className="w-full sm:flex-1 h-12 px-4 rounded-[10px] bg-white border border-[#171717]/12 text-sm text-[#171717] placeholder:text-[#737373] focus:outline-none focus:border-[#171717] transition-colors"
                 />
                 <button
                   type="submit"
                   style={{
                     boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.16), 0 1px 2px rgba(0,0,0,0.08)',
                   }}
-                  className="h-12 px-6 rounded-[10px] bg-[#16a34a] hover:bg-[#15803d] text-white text-sm font-medium transition-colors whitespace-nowrap cursor-pointer"
+                  className="w-full sm:w-auto h-12 px-5 sm:px-6 rounded-[10px] bg-[#16a34a] hover:bg-[#15803d] text-white text-sm font-medium transition-colors whitespace-nowrap cursor-pointer"
                 >
                   Create escrow account
                 </button>
                 <button
                   type="button"
                   onClick={scrollToVideo}
-                  className="h-12 px-4 rounded-[10px] bg-[#f4f4f5] hover:bg-[#e4e4e7] border border-[#171717]/[0.08] text-sm font-medium text-[#171717] transition-colors whitespace-nowrap cursor-pointer"
+                  className="w-full sm:w-auto h-12 px-4 rounded-[10px] bg-[#f4f4f5] hover:bg-[#e4e4e7] border border-[#171717]/[0.08] text-sm font-medium text-[#171717] transition-colors whitespace-nowrap cursor-pointer"
                 >
                   Interactive tour
                 </button>
               </form>
 
               {/* Quiet monospace factual footer line */}
-              <div className="pt-2 flex flex-wrap items-center gap-6 text-xs font-mono text-[#737373] tabular-nums">
+              <div className="pt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 sm:gap-6 text-xs font-mono text-[#737373] tabular-nums">
                 <span>29-day gateway hold</span>
-                <span>·</span>
+                <span aria-hidden="true">·</span>
                 <span>Zero-tolerance AST &amp; diff check</span>
-                <span>·</span>
+                <span aria-hidden="true">·</span>
                 <span>45-day post-payout warranty</span>
               </div>
             </div>
 
             {/* RIGHT COLUMN (Cols 7-12): THE BRIGHT ELEMENT / PRODUCT MOMENT (Dark Graphite Instrument Window + Glyph Lattice + Thermal Settlement Receipt) */}
-            <div className="lg:col-span-6">
-              <div className="rounded-[20px] bg-[#0f0f10] text-[#ededed] border border-[#171717]/15 shadow-[0_16px_40px_rgba(0,0,0,0.12)] p-5 sm:p-6 space-y-5">
+            <div className="lg:col-span-6 min-w-0">
+              <div className="rounded-[20px] bg-[#0f0f10] text-[#ededed] border border-[#171717]/15 shadow-[0_16px_40px_rgba(0,0,0,0.12)] p-4 sm:p-6 space-y-4 sm:space-y-5">
                 {/* Instrument Top Bar */}
-                <div className="flex items-center justify-between border-b border-white/[0.08] pb-3.5">
-                  <div className="flex items-center gap-2.5">
-                    <span className="w-2 h-2 rounded-full bg-[#4cc38a]" />
-                    <span className="text-xs font-mono text-[#ededed] font-medium">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3.5">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="w-2 h-2 rounded-full bg-[#4cc38a] shrink-0" />
+                    <span className="text-xs font-mono text-[#ededed] font-medium truncate">
                       Fiduciary escrow instrument · #ct_veridex_01
                     </span>
                   </div>
-                  <span className="px-2.5 py-0.5 rounded-[6px] bg-[#19191b] border border-white/[0.08] text-xs font-mono text-[#4cc38a]">
+                  <span className="px-2.5 py-0.5 rounded-[6px] bg-[#19191b] border border-white/[0.08] text-xs font-mono text-[#4cc38a] shrink-0">
                     SHA-256 SEALED
                   </span>
                 </div>
@@ -323,28 +323,28 @@ export function PublicLandingPage({ onOpenAuth }: PublicLandingPageProps) {
                 </div>
 
                 {/* Lower Row: 3 Compact Verification Signals + Thermal Paper Settlement Strip */}
-                <div className="grid grid-cols-3 gap-2.5 text-xs font-mono">
-                  <div className="p-3 rounded-[10px] bg-[#141415] border border-white/[0.06]">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs font-mono">
+                  <div className="p-3 rounded-[10px] bg-[#141415] border border-white/[0.06] flex sm:block items-center justify-between gap-2">
                     <span className="text-[#85858b] block">1. Evidence</span>
-                    <span className="text-[#ededed] font-medium mt-0.5 block">3/3 criteria ✓</span>
+                    <span className="text-[#ededed] font-medium sm:mt-0.5 block">3/3 criteria ✓</span>
                   </div>
-                  <div className="p-3 rounded-[10px] bg-[#141415] border border-white/[0.06]">
+                  <div className="p-3 rounded-[10px] bg-[#141415] border border-white/[0.06] flex sm:block items-center justify-between gap-2">
                     <span className="text-[#85858b] block">2. Security</span>
-                    <span className="text-[#ededed] font-medium mt-0.5 block">0 CVEs · Clean ✓</span>
+                    <span className="text-[#ededed] font-medium sm:mt-0.5 block">0 CVEs · Clean ✓</span>
                   </div>
-                  <div className="p-3 rounded-[10px] bg-[#141415] border border-white/[0.06]">
+                  <div className="p-3 rounded-[10px] bg-[#141415] border border-white/[0.06] flex sm:block items-center justify-between gap-2">
                     <span className="text-[#85858b] block">3. CI suite</span>
-                    <span className="text-[#4cc38a] font-medium mt-0.5 block tabular-nums">64/64 passed</span>
+                    <span className="text-[#4cc38a] font-medium sm:mt-0.5 block tabular-nums">64/64 passed</span>
                   </div>
                 </div>
 
                 {/* Tactile Paper Settlement Receipt Strip rising from the bottom */}
-                <div className="rounded-[12px] bg-[#fcfbf7] text-[#171717] p-4 font-mono text-xs border border-[#171717]/10 space-y-2.5">
-                  <div className="flex items-center justify-between border-b border-dashed border-[#171717]/20 pb-2">
+                <div className="rounded-[12px] bg-[#fcfbf7] text-[#171717] p-3.5 sm:p-4 font-mono text-xs border border-[#171717]/10 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-dashed border-[#171717]/20 pb-2">
                     <span className="font-medium">VERIDEX SETTLEMENT RECEIPT</span>
                     <span className="text-[#16a34a] font-medium">CAPTURED · ₹1,800.00</span>
                   </div>
-                  <div className="flex items-center justify-between text-[#525252] tabular-nums">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 text-[#525252] tabular-nums">
                     <span>PR #14 · commit e84b2c1f</span>
                     <span>45-day support active</span>
                   </div>

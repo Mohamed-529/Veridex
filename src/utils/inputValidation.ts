@@ -239,6 +239,49 @@ export function validateStrongPassword(password: string): string | null {
   return null;
 }
 
+export function validateUpiId(raw: string, required = true): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return required ? 'UPI ID is required (e.g., yourname@okaxis or name@upi).' : null;
+  }
+  if (!/^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$/.test(trimmed)) {
+    return 'Enter a valid UPI ID in VPA format (e.g., name@okaxis, user@ybl, or handle@upi).';
+  }
+  return null;
+}
+
+export function validateBankAccountNumber(raw: string, required = true): string | null {
+  const cleaned = raw.replace(/\s+/g, '').trim();
+  if (!cleaned) {
+    return required ? 'Bank Account Number is required (9 to 18 digits).' : null;
+  }
+  if (!/^\d{9,18}$/.test(cleaned)) {
+    return 'Bank Account Number must be 9 to 18 numeric digits only.';
+  }
+  if (/^(\d)\1+$/.test(cleaned)) {
+    return 'Please enter a valid Bank Account Number.';
+  }
+  return null;
+}
+
+export function validateIfscCode(raw: string, required = true): string | null {
+  const cleaned = raw.trim().toUpperCase();
+  if (!cleaned) {
+    return required ? 'IFSC Code is required (11 characters, e.g., HDFC0001234).' : null;
+  }
+  if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(cleaned)) {
+    return 'IFSC Code must be 11 characters: 4 letters, 0, then 6 alphanumeric characters (e.g., HDFC0001234).';
+  }
+  return null;
+}
+
+export function maskBankAccountNumber(raw: string | undefined | null): string {
+  const cleaned = (raw || '').replace(/\s+/g, '').trim();
+  if (!cleaned) return '';
+  if (cleaned.length <= 4) return cleaned;
+  return `••••${cleaned.slice(-4)}`;
+}
+
 export function validateHourlyRate(raw: string): string | null {
   const trimmed = raw.trim();
   if (!trimmed) return 'Hourly Rate is required (e.g., ₹500/hr).';

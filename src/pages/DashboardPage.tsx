@@ -84,7 +84,7 @@ export function DashboardPage({
             style={{
               boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.14), 0 1px 2px rgba(0,0,0,0.06)',
             }}
-            className="px-4 py-2.5 rounded-[10px] bg-[#171717] hover:bg-[#262626] text-white text-xs font-medium transition-colors cursor-pointer shrink-0"
+            className="w-full sm:w-auto px-4 py-2.5 min-h-[42px] rounded-[10px] bg-[#171717] hover:bg-[#262626] text-white text-xs font-medium text-center transition-colors cursor-pointer shrink-0"
           >
             + New Project
           </button>
@@ -145,8 +145,8 @@ export function DashboardPage({
           )}
 
           {/* Primary Contract Summary Card (Unslop 16px card, 8% hairline, quiet status dot) */}
-          <div className="p-6 sm:p-7 rounded-2xl bg-white border border-[#171717]/[0.08] flex flex-col lg:flex-row lg:items-center justify-between gap-6 shadow-[0_1px_2px_rgba(0,0,0,0.05)]">
-            <div className="space-y-3 max-w-3xl">
+          <div className="p-4 sm:p-6 lg:p-7 rounded-2xl bg-white border border-[#171717]/[0.08] flex flex-col lg:flex-row lg:items-center justify-between gap-5 sm:gap-6 shadow-[0_1px_2px_rgba(0,0,0,0.05)]">
+            <div className="space-y-3 max-w-3xl min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-[6px] bg-[#f4f4f5] text-[#171717] border border-[#171717]/[0.08]">
                   <span className="w-1.5 h-1.5 rounded-full bg-[#16a34a]" />
@@ -224,7 +224,7 @@ export function DashboardPage({
             </div>
 
             {/* Primary Action Area */}
-            <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <div className="flex flex-wrap items-center gap-3 w-full lg:w-auto shrink-0">
               {isClient && isUnassigned && activeContract ? (
                 <>
                   <button
@@ -234,7 +234,7 @@ export function DashboardPage({
                         ? onOpenAssignDeveloper(activeContract.id)
                         : navigate('/marketplace')
                     }
-                    className="px-5 py-2.5 rounded-[10px] bg-[#16a34a] hover:bg-[#15803d] text-white text-xs font-medium transition-colors cursor-pointer"
+                    className="w-full sm:w-auto px-5 py-2.5 min-h-[42px] rounded-[10px] bg-[#16a34a] hover:bg-[#15803d] text-white text-xs font-medium text-center transition-colors cursor-pointer"
                   >
                     Assign Developer &rarr;
                   </button>
@@ -242,7 +242,7 @@ export function DashboardPage({
                     <button
                       type="button"
                       onClick={() => void onDeleteContract(activeContract.id)}
-                      className="px-4 py-2.5 rounded-[10px] bg-white hover:bg-rose-50 border border-[#171717]/12 text-[#dc2626] text-xs font-medium transition-colors cursor-pointer"
+                      className="w-full sm:w-auto px-4 py-2.5 min-h-[42px] rounded-[10px] bg-white hover:bg-rose-50 border border-[#171717]/12 text-[#dc2626] text-xs font-medium text-center transition-colors cursor-pointer"
                     >
                       Delete
                     </button>
@@ -254,7 +254,7 @@ export function DashboardPage({
                   style={{
                     boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.14), 0 1px 2px rgba(0,0,0,0.06)',
                   }}
-                  className="px-5 py-3 rounded-[10px] bg-[#171717] hover:bg-[#262626] text-white text-sm font-medium transition-colors whitespace-nowrap cursor-pointer"
+                  className="w-full sm:w-auto px-5 py-3 min-h-[44px] rounded-[10px] bg-[#171717] hover:bg-[#262626] text-white text-sm font-medium text-center transition-colors whitespace-normal sm:whitespace-nowrap cursor-pointer"
                 >
                   {isDev ? 'Submit Delivery →' : 'Open Review & Pay →'}
                 </button>
@@ -270,8 +270,8 @@ export function DashboardPage({
           />
 
           {/* Milestones Grid (Nested radius: 16px outer card -> 12px inner cards) */}
-          <div className="p-6 rounded-2xl bg-white border border-[#171717]/[0.08] space-y-5 shadow-[0_1px_2px_rgba(0,0,0,0.05)]">
-            <div className="flex items-center justify-between border-b border-[#171717]/[0.08] pb-4">
+          <div className="p-4 sm:p-6 rounded-2xl bg-white border border-[#171717]/[0.08] space-y-5 shadow-[0_1px_2px_rgba(0,0,0,0.05)]">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#171717]/[0.08] pb-4">
               <h3 className="text-lg font-medium text-[#171717]">
                 Contract milestones ({ledgerRows.length})
               </h3>

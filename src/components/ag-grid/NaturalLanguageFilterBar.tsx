@@ -168,19 +168,19 @@ export function NaturalLanguageFilterBar({
   return (
     <div className="space-y-2">
       <form onSubmit={handleInterpret} className="flex flex-wrap items-center gap-2">
-        <div className="relative flex-1 min-w-[280px]">
+        <div className="relative w-full sm:flex-1 sm:min-w-[240px] min-w-0">
           <input
             type="text"
             value={queryInput}
             onChange={(e) => setQueryInput(e.target.value)}
             placeholder="Natural language investigation query (e.g., 'Show evidence requiring human review', 'Find high-risk milestone submissions')..."
-            className="w-full px-3 py-1.5 rounded-[8px] bg-[#F1F5F9] border border-[#E2E8F0] text-xs text-[#0F172A] placeholder-[#64748B] focus:outline-none focus:border-[#059669] font-sans"
+            className="w-full px-3 py-2 sm:py-1.5 rounded-[8px] bg-[#F1F5F9] border border-[#E2E8F0] text-xs text-[#0F172A] placeholder-[#64748B] focus:outline-none focus:border-[#059669] font-sans"
           />
         </div>
         <button
           type="submit"
           disabled={!queryInput.trim()}
-          className="px-3.5 py-1.5 rounded-[8px] bg-[#059669] hover:bg-[#047857] disabled:opacity-40 text-xs font-semibold text-white flex items-center gap-1.5 transition cursor-pointer"
+          className="w-full sm:w-auto justify-center px-3.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 rounded-[8px] bg-[#059669] hover:bg-[#047857] disabled:opacity-40 text-xs font-semibold text-white flex items-center gap-1.5 transition cursor-pointer"
         >
           <span>Interpret Query</span>
         </button>
@@ -188,7 +188,7 @@ export function NaturalLanguageFilterBar({
           <button
             type="button"
             onClick={handleClear}
-            className="px-3 py-1.5 rounded-[8px] bg-[#F1F5F9] hover:bg-[#E2E8F0] text-xs text-[#334155] border border-[#E2E8F0] cursor-pointer"
+            className="w-full sm:w-auto px-3 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 rounded-[8px] bg-[#F1F5F9] hover:bg-[#E2E8F0] text-xs text-[#334155] border border-[#E2E8F0] text-center cursor-pointer"
           >
             Reset
           </button>
@@ -249,9 +249,9 @@ export function NaturalLanguageFilterBar({
 
       {/* Review & Apply Modal */}
       {showPlanModal && activePlan && (
-        <div className="fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-50 font-sans">
-          <div className="bg-slate-900 border border-indigo-800 rounded-lg max-w-lg w-full p-5 space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+        <div className="fixed inset-0 bg-black/80 flex items-center justify-center p-3 sm:p-4 z-50 font-sans">
+          <div className="bg-slate-900 border border-indigo-800 rounded-lg max-w-lg w-full max-h-[90dvh] overflow-y-auto p-4 sm:p-5 space-y-4 shadow-2xl">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
               <div className="flex items-center gap-2">
                 <span className="text-base">✨</span>
                 <h3 className="text-sm font-bold text-white">
@@ -279,7 +279,7 @@ export function NaturalLanguageFilterBar({
                     {activePlan.instructions.map((inst, i) => (
                       <div
                         key={i}
-                        className="p-2.5 rounded bg-slate-950 border border-slate-800 font-mono text-[11px] flex items-center justify-between"
+                        className="p-2.5 rounded bg-slate-950 border border-slate-800 font-mono text-[11px] flex flex-wrap items-center justify-between gap-1.5"
                       >
                         <div>
                           <span className="text-indigo-400 font-bold">{inst.columnLabel}</span>{' '}

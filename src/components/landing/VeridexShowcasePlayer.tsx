@@ -148,12 +148,12 @@ export function VeridexShowcasePlayer({ onGetStarted }: VeridexShowcasePlayerPro
         </div>
 
         {/* 16:9 Stage Viewport */}
-        <div className="relative min-h-[340px] sm:min-h-[440px] p-4 sm:p-10 flex flex-col justify-between overflow-hidden">
+        <div className="relative min-h-[340px] sm:min-h-[440px] p-3.5 sm:p-10 flex flex-col justify-between overflow-hidden">
           {/* Ambient dynamic glow removed per Unslop Pass 2 (quiet dark graphite surface #0f0f10) */}
 
           {/* Chapter Header Pill */}
-          <div className="relative z-10 flex items-center justify-between gap-4">
-            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-[6px] bg-[#19191b] border border-white/[0.08] text-xs font-mono font-medium text-[#ededed]">
+          <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 sm:gap-4">
+            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-[6px] bg-[#19191b] border border-white/[0.08] text-xs font-mono font-medium text-[#ededed] max-w-full">
               {activeChapter.tag} &mdash; {activeChapter.label}
             </span>
             <span className="text-xs font-mono text-[#85858b] hidden sm:inline">
@@ -233,13 +233,13 @@ export function VeridexShowcasePlayer({ onGetStarted }: VeridexShowcasePlayerPro
                   Ship real code.<br />Submit GitHub proof.
                 </h3>
                 <p className="text-sm text-[#8b949e] leading-relaxed">
-                  Marcus builds the feature, pushes commit <code className="text-[#d2a8ff]">55615cf</code>, and submits his real GitHub repository directly for automated inspection.
+                  Arjun Karthik builds the feature, pushes commit <code className="text-[#d2a8ff]">55615cf</code>, and submits his real GitHub repository directly for automated inspection.
                 </p>
               </div>
-              <div className="rounded-xl bg-[#161b22] border border-[#30363d] p-5 space-y-3.5 shadow-xl font-mono">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-[#d2a8ff] font-semibold">Morfikos-flight-booking</span>
-                  <span className="px-2 py-0.5 rounded bg-[#8957e5]/25 text-[#d2a8ff] text-[10px]">
+              <div className="rounded-xl bg-[#161b22] border border-[#30363d] p-4 sm:p-5 space-y-3.5 shadow-xl font-mono min-w-0">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="text-[#d2a8ff] font-semibold truncate">Morfikos-flight-booking</span>
+                  <span className="px-2 py-0.5 rounded bg-[#8957e5]/25 text-[#d2a8ff] text-[10px] shrink-0">
                     commit 55615cf
                   </span>
                 </div>
@@ -428,11 +428,11 @@ export function VeridexShowcasePlayer({ onGetStarted }: VeridexShowcasePlayerPro
                   Ready to verify real software delivery?
                 </h4>
               </div>
-              <div className="flex flex-wrap items-center justify-center gap-3">
+              <div className="flex flex-wrap items-center justify-center gap-3 w-full sm:w-auto">
                 <button
                   type="button"
                   onClick={handleTogglePlay}
-                  className="px-5 py-2.5 rounded-[10px] bg-[#19191b] hover:bg-[#232325] border border-white/15 text-[#ededed] text-sm font-medium transition-colors flex items-center gap-2 cursor-pointer"
+                  className="w-full sm:w-auto justify-center px-5 py-2.5 min-h-[44px] rounded-[10px] bg-[#19191b] hover:bg-[#232325] border border-white/15 text-[#ededed] text-sm font-medium transition-colors flex items-center gap-2 cursor-pointer"
                 >
                   <span>▶</span>
                   <span>Replay 30s tour</span>
@@ -440,7 +440,7 @@ export function VeridexShowcasePlayer({ onGetStarted }: VeridexShowcasePlayerPro
                 <button
                   type="button"
                   onClick={onGetStarted}
-                  className="px-6 py-2.5 rounded-[10px] bg-[#16a34a] hover:bg-[#15803d] text-white text-sm font-medium transition-colors cursor-pointer"
+                  className="w-full sm:w-auto px-6 py-2.5 min-h-[44px] rounded-[10px] bg-[#16a34a] hover:bg-[#15803d] text-white text-sm font-medium text-center transition-colors cursor-pointer"
                 >
                   Create escrow account &rsaquo;
                 </button>

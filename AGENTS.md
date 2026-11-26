@@ -231,3 +231,18 @@ To maintain engineering discipline, TrustChain integrates four complementary dev
 
 5. **Roo Code / RoCode:**
    - **Status:** Evaluated and not installed (Officially discontinued as of May 15, 2026; incompatible with Antigravity; native Antigravity capabilities supersede it).
+
+## 14. Mobile & Laptop Responsive Design Parity Rules (Mandatory — Embarko Work Scoring)
+
+Every screen, form, card, modal, and interactive control must work cleanly on **both mobile phones (360px–430px) and laptops/desktops (1280px–1440px)** without clipping, overlapping, or breaking layout:
+
+1. **Zero Horizontal Overflow:** Never let any element push the viewport past `100vw`. Always pair flex/grid children with `min-w-0` and avoid hard desktop-only widths (`min-w-[280px]`, `w-[400px]`) without responsive prefixes (`w-full sm:min-w-[240px]`).
+2. **Responsive Grids Only:** Never use fixed multi-column grids (`grid-cols-3`, `grid-cols-4`) on small phone viewports when cells contain labels, metrics, or buttons; collapse cleanly to `grid-cols-1 sm:grid-cols-2 lg:grid-cols-3` or `grid-cols-1 sm:grid-cols-3`.
+3. **Button & Label Containment:** Never apply unguarded `whitespace-nowrap` to long button labels on phones. Use `w-full sm:w-auto text-center whitespace-normal sm:whitespace-nowrap` with touch-friendly `min-h-[44px]` targets on mobile while keeping crisp single-line desktop buttons on `sm:` and above.
+4. **Inputs & Textareas:** Every `<input>`, `<select>`, and `<textarea>` must be `w-full min-w-0 max-w-full`, vertically resizable (`resize-y` or `resize-none`), and rendered at `>= 16px` font size on `<640px` screens so iOS Safari never auto-zooms on focus.
+5. **Wrapping Headers & Toolbars:** Any `flex items-center justify-between` header, card title bar, or badge row must include `flex-wrap gap-2` (or stack via `flex-col sm:flex-row`) so titles, status tags, and actions never collide.
+6. **Long Strings & Receipts:** GitHub URLs, commit SHAs, UPI IDs, and Order/Auth IDs must use `break-all sm:truncate` inside `min-w-0` containers so receipts and summary cards never clip.
+7. **Compact Sticky Chrome & No FAB Collisions:** Mobile sticky headers + bottom navigation must stay compact (never duplicate top + bottom tab bars), and floating controls (such as Live Project Chat) must sit above the mobile bottom bar (`bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-6`).
+8. **Modals & Sheets:** Every modal must fit inside `max-h-[92dvh]` with scrollable body content, responsive padding (`p-4 sm:p-6`), and stacked mobile footer buttons (`flex-col-reverse sm:flex-row`).
+9. **Desktop Parity Preserved:** Mobile responsiveness fixes must never degrade laptop/desktop visual hierarchy, multi-column rhythm, or `17px` desktop readability.
+

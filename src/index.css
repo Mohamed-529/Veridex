@@ -101,11 +101,30 @@
     letter-spacing: -0.025em;
   }
 
-  /* Prevent iOS Safari auto-zoom on form focus while keeping desktop crisp */
+  /* Mobile-first readability & containment (<640px) while keeping 17px laptop/desktop untouched */
   @media (max-width: 639px) {
+    html {
+      font-size: 15px;
+    }
     input, select, textarea {
       font-size: 16px !important;
+      max-width: 100%;
     }
+  }
+
+  /* Universal box, textarea, and media containment so no element breaks mobile width */
+  input, select, textarea {
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+
+  textarea {
+    resize: vertical;
+  }
+
+  img, svg, canvas, video {
+    max-width: 100%;
   }
 
   /* Touch & Unslop Motion optimization: one easing curve cubic-bezier(0.22, 1, 0.36, 1) */
@@ -117,6 +136,15 @@
 
   button:active:not(:disabled) {
     transform: scale(0.98);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 
   /* Headings: Unslop scale — weight 500 with tight display tracking */

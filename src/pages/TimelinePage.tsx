@@ -384,25 +384,25 @@ export function TimelinePage({
                   </div>
 
                   {prop.status === 'PENDING' && (
-                    <div className="flex flex-wrap items-center gap-3 pt-2">
+                    <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 pt-2">
                       <input
                         type="text"
                         value={scheduleDecisionReason}
                         onChange={(e) => setScheduleDecisionReason(e.target.value)}
-                        className="flex-1 min-w-[260px] px-3 py-1.5 rounded-lg bg-zinc-900 border border-zinc-700 text-xs text-white"
+                        className="w-full sm:flex-1 sm:min-w-[240px] min-w-0 px-3 py-2 sm:py-1.5 rounded-lg bg-zinc-900 border border-zinc-700 text-xs text-white"
                         placeholder="Fiduciary reason for approving/rejecting recovery..."
                       />
                       <button
                         disabled={loading}
                         onClick={() => void onReviewProposal(prop, 'APPROVE')}
-                        className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 font-bold text-xs text-zinc-950 transition disabled:opacity-50"
+                        className="w-full sm:w-auto px-3.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 rounded-lg bg-emerald-600 hover:bg-emerald-500 font-bold text-xs text-zinc-950 text-center transition disabled:opacity-50"
                       >
                         Approve Shift
                       </button>
                       <button
                         disabled={loading}
                         onClick={() => void onReviewProposal(prop, 'REJECT')}
-                        className="px-3.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 font-semibold text-xs text-rose-400 border border-rose-800/40 transition disabled:opacity-50"
+                        className="w-full sm:w-auto px-3.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 rounded-lg bg-zinc-800 hover:bg-zinc-700 font-semibold text-xs text-rose-400 border border-rose-800/40 text-center transition disabled:opacity-50"
                       >
                         Reject
                       </button>

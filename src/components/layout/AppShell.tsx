@@ -126,11 +126,11 @@ export function AppShell({
           TOP NAVBAR: Crisp Stripe / Xflow Enterprise Header (1280px)
       ───────────────────────────────────────────────────────────── */}
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-xl border-b border-[#E2E8F0]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16 gap-3 sm:gap-4">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between h-14 sm:h-16 gap-2 sm:gap-4">
             
             {/* ZONE 1: CLEAN VERIDEX BRAND LOGO */}
-            <div className="flex items-center shrink-0">
+            <div className="flex items-center shrink-0 min-w-0">
               <Link to="/" className="flex items-center group">
                 <VeridexLogo size="sm" theme="light" showWordmark className="group-hover:opacity-90 transition" />
               </Link>
@@ -292,10 +292,10 @@ export function AppShell({
                 )}
               </div>
 
-              {/* Primary Action Button (Crisp Stripe-style CTA, no emojis) */}
+              {/* Primary Action Button (Crisp Stripe-style CTA, single-line on all viewports) */}
               <button
                 onClick={handleActionClick}
-                className="px-3.5 sm:px-4 py-2 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-semibold transition shadow-xs flex items-center gap-1.5 cursor-pointer"
+                className="px-2.5 sm:px-4 py-2 min-h-[38px] rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-semibold transition shadow-xs flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {role === 'CLIENT' && <span>+ New Project</span>}
                 {role === 'DEVELOPER' && <span>Submit Proof</span>}
@@ -306,35 +306,12 @@ export function AppShell({
 
           </div>
         </div>
-
-        {/* Compact Responsive Segmented Navigation Bar (Only for Mobile & Tablets < 1024px) */}
-        <div className="lg:hidden border-t border-[#E2E8F0] bg-[#F8FAFC] px-3 sm:px-4 py-2 flex items-center gap-2 overflow-x-auto text-xs no-scrollbar touch-pan-x touch-scroll">
-          {navDestinations.map((dest) => {
-            const isActive =
-              currentPath === dest.path ||
-              (dest.path !== '/' && currentPath.startsWith(dest.path));
-
-            return (
-              <Link
-                key={dest.path}
-                to={dest.path}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition flex items-center gap-1.5 shrink-0 ${
-                  isActive
-                    ? 'bg-[#0F172A] text-white shadow-xs'
-                    : 'bg-white text-[#475569] border border-[#E2E8F0] hover:text-[#0F172A]'
-                }`}
-              >
-                <span>{dest.label}</span>
-              </Link>
-            );
-          })}
-        </div>
       </header>
 
       {/* Floating Modern Toast Notification (Strictly suppresses raw HTTP/404 debug errors) */}
       {statusBanner &&
         !/HTTP\s*\d{3}|Empty response|Non-JSON response/i.test(statusBanner.message) && (
-        <div className="fixed bottom-20 lg:bottom-6 inset-x-3 sm:inset-x-auto sm:right-6 z-50 sm:max-w-md animate-slideUp">
+        <div className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-6 inset-x-3 sm:inset-x-auto sm:right-6 z-50 sm:max-w-md animate-slideUp">
           <div
             className={`p-3.5 sm:p-4 rounded-xl shadow-lg border flex items-start gap-3 backdrop-blur-md ${
               statusBanner.type === 'success'

@@ -112,7 +112,7 @@ import { FullScreenLoginPage } from './components/auth/FullScreenLoginPage.tsx';
 import { PublicLandingPage } from './components/landing/PublicLandingPage.tsx';
 import { EagleOrbitLoader } from './components/brand/EagleOrbitLoader.tsx';
 import { EagleLostRoutePage } from './components/brand/EagleLostRoutePage.tsx';
-import { isDemoSandboxUser } from './utils/developerProfiles.ts';
+import { getUserProfileById, isDemoSandboxUser } from './utils/developerProfiles.ts';
 import {
   assignDeveloperToLocalContract,
   deleteLocalContract,
@@ -1648,11 +1648,14 @@ function AppContent() {
   };
 
   const handleReviewAction = async (
-    actionEndpoint: 'approve' | 'reject' | 'request-changes'
+    actionEndpoint: 'approve' | 'reject' | 'request-changes',
+    overrideJustification?: string
   ) => {
     if (!token) return;
     setLoading(true);
-    const finalJustification = justification.trim() || 'Tea shop deliverable and acceptance criteria verified against contract specification.';
+    const finalJustification =
+      (overrideJustification ?? justification).trim() ||
+      'Deep code AI verification passed and milestone acceptance criteria verified by Client.';
     const approvedCents = approvedAmountCentsInput || 227500;
     try {
       const payload: Record<string, unknown> = {
@@ -1746,22 +1749,168 @@ function AppContent() {
 
     setStatusBanner({
       type: 'success',
-      message: `Fiduciary decision [${actionEndpoint.toUpperCase()}] successfully recorded and committed to hash-chained audit ledger (Approved: $${(realApprovedCents / 100).toFixed(2)} USD).`,
+      message: `Fiduciary decision [${actionEndpoint.toUpperCase()}] successfully recorded and committed to hash-chained audit ledger (Approved: ₹${(realApprovedCents / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} INR).`,
     });
     setLoading(false);
+  };
+
+  /**
+   * Immediate Pre-Work Escrow Freeze:
+   * Triggered by the Client immediately after assigning a developer (in Marketplace Step 3 or Reviews Stage 1),
+   * establishing Order Created + Hold Authorized (payment_capture: 0) BEFORE developer code submission.
+   */
+  const handleFreezeEscrowHold = async (
+    targetContractId?: string,
+    targetMilestoneId?: string,
+    overrideAmountCents?: number
+  ): Promise<PayPalTransactionRecord | null> => {
+    if (!token) return null;
+    const cId = targetContractId || selectedContractId;
+    const msId = targetMilestoneId || selectedMilestoneId;
+    if (!cId || !msId) return null;
+
+    setLoading(true);
+    const gatewayCfg = getEscrowGatewayConfig();
+    const targetContract =
+      contracts.find((c) => c.id === cId) ?? getLocalContracts().find((c) => c.id === cId);
+    const targetMs = targetContract?.milestones?.find((m) => m.id === msId);
+    const holdAmountCents =
+      overrideAmountCents ??
+      targetMs?.agreedAmountCents ??
+      reviewDetails?.milestone.agreedAmountCents ??
+      targetContract?.totalBudgetCents ??
+      100;
+    const nowIso = new Date().toISOString();
+    let finalTx: PayPalTransactionRecord | null = null;
+
+    // 1. Try FastAPI Escrow Order + Authorize (payment_capture: 0)
+    if (gatewayCfg.fastApiUrl) {
+      try {
+        const fastApiBase = gatewayCfg.fastApiUrl.replace(/\/$/, '');
+        const orderRes = await fetch(`${fastApiBase}/api/v1/escrow/order`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            milestoneId: msId,
+            contractId: cId,
+            amountSubunits: holdAmountCents,
+            currency: 'INR',
+            gatewayProvider: 'RAZORPAY_INR',
+          }),
+        });
+        const orderJson = await safeFetchJson<{ ok?: boolean; transaction?: PayPalTransactionRecord }>(orderRes);
+        const createdOrderId = orderJson.data?.transaction?.paypalOrderId;
+        if (orderJson.ok && createdOrderId) {
+          const authRes = await fetch(`${fastApiBase}/api/v1/escrow/authorize`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({
+              milestoneId: msId,
+              contractId: cId,
+              amountSubunits: holdAmountCents,
+              currency: 'INR',
+              gatewayProvider: 'RAZORPAY_INR',
+              paypalOrderId: createdOrderId,
+            }),
+          });
+          const authJson = await safeFetchJson<{ ok?: boolean; transaction?: PayPalTransactionRecord }>(authRes);
+          if (authJson.ok && authJson.data?.transaction) {
+            finalTx = authJson.data.transaction;
+          }
+        }
+      } catch {
+        // FastAPI server not reachable; fall back to local non-custodial hold state
+      }
+    }
+
+    if (!finalTx) {
+      const code = Date.now().toString(36).toUpperCase();
+      finalTx = {
+        id: `tx_freeze_${Date.now()}`,
+        milestoneId: msId,
+        approvalId: 'pre_work_escrow_hold',
+        paypalOrderId: `ORD-VERIDEX-INR-${code}`,
+        paypalAuthorizationId: `AUTH-HOLD-INR-${code}`,
+        paypalCaptureId: null,
+        idempotencyKey: `idem_freeze_${Date.now()}`,
+        status: 'AUTHORIZED' as any,
+        executionMode: 'PAYPAL_SANDBOX',
+        nonEscrowDisclosure:
+          'Veridex UPI / Razorpay non-custodial authorization hold (payment_capture: 0). Frozen prior to Stage 1 delivery.',
+        authExpiresAt: new Date(Date.now() + 29 * 24 * 3600 * 1000).toISOString(),
+        authorizedAmountCents: holdAmountCents,
+        capturedAmountCents: 0,
+        currency: 'INR' as any,
+        rawPaypalResponse: { payment_capture: 0, flow: 'PRE_WORK_ESCROW_FREEZE' },
+        updatedAt: nowIso,
+      };
+    }
+
+    patchLocalMilestoneState(cId, msId, { paypalTx: finalTx });
+
+    if (msId === selectedMilestoneId) {
+      setPaypalTransactions((prev) => [finalTx!, ...prev.filter((t) => t.id !== finalTx!.id)]);
+      setReviewDetails((prev) =>
+        prev
+          ? {
+              ...prev,
+              milestone: {
+                ...prev.milestone,
+                paymentStatus: 'AUTHORIZED' as any,
+              },
+            }
+          : prev
+      );
+    }
+
+    setLedgerRows((prev) =>
+      prev.map((row) =>
+        row.milestoneId === msId
+          ? {
+              ...row,
+              paymentStatus: 'AUTHORIZED' as any,
+              paymentExecutionMode: 'PAYPAL_SANDBOX',
+            }
+          : row
+      )
+    );
+
+    setStatusBanner({
+      type: 'success',
+      message: `✓ Escrow Hold Frozen: ₹${(holdAmountCents / 100).toLocaleString('en-IN', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })} INR locked (Order Created + Hold Authorized · payment_capture: 0). Developer can now safely begin Stage 1 delivery.`,
+    });
+    setLoading(false);
+    return finalTx;
   };
 
   const handlePayPalAction = async (step: 'order' | 'authorize' | 'capture') => {
     if (!token) return;
     setLoading(true);
     const gatewayCfg = getEscrowGatewayConfig();
+    const persistedMsState = getLocalMilestoneState(selectedContractId, selectedMilestoneId);
+    const prevTx = paypalTransactions[0] ?? persistedMsState?.paypalTx;
     const realAgreedCents = reviewDetails?.milestone.agreedAmountCents || 100;
-    const realApprovedCents =
+    const rawApprovedCents =
       reviewDetails?.approvals?.[0]?.approvedAmountCents ||
       approvedAmountCentsInput ||
       reviewDetails?.policyCalculation?.permittedAmountCents ||
       realAgreedCents;
-    const prevTx = paypalTransactions[0];
+    // Financial Safety Invariant #4: Capture must never exceed the frozen/authorized hold amount
+    const realApprovedCents =
+      step === 'capture' && prevTx?.authorizedAmountCents && prevTx.authorizedAmountCents > 0
+        ? Math.min(rawApprovedCents, prevTx.authorizedAmountCents)
+        : rawApprovedCents;
+
+    const activeContractForTx =
+      contracts.find((c) => c.id === selectedContractId) ??
+      getLocalContracts().find((c) => c.id === selectedContractId);
+    const devProfileForTx = activeContractForTx?.developerId
+      ? getUserProfileById(activeContractForTx.developerId)
+      : null;
+    const destUpiSuffix = devProfileForTx?.upiId ? ` to ${devProfileForTx.upiId}` : '';
 
     // 1. Try FastAPI Escrow Hold (payment_capture: 0 / AUTHORIZE) & Capture Endpoint
     if (gatewayCfg.fastApiUrl) {
@@ -1824,7 +1973,16 @@ function AppContent() {
           );
           setStatusBanner({
             type: 'success',
-            message: `✓ FastAPI Escrow ${step.toUpperCase()} succeeded (${tx.currency || gatewayCfg.currency} ${(realApprovedCents / 100).toFixed(2)} · mode=${(tx as any).executionMode || 'FASTAPI_ESCROW'} · payment_capture=${step === 'capture' ? 1 : 0}).`,
+            message:
+              step === 'capture'
+                ? `✓ Escrow CAPTURE Succeeded: ₹${(realApprovedCents / 100).toLocaleString('en-IN', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })} INR released${destUpiSuffix} · Source Code Unlocked · 45-Day Support Activated!`
+                : `✓ FastAPI Escrow ${step.toUpperCase()} succeeded (₹${(realApprovedCents / 100).toLocaleString('en-IN', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })} INR · payment_capture=0).`,
           });
           setLoading(false);
           return;
@@ -1855,7 +2013,7 @@ function AppContent() {
         }
         setStatusBanner({
           type: 'success',
-          message: `Escrow ${step.toUpperCase()} transaction succeeded: status=${result.data.transaction.status} (${result.data.transaction.executionMode}). Non-custodial bank hold enforced.`,
+          message: `Escrow ${step.toUpperCase()} transaction succeeded: status=${result.data.transaction.status} (${result.data.transaction.executionMode})${step === 'capture' ? destUpiSuffix : ''}. Non-custodial bank hold enforced.`,
         });
         await refreshAllData(token, selectedMilestoneId, selectedContractId);
         setLoading(false);
@@ -1869,7 +2027,6 @@ function AppContent() {
     const nowIso = new Date().toISOString();
     const nextStatus = step === 'order' ? 'ORDER_CREATED' : step === 'authorize' ? 'AUTHORIZED' : 'CAPTURED';
     const activeCurrency = gatewayCfg.currency || reviewDetails?.contract.currency || 'INR';
-    const currSym = activeCurrency === 'INR' ? '₹' : '$';
     const newTx: PayPalTransactionRecord = {
       id: `tx_${step}_${Date.now()}`,
       milestoneId: selectedMilestoneId,
@@ -1885,7 +2042,7 @@ function AppContent() {
       executionMode: 'PAYPAL_SANDBOX',
       nonEscrowDisclosure: 'Veridex non-custodial authorization hold (payment_capture: 0 / AUTHORIZE).',
       authExpiresAt: new Date(Date.now() + 29 * 24 * 3600 * 1000).toISOString(),
-      authorizedAmountCents: realAgreedCents,
+      authorizedAmountCents: prevTx?.authorizedAmountCents || realAgreedCents,
       capturedAmountCents: step === 'capture' ? realApprovedCents : 0,
       currency: activeCurrency as 'USD',
       rawPaypalResponse: { payment_capture: step === 'capture' ? 1 : 0 },
@@ -1905,7 +2062,7 @@ function AppContent() {
     }
 
     setPaypalTransactions((prev) => [newTx, ...prev.filter((t) => t.id !== newTx.id)]);
-    
+
     setReviewDetails((prev) => {
       if (!prev) return prev;
       return {
@@ -1937,10 +2094,33 @@ function AppContent() {
       type: 'success',
       message:
         step === 'capture'
-          ? `✓ Escrow CAPTURE Succeeded (${currSym}${(realApprovedCents / 100).toFixed(2)} ${activeCurrency} released · Source Code Unlocked · 45-Day Support Countdown Activated)!`
-          : `✓ Escrow ${step.toUpperCase()} Hold Succeeded (${currSym}${(realApprovedCents / 100).toFixed(2)} ${activeCurrency} frozen with payment_capture: 0 / AUTHORIZE).`,
+          ? `✓ Escrow CAPTURE Succeeded: ₹${(realApprovedCents / 100).toLocaleString('en-IN', {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            })} INR released${destUpiSuffix} · Source Code Unlocked · 45-Day Support Activated!`
+          : `✓ Escrow ${step.toUpperCase()} Hold Succeeded (₹${(realApprovedCents / 100).toLocaleString('en-IN', {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            })} INR frozen with payment_capture: 0).`,
     });
     setLoading(false);
+  };
+
+  /**
+   * One-Click Human Fiduciary Approve + Release Frozen Escrow Hold directly to Developer UPI / Bank.
+   * Only callable by the Client after Stage 2 Deep Code AI Verification passes.
+   */
+  const handleApproveAndReleaseToUpi = async (customJustification?: string) => {
+    if (!token) return;
+    const finalNote =
+      customJustification?.trim() ||
+      justification.trim() ||
+      'AI deep source code verification passed; Client approves milestone and releases frozen escrow hold directly to Developer UPI.';
+    if (customJustification && customJustification.trim()) {
+      setJustification(customJustification.trim());
+    }
+    await handleReviewAction('approve', finalNote);
+    await handlePayPalAction('capture');
   };
 
   const handlePayPalReconcile = async () => {
@@ -2190,6 +2370,8 @@ function AppContent() {
             onRunAiEvaluation={handleRunAiEvaluation}
             onReviewAction={handleReviewAction}
             onPayPalAction={handlePayPalAction}
+            onFreezeEscrowHold={handleFreezeEscrowHold}
+            onApproveAndReleaseToUpi={handleApproveAndReleaseToUpi}
             onPayPalReconcile={handlePayPalReconcile}
             onOpenAiInspector={() => setShowAiInspector(true)}
             onOpenPassport={() => navigate('/trust')}
@@ -2265,6 +2447,7 @@ function AppContent() {
               void refreshAllData(token, firstMs, cId);
             }}
             onAssignDeveloper={handleAssignDeveloper}
+            onFreezeEscrowHold={handleFreezeEscrowHold}
             onRefreshData={() => {
               const latestLocal = getLocalContracts();
               const activeC =
