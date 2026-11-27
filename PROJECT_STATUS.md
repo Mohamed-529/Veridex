@@ -7,8 +7,8 @@
 * **Primary AI Coding Agent**: Google Antigravity
 * **Architecture**: Modular Monolith (Node.js 22 + TypeScript Express Backend + React 19 / Tailwind CSS v4 Frontend)
 * **Core Philosophy**: Spec-driven development (GSD), anti-bloat restraint (Ponytail), and bounded test-driven verification (Ralph Loop).
-* **Test Verification**: **291 / 291 automated tests passing across 25 suites (100% pass rate, 0 failures)**.
-* **Type Safety & Build**: Zero TypeScript compilation errors (`tsc --noEmit`), clean production build (`vite build`).
+* **Test Verification**: **320 / 320 automated tests passing across 29 test files (100% pass rate, 0 failures)**.
+* **Type Safety & Build**: Zero TypeScript compilation errors (`tsc --noEmit`), clean production build (`vite build`, 0 warnings).
 
 ---
 
@@ -112,9 +112,24 @@ All test suites execute via `npm test` (`node --test src/server/__tests__/*.test
 24. `sponsor_excellence_forensic.test.ts`: Unified sponsor compliance (APIMatic + Bryntum + AG Grid).
 25. `gemini_live_and_adversarial.test.ts`: Live Gemini API integration, adversarial injection, and schema compliance.
 
+26. `upi_escrow_onboarding.test.ts`: Indian UPI/IFSC/bank validators, profile persistence, and ₹1 escrow hold invariants.
+27. `paypal_mock_credential_security.test.ts`: Mock credential isolation across environments and production fail-closed checks.
+28. `e2e_flipkart_scenario.test.ts`: 10-stage Flipkart warehouse milestone scenario with cross-role negative security tests.
+29. `embarko_work400_readiness.test.ts`: Embarko Work-400 readiness — sandbox persona isolation, zero external KV calls, production login fallback, deterministic demo fixture timing, and unslopped mobile UI checks.
+
 ---
 
-## 6. Demo Evidence & Visual Artifacts
+## 6. Embarko Work (400/400) #1 Readiness & Mobile Parity
+
+Verified against local `NODE_ENV=production` server (`http://localhost:3099`) at both `1280x800` Desktop and `390x844` Phone:
+
+* **Zero-Gate 1-Click Judge Sandbox**: Landing page (`/`), Auth portal (`/login`), and direct deep links (`/reviews`, `/dashboard`, `/intelligence`, `/timeline`, `/trust`, `/disputes`, `/marketplace`) boot straight into the interactive Elena Vance / Marcus Chen sandbox via real `POST /api/v1/auth/login` SQLite sessions in production (`demo-switch` remains strictly `403` in production).
+* **Mobile (`390x844`) Zero Horizontal Overflow**: Wrapped chapter controls (`01 Hold` .. `05 Payout`) in `VeridexShowcasePlayer.tsx`, wrapped milestone pills in `ReviewsPage.tsx`, and `16px` (`text-base sm:text-sm`) mobile inputs keep `maxRight <= 390px` across `/`, Auth, `/reviews`, and `/trust`.
+* **Zero Console / CORS Errors**: Removed external `keyvalue.immanuel.co` calls from `src/utils/cloudSyncAndResilience.ts` in favor of same-origin `localStorage` + `BroadcastChannel` sync.
+
+---
+
+## 7. Demo Evidence & Visual Artifacts
 
 High-resolution visual proof captured in `/demo-evidence/`:
 
