@@ -575,7 +575,7 @@ export function ReviewsPage({
 
       {/* Target Milestone Selector & Contract Indicator */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[rgba(11,31,23,0.08)] pb-3 py-1">
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
+        <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
           <span className="text-[11px] text-[#6b7f75] font-mono mr-1 tracking-wide uppercase shrink-0">
             Target Milestone:
           </span>
@@ -585,7 +585,7 @@ export function ReviewsPage({
               <button
                 key={m.id}
                 onClick={() => setSelectedMilestoneId(m.id)}
-                className={`px-4 py-1.5 rounded-full text-xs font-medium transition whitespace-nowrap ${
+                className={`px-4 py-1.5 rounded-full text-xs font-medium transition text-left whitespace-normal sm:whitespace-nowrap max-w-full ${
                   isSelected
                     ? 'bg-[#0b1f17] text-white shadow-sm'
                     : 'bg-white border border-[rgba(11,31,23,0.12)] text-[#3d5248] hover:bg-[#f6f5f0] hover:text-[#0b1f17]'

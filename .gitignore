@@ -13,3 +13,8 @@ data/
 *.db
 scratch/
 cloudflared.exe
+brag-output/*
+!brag-output/previews/
+brag-output-*/
+.agent/skills/brag/
+.agent/skills/brag-slim/

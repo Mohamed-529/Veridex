@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useCallback, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
 import type {
   ContractScheduleResponse,
   EvidencePassport,
@@ -106,6 +106,122 @@ function buildDefaultReviewDetails(milestoneId = 'ms_seed_01', contractId = 'con
     },
   };
 }
+
+function buildFallbackSeedContract(): Contract {
+  const createdAt = '2026-11-01T09:00:00.000Z';
+  const base = buildDefaultReviewDetails('ms_seed_01', 'contract_seed_01');
+  const mk = (
+    id: string,
+    order: number,
+    title: string,
+    description: string,
+    agreedAmountCents: number,
+    deadlineIso: string,
+    deps: string[]
+  ): Contract['milestones'] extends Array<infer M> | undefined ? M : never => ({
+    id,
+    contractId: 'contract_seed_01',
+    sequenceOrder: order,
+    title,
+    description,
+    agreedAmountCents,
+    deadlineIso,
+    paymentStatus: 'NOT_READY',
+    status: 'ACTIVE',
+    dependencyMilestoneIds: deps,
+    acceptanceCriteria: base.milestone.acceptanceCriteria,
+    createdAt,
+    updatedAt: createdAt,
+  });
+  return {
+    ...base.contract,
+    id: 'contract_seed_01',
+    title: 'Core Payment Gateway & OAuth2 Microservice Contract',
+    description:
+      'Milestone-governed software delivery contract for OAuth2 authentication, REST API specification, and payment ledger modules.',
+    totalBudgetCents: 850000,
+    milestones: [
+      mk('ms_seed_01', 1, 'Milestone 1: OAuth2 Service & Unit Test Suite', 'Implement OAuth2 token exchange with >=80% unit test coverage and zero critical vulnerabilities.', 250000, '2026-11-10T23:59:59.000Z', []),
+      mk('ms_seed_02', 2, 'Milestone 2: OpenAPI 3.0 Spec & Settlement Webhook Engine', 'Deliver validated OpenAPI 3.0 contract and idempotent webhook processor.', 350000, '2026-11-20T23:59:59.000Z', ['ms_seed_01']),
+      mk('ms_seed_03', 3, 'Milestone 3: Production Security Hardening & Ledger Reconciliation', 'Deliver merged reconciliation PR, passing CI tests, and zero critical dependency vulnerabilities.', 250000, '2026-11-30T23:59:59.000Z', ['ms_seed_02']),
+    ],
+  } as Contract;
+}
+
+// Public sandbox-only seed persona logins (match the seeded demo users; not real accounts).
+const DEMO_PERSONA_LOGINS: Record<string, { email: string; password: string }> = {
+  client_01: { email: 'elena.client@acmefintech.example', password: 'ClientPass!2026' },
+  dev_01: { email: 'marcus.dev@cloudbuilders.example', password: 'DevPass!2026' },
+  reviewer_01: { email: 'sophia.reviewer@acmefintech.example', password: 'ReviewerPass!2026' },
+};
+
+let staticHostDetected = false;
+
+function isOfflineDemoToken(activeToken: string): boolean {
+  return staticHostDetected || activeToken.startsWith('demo_token_');
+}
+
+function shouldTryFastApiGateway(fastApiUrl: string): boolean {
+  if (!fastApiUrl) return false;
+  if (
+    typeof window !== 'undefined' &&
+    window.location.protocol === 'https:' &&
+    /^http:\/\/(127\.0\.0\.1|localhost)/i.test(fastApiUrl)
+  ) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Signs a sandbox persona in. Uses demo-switch where enabled; in production (demo-switch blocked)
+ * falls back to a real credential login. Returns null only when the API is unreachable or static-hosted.
+ */
+async function authenticateDemoAccount(
+  userId: string
+): Promise<{ token: string; user: User } | null> {
+  if (staticHostDetected) return null;
+  const attempt = async (url: string, body: unknown) => {
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const ct = res.headers.get('content-type') ?? '';
+      if (!ct.includes('application/json')) {
+        // Static CDN (e.g. Embarko) returned HTML/404 for /api/v1/* -> skip further API calls.
+        staticHostDetected = true;
+        return null;
+      }
+      const text = await res.text();
+      if (!res.ok || !text) return null;
+      const parsed = JSON.parse(text) as { token?: string; user?: User };
+      return parsed.token && parsed.user ? { token: parsed.token, user: parsed.user } : null;
+    } catch {
+      return null;
+    }
+  };
+  const viaSwitch = await attempt('/api/v1/auth/demo-switch', { userId });
+  if (viaSwitch) return viaSwitch;
+  if (staticHostDetected) return null;
+  const creds = DEMO_PERSONA_LOGINS[userId];
+  return creds ? attempt('/api/v1/auth/login', creds) : null;
+}
+
+const DEEP_LINK_ROUTES: ReadonlySet<string> = new Set([
+  '/reviews',
+  '/dashboard',
+  '/intelligence',
+  '/ledger',
+  '/timeline',
+  '/trust',
+  '/disputes',
+  '/marketplace',
+]);
+
+const SANDBOX_DEFAULT_RATIONALE =
+  'Verified 64/64 passing CI unit tests, 0 CVEs, and full OAuth2 acceptance criteria compliance.';
 
 import { RouterProvider, usePathname, useNavigate, VALID_APP_ROUTES } from './router/Router.tsx';
 import { FullScreenLoginPage } from './components/auth/FullScreenLoginPage.tsx';
@@ -821,38 +937,47 @@ function AppContent() {
     },
   };
 
-  // 1. Switch Persona / Role Handler for active user persona
-  const switchPersona = useCallback(async (userId: string) => {
-    try {
-      const res = await fetch('/api/v1/auth/demo-switch', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ userId }),
-      });
-      const result = await safeFetchJson<{ token: string; user: User }>(res);
-      if (result.ok && result.data?.token && result.data?.user) {
-        setToken(result.data.token);
-        setCurrentUser(result.data.user);
-        navigate('/');
+  // 1. Switch Persona / Role Handler for active user persona (production-compatible)
+  const switchPersona = useCallback(
+    async (userId: string, targetRoute?: string) => {
+      const auth = await authenticateDemoAccount(userId);
+      // Backend unreachable (pure static host): graceful offline fallback without error flash
+      const resolvedUser = auth?.user ?? fallbackUsers[userId] ?? fallbackUsers['client_01'];
+      const resolvedToken = auth?.token ?? `demo_token_${userId}`;
+
+      setToken(resolvedToken);
+      setCurrentUser(resolvedUser);
+      setSelectedContractId('contract_seed_01');
+      setSelectedMilestoneId('ms_seed_01');
+      setJustification((prev) => prev || SANDBOX_DEFAULT_RATIONALE);
+
+      const keepRoute =
+        window.location.hash.length > 1 &&
+        VALID_APP_ROUTES.has(currentPath) &&
+        currentPath !== '/';
+      navigate(targetRoute ?? (keepRoute ? currentPath : '/reviews'));
+
+      if (auth) {
         setStatusBanner({
           type: 'info',
           message:
-            result.data.user.role === 'DEVELOPER'
-              ? `Welcome back, ${result.data.user.name.split(' ')[0]}! You have a client project request.`
-              : `Welcome back, ${result.data.user.name.split(' ')[0]}! Your project tracker is ready.`,
+            resolvedUser.role === 'DEVELOPER'
+              ? `Signed in as ${resolvedUser.name.split(' ')[0]}. You have a client project request.`
+              : `Signed in as ${resolvedUser.name.split(' ')[0]}. Your project tracker is ready.`,
         });
-        return;
       }
-    } catch {
-      // Backend not reached (e.g. static preview on Vercel)
-    }
+    },
+    [navigate, currentPath]
+  );
 
-    // Graceful offline/static fallback without error flash
-    const fallback = fallbackUsers[userId] ?? fallbackUsers['client_01'];
-    setCurrentUser(fallback);
-    setToken(`demo_token_${userId}`);
-    navigate('/');
-  }, [navigate]);
+  // Un-gated deep links: opening /reviews, /dashboard, etc. without a session boots the sandbox
+  const deepLinkBootedRef = useRef(false);
+  useEffect(() => {
+    if (token && currentUser) return;
+    if (deepLinkBootedRef.current || !DEEP_LINK_ROUTES.has(currentPath)) return;
+    deepLinkBootedRef.current = true;
+    void switchPersona('client_01', currentPath);
+  }, [token, currentUser, currentPath, switchPersona]);
 
   // 2. Comprehensive Data Refresh Provider
   const refreshAllData = useCallback(
@@ -860,6 +985,32 @@ function AppContent() {
       if (!activeToken) return;
       setLoading(true);
       try {
+        if (isOfflineDemoToken(activeToken)) {
+          const localContracts = getLocalContracts();
+          const mergedContracts: Contract[] = [...localContracts];
+          if (!mergedContracts.some((c) => c.id === 'contract_seed_01')) {
+            mergedContracts.push(buildFallbackSeedContract());
+          }
+          setContracts(mergedContracts);
+          const localMsState = getLocalMilestoneState(contractId, milestoneId);
+          const resolvedReviewDetails = buildReviewDetailsFromContract(
+            mergedContracts,
+            contractId,
+            milestoneId,
+            localMsState
+          );
+          setReviewDetails(resolvedReviewDetails);
+          setApprovedAmountCentsInput(
+            localMsState?.approval?.approvedAmountCents ??
+              resolvedReviewDetails.policyCalculation?.permittedAmountCents ??
+              resolvedReviewDetails.milestone.agreedAmountCents
+          );
+          setProvenanceData(null);
+          setPaypalTransactions(localMsState?.paypalTx ? [localMsState.paypalTx] : []);
+          setLedgerRows(buildLedgerRowsFromContracts(mergedContracts));
+          setPassport(buildLiveEvidencePassport(resolvedReviewDetails, localMsState));
+          return;
+        }
         const [contractsRes, schedRes, revRes, provRes, ppRes, ledgerRes, passRes, auditRes] = await Promise.all([
           fetch('/api/v1/contracts', {
             headers: { Authorization: `Bearer ${activeToken}` },
@@ -889,14 +1040,17 @@ function AppContent() {
 
         const cData = await safeFetchJson<{ contracts: Contract[] }>(contractsRes);
         const localContracts = getLocalContracts();
-        const backendNonSeedContracts =
-          cData.ok && Array.isArray(cData.data?.contracts)
-            ? cData.data.contracts.filter((bc) => !isSeedContractId(bc.id))
-            : [];
+        const backendContracts =
+          cData.ok && Array.isArray(cData.data?.contracts) ? cData.data.contracts : [];
         const mergedContracts: Contract[] = [
           ...localContracts,
-          ...backendNonSeedContracts.filter((bc) => !localContracts.some((lc) => lc.id === bc.id)),
+          ...backendContracts.filter((bc) => !localContracts.some((lc) => lc.id === bc.id)),
         ];
+        // Sandbox personas always have the seeded 3-milestone contract, even on static hosts.
+        // Custom registered users are scoped away from seed contracts in `scopedContracts`.
+        if (!mergedContracts.some((c) => c.id === 'contract_seed_01')) {
+          mergedContracts.push(buildFallbackSeedContract());
+        }
         setContracts(mergedContracts);
 
         const schedData = await safeFetchJson<ContractScheduleResponse>(schedRes);
@@ -1035,7 +1189,13 @@ function AppContent() {
     const deliveryMode = customData?.deliveryMode;
     const liveEmbarkoUrl = customData?.liveEmbarkoUrl?.trim();
 
-    try {
+    if (!isOfflineDemoToken(token)) try {
+      // Client-view sandbox submission is written by the assigned developer persona (real SQLite record)
+      let submitToken = token;
+      if (!customData && currentUser?.role !== 'DEVELOPER' && isDemoSandboxUser(currentUser)) {
+        const devAuth = await authenticateDemoAccount('dev_01');
+        if (devAuth) submitToken = devAuth.token;
+      }
       const fixtureKey = selectedMilestoneId === 'ms_seed_02' ? 'INCOMPLETE_SUBMISSION' : 'SUCCESSFUL_SUBMISSION';
       const body = customData
         ? {
@@ -1067,7 +1227,7 @@ function AppContent() {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
-          Authorization: `Bearer ${token}`,
+          Authorization: `Bearer ${submitToken}`,
         },
         body: JSON.stringify(body),
       });
@@ -1162,7 +1322,7 @@ function AppContent() {
   const handleRunAiEvaluation = async (overrideSub?: EvidenceSubmission) => {
     if (!token) return;
     setLoading(true);
-    try {
+    if (!isOfflineDemoToken(token)) try {
       const res = await fetch(`/api/v1/milestones/${selectedMilestoneId}/evaluate`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
@@ -1430,7 +1590,7 @@ function AppContent() {
   const handleVerifyGithubProvenance = async () => {
     if (!token) return;
     setLoading(true);
-    try {
+    if (!isOfflineDemoToken(token)) try {
       const res = await fetch(`/api/v1/milestones/${selectedMilestoneId}/evidence/verify`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
@@ -1509,7 +1669,7 @@ function AppContent() {
       return;
     }
     setLoading(true);
-    try {
+    if (!isOfflineDemoToken(token)) try {
       const res = await fetch(
         `/api/v1/contracts/${selectedContractId}/milestones/${selectedMilestoneId}/evidence-passport/runtime-validate`,
         {
@@ -1552,7 +1712,7 @@ function AppContent() {
       return;
     }
     setLoading(true);
-    try {
+    if (!isOfflineDemoToken(token)) try {
       const res = await fetch(
         `/api/v1/contracts/${selectedContractId}/milestones/${selectedMilestoneId}/dispute-pack`,
         {
@@ -1589,7 +1749,7 @@ function AppContent() {
   const handleVerifyDisputePack = async () => {
     if (!token) return;
     setLoading(true);
-    try {
+    if (!isOfflineDemoToken(token)) try {
       const res = await fetch(
         `/api/v1/contracts/${selectedContractId}/milestones/${selectedMilestoneId}/dispute-pack/verify`,
         { headers: { Authorization: `Bearer ${token}` } }
@@ -1657,7 +1817,7 @@ function AppContent() {
       (overrideJustification ?? justification).trim() ||
       'Deep code AI verification passed and milestone acceptance criteria verified by Client.';
     const approvedCents = approvedAmountCentsInput || 227500;
-    try {
+    if (!isOfflineDemoToken(token)) try {
       const payload: Record<string, unknown> = {
         justification: finalJustification,
       };
@@ -1784,7 +1944,7 @@ function AppContent() {
     let finalTx: PayPalTransactionRecord | null = null;
 
     // 1. Try FastAPI Escrow Order + Authorize (payment_capture: 0)
-    if (gatewayCfg.fastApiUrl) {
+    if (shouldTryFastApiGateway(gatewayCfg.fastApiUrl)) {
       try {
         const fastApiBase = gatewayCfg.fastApiUrl.replace(/\/$/, '');
         const orderRes = await fetch(`${fastApiBase}/api/v1/escrow/order`, {
@@ -1913,7 +2073,7 @@ function AppContent() {
     const destUpiSuffix = devProfileForTx?.upiId ? ` to ${devProfileForTx.upiId}` : '';
 
     // 1. Try FastAPI Escrow Hold (payment_capture: 0 / AUTHORIZE) & Capture Endpoint
-    if (gatewayCfg.fastApiUrl) {
+    if (shouldTryFastApiGateway(gatewayCfg.fastApiUrl)) {
       try {
         const fastApiBase = gatewayCfg.fastApiUrl.replace(/\/$/, '');
         const fastRes = await fetch(`${fastApiBase}/api/v1/escrow/${step}`, {
@@ -1993,7 +2153,7 @@ function AppContent() {
     }
 
     // 2. Try Node/Express Backend Endpoint
-    try {
+    if (!isOfflineDemoToken(token)) try {
       const res = await fetch(`/api/v1/milestones/${selectedMilestoneId}/paypal/${step}`, {
         method: 'POST',
         headers: {
@@ -2187,7 +2347,9 @@ function AppContent() {
   const scopedContracts =
     currentUser && !isDemoSandboxUser(currentUser)
       ? contracts.filter(
-          (c) => c.clientId === currentUser.id || c.developerId === currentUser.id
+          (c) =>
+            !isSeedContractId(c.id) &&
+            (c.clientId === currentUser.id || c.developerId === currentUser.id)
         )
       : contracts;
 
@@ -2518,12 +2680,20 @@ function AppContent() {
     );
   }
 
+  // GATEWAY: Deep links boot the sandbox workspace instead of bouncing to the landing page
+  if ((!currentUser || !token) && DEEP_LINK_ROUTES.has(currentPath)) {
+    return <WorkspaceLoader />;
+  }
+
   // GATEWAY: Public Hero Landing Page (1-scroll + 30s auto-play video) opens first.
   // Clicking Sign in / Sign up transitions into the GitHub-style Split-Screen Auth Portal.
   if (!currentUser || !token) {
     if (unauthView === 'LANDING') {
       return (
         <PublicLandingPage
+          onLaunchSandbox={(personaId, targetRoute) => {
+            void switchPersona(personaId, targetRoute);
+          }}
           onOpenAuth={(mode, prefillEmail) => {
             setAuthInitialMode(mode);
             setAuthPrefillEmail(prefillEmail ?? '');

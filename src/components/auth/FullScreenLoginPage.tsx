@@ -681,6 +681,31 @@ export function FullScreenLoginPage({
             </p>
           </div>
 
+          {/* One-click sandbox: skip signup entirely */}
+          <div className="p-3.5 rounded-[10px] bg-[#f4f4f5] border border-[#171717]/[0.08] space-y-2.5">
+            <div className="text-xs font-medium text-[#171717]">
+              Instant sandbox workspace (no signup required)
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => void handleQuickSandbox('client_01')}
+                className="w-full min-h-[44px] px-3 rounded-[10px] bg-[#171717] hover:bg-[#262626] disabled:opacity-60 text-white text-xs font-medium text-center cursor-pointer"
+              >
+                Client · Elena Vance
+              </button>
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => void handleQuickSandbox('dev_01')}
+                className="w-full min-h-[44px] px-3 rounded-[10px] bg-white hover:bg-[#f4f4f5] disabled:opacity-60 border border-[#171717]/12 text-[#171717] text-xs font-medium text-center cursor-pointer"
+              >
+                Developer · Marcus Chen
+              </button>
+            </div>
+          </div>
+
           {/* Success Banner (after registering) */}
           {successMsg && (
             <div className="p-3.5 rounded-md bg-[#dafbe1] border border-[#4ac26b]/50 text-[#116329] text-xs font-medium leading-relaxed flex items-start gap-2">
@@ -748,7 +773,7 @@ export function FullScreenLoginPage({
                   setTouched((prev) => ({ ...prev, email: true }));
                 }}
                 placeholder="Email"
-                className={`w-full px-3 py-2 text-sm rounded-md border bg-white text-[#1f2328] placeholder:text-[#8c959f] focus:outline-none transition ${
+                className={`w-full min-w-0 px-3 py-2 text-base sm:text-sm rounded-md border bg-white text-[#1f2328] placeholder:text-[#8c959f] focus:outline-none transition ${
                   (touched.email || email.length > 0) && emailError
                     ? 'border-[#cf222e] focus:border-[#cf222e] focus:ring-2 focus:ring-[#cf222e]/20'
                     : 'border-[#d0d7de] focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20'
@@ -848,7 +873,7 @@ export function FullScreenLoginPage({
                   setTouched((prev) => ({ ...prev, password: true }));
                 }}
                 placeholder={authMode === 'FORGOT_PASSWORD' ? 'Enter new strong password' : 'Password'}
-                className={`w-full px-3 py-2 text-sm rounded-md border bg-white text-[#1f2328] placeholder:text-[#8c959f] focus:outline-none transition ${
+                className={`w-full min-w-0 px-3 py-2 text-base sm:text-sm rounded-md border bg-white text-[#1f2328] placeholder:text-[#8c959f] focus:outline-none transition ${
                   (touched.password || password.length > 0) && passwordError
                     ? 'border-[#cf222e] focus:border-[#cf222e] focus:ring-2 focus:ring-[#cf222e]/20'
                     : 'border-[#d0d7de] focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20'
@@ -898,7 +923,7 @@ export function FullScreenLoginPage({
                     setTouched((prev) => ({ ...prev, username: true }));
                   }}
                   placeholder="Username or Full Name"
-                  className={`w-full px-3 py-2 text-sm rounded-md border bg-white text-[#1f2328] placeholder:text-[#8c959f] focus:outline-none transition ${
+                  className={`w-full min-w-0 px-3 py-2 text-base sm:text-sm rounded-md border bg-white text-[#1f2328] placeholder:text-[#8c959f] focus:outline-none transition ${
                     (touched.username || username.length > 0) && nameError
                       ? 'border-[#cf222e] focus:border-[#cf222e] focus:ring-2 focus:ring-[#cf222e]/20'
                       : 'border-[#d0d7de] focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20'

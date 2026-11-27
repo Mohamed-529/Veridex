@@ -1,11 +1,47 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import path from 'path';
-import {defineConfig} from 'vite';
+import fs from 'node:fs';
+import path from 'node:path';
+import {defineConfig, type Plugin} from 'vite';
+
+const SPA_ROUTES = [
+  'onboarding',
+  'dashboard',
+  'marketplace',
+  'intelligence',
+  'ledger',
+  'timeline',
+  'reviews',
+  'trust',
+  'disputes',
+  'settings',
+  'profile',
+  'developers',
+  'docs',
+];
+
+function staticSpaRoutesPlugin(): Plugin {
+  return {
+    name: 'veridex-static-spa-routes',
+    closeBundle() {
+      const distDir = path.resolve(__dirname, 'dist');
+      const indexHtml = path.join(distDir, 'index.html');
+      if (!fs.existsSync(indexHtml)) return;
+      const html = fs.readFileSync(indexHtml, 'utf8');
+      fs.writeFileSync(path.join(distDir, '404.html'), html, 'utf8');
+      fs.writeFileSync(path.join(distDir, '_redirects'), '/* /index.html 200\n', 'utf8');
+      for (const route of SPA_ROUTES) {
+        const routeDir = path.join(distDir, route);
+        fs.mkdirSync(routeDir, { recursive: true });
+        fs.writeFileSync(path.join(routeDir, 'index.html'), html, 'utf8');
+      }
+    },
+  };
+}
 
 export default defineConfig(() => {
   return {
-    plugins: [react(), tailwindcss()],
+    plugins: [react(), tailwindcss(), staticSpaRoutesPlugin()],
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),
