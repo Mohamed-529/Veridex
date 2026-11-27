@@ -73,7 +73,8 @@ export class EvidenceService {
   public submitEvidence(
     actor: User,
     milestoneId: string,
-    rawPayload: unknown
+    rawPayload: unknown,
+    options?: { submittedAtOverride?: string }
   ): EvidenceSubmission {
     if (actor.role !== 'DEVELOPER') {
       throw new AppError(
@@ -176,7 +177,7 @@ export class EvidenceService {
       );
     }
 
-    const now = new Date().toISOString();
+    const now = options?.submittedAtOverride ?? new Date().toISOString();
 
     return this.db.withTransaction(() => {
       const attemptNumber = this.evidenceRepo.getNextAttemptNumber(milestone.id);
@@ -324,6 +325,13 @@ export class EvidenceService {
       ? { ...fixture.payload, ...overrideFields }
       : fixture.payload;
 
-    return this.submitEvidence(actor, milestoneId, payload);
+    // Seed milestone 1 deadline is 2026-11-10; the deterministic demo fixture is stamped
+    // just before it so the sandbox walkthrough is always on-time regardless of calendar date.
+    const onTimeStamp =
+      fixture.fixtureKey === 'SUCCESSFUL_SUBMISSION' && milestoneId === 'ms_seed_01'
+        ? { submittedAtOverride: '2026-11-09T14:00:00.000Z' }
+        : undefined;
+
+    return this.submitEvidence(actor, milestoneId, payload, onTimeStamp);
   }
 }

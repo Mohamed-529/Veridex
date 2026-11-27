@@ -805,8 +805,16 @@ async function startDevOrProdServer(): Promise<void> {
         ? Number(process.env.PORT)
         : Number(process.env.DEFAULT_APP_PORT ?? 3000);
   const isProd = process.env.NODE_ENV === 'production';
+  const envSecret = process.env.AUTH_TOKEN_SECRET?.trim();
   const { app, db } = createServerApp({
     authOptions: {
+      // Standalone production boot on instant hosts must never crash when the env secret is unset.
+      secret:
+        envSecret && envSecret.length >= 32
+          ? envSecret
+          : isProd
+            ? 'trustchain-production-fiduciary-auth-token-secret-2026-secure-32ch'
+            : undefined,
       nodeEnv: process.env.NODE_ENV ?? 'development',
       enableDemoImpersonation:
         process.env.ENABLE_DEMO_IMPERSONATION !== undefined

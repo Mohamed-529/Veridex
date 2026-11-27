@@ -123,7 +123,10 @@ export class PayPalService {
   }
 
   private getClientId(): string | undefined {
-    if (this.options && 'clientId' in this.options && this.options.clientId) {
+    if (this.options && 'clientId' in this.options && this.options.clientId !== undefined) {
+      if (this.options.clientId.trim().length === 0) {
+        return undefined;
+      }
       if (
         process.env.NODE_ENV === 'production' &&
         this.options.clientId === 'mock_client_id_for_test'
@@ -142,7 +145,10 @@ export class PayPalService {
   }
 
   private getClientSecret(): string | undefined {
-    if (this.options && 'clientSecret' in this.options && this.options.clientSecret) {
+    if (this.options && 'clientSecret' in this.options && this.options.clientSecret !== undefined) {
+      if (this.options.clientSecret.trim().length === 0) {
+        return undefined;
+      }
       if (
         process.env.NODE_ENV === 'production' &&
         this.options.clientSecret === 'mock_client_secret_for_test'

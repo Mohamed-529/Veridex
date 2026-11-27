@@ -97,8 +97,11 @@ export class AuthService {
     if (configuredSecret && configuredSecret.trim().length >= 32) {
       this.secret = configuredSecret;
     } else if (this.nodeEnv === 'production') {
-      // Reliable fallback for cloud platforms (Embarko instant hosting) before manual env keys are configured
-      this.secret = 'trustchain-production-fiduciary-auth-token-secret-2026-secure-32ch';
+      throw new AppError(
+        500,
+        'FATAL_INSECURE_AUTH_SECRET',
+        'Production environment requires AUTH_TOKEN_SECRET of at least 32 characters.'
+      );
     } else {
       // Ephemeral per-process random secret for local dev/test when AUTH_TOKEN_SECRET is unset.
       this.secret = crypto.randomBytes(32).toString('hex');
@@ -106,7 +109,7 @@ export class AuthService {
   }
 
   public isDemoModeAllowed(): boolean {
-    return this.enableDemoImpersonation;
+    return this.nodeEnv !== 'production' && this.enableDemoImpersonation;
   }
 
   public signClaims(claims: SessionTokenClaims): string {
