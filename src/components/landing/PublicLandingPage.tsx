@@ -31,6 +31,7 @@ export function PublicLandingPage({
 }: PublicLandingPageProps) {
   const [heroEmail, setHeroEmail] = useState('');
   const [taglineSettled, setTaglineSettled] = useState(false);
+  const [juryDemoOpen, setJuryDemoOpen] = useState(false);
   const videoSectionRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -44,9 +45,29 @@ export function PublicLandingPage({
     onOpenAuth('CREATE_ACCOUNT', heroEmail.trim());
   };
 
+  const handleOpenJuryDemo = () => {
+    setJuryDemoOpen(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const scrollToVideo = () => {
     videoSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
+
+  if (juryDemoOpen) {
+    return (
+      <ZeroLoginProofSandbox
+        onBack={() => {
+          setJuryDemoOpen(false);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+        onStartFullContract={() => {
+          setJuryDemoOpen(false);
+          onOpenAuth('CREATE_ACCOUNT');
+        }}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#fafafa] text-[#171717] flex flex-col selection:bg-[#16a34a] selection:text-white font-sans">
@@ -173,25 +194,36 @@ export function PublicLandingPage({
                 )}
               </p>
 
-              {/* Work Email Input + Start Escrow CTA Only */}
-              <form onSubmit={handleHeroSignUp} className="pt-1 max-w-lg">
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-                  <input
-                    type="email"
-                    value={heroEmail}
-                    onChange={(e) => setHeroEmail(e.target.value)}
-                    placeholder="Work email"
-                    aria-label="Work email"
-                    className="w-full min-w-0 sm:flex-1 min-h-[44px] h-11 px-3.5 rounded-[10px] bg-white border border-[#102A24]/18 text-base sm:text-sm text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:border-[#059669] shadow-2xs transition-colors"
-                  />
-                  <button
-                    type="submit"
-                    className="w-full sm:w-auto min-h-[44px] h-11 px-6 rounded-[10px] bg-[#059669] hover:bg-[#047857] text-white text-sm font-semibold text-center transition-colors whitespace-normal sm:whitespace-nowrap cursor-pointer shadow-[0_2px_6px_rgba(5,150,105,0.22)]"
-                  >
-                    Start Escrow
-                  </button>
-                </div>
-              </form>
+              {/* Work Email Input + Start Escrow CTA + Dedicated 45-Sec Jury Live Speed Demo Trigger */}
+              <div className="pt-1 max-w-lg space-y-3">
+                <form onSubmit={handleHeroSignUp}>
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                    <input
+                      type="email"
+                      value={heroEmail}
+                      onChange={(e) => setHeroEmail(e.target.value)}
+                      placeholder="Work email"
+                      aria-label="Work email"
+                      className="w-full min-w-0 sm:flex-1 min-h-[44px] h-11 px-3.5 rounded-[10px] bg-white border border-[#102A24]/18 text-base sm:text-sm text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:border-[#059669] shadow-2xs transition-colors"
+                    />
+                    <button
+                      type="submit"
+                      className="w-full sm:w-auto min-h-[44px] h-11 px-6 rounded-[10px] bg-[#059669] hover:bg-[#047857] text-white text-sm font-semibold text-center transition-colors whitespace-normal sm:whitespace-nowrap cursor-pointer shadow-[0_2px_6px_rgba(5,150,105,0.22)]"
+                    >
+                      Start Escrow
+                    </button>
+                  </div>
+                </form>
+
+                <button
+                  type="button"
+                  data-testid="launch-jury-speed-demo-btn"
+                  onClick={handleOpenJuryDemo}
+                  className="w-full min-h-[44px] px-4 py-2.5 rounded-[10px] bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs sm:text-sm font-semibold text-center transition-colors whitespace-normal sm:whitespace-nowrap cursor-pointer shadow-sm border border-[#059669]/35"
+                >
+                  ⚡ 45-Sec Jury Live Test (Verify Code &amp; Print Payout Receipt)
+                </button>
+              </div>
             </div>
 
             {/* RIGHT COLUMN (Cols 7-12) & COMPACT MOBILE HERO SHOWCASE: Interactive 3D Verification Node Mesh */}
@@ -201,11 +233,6 @@ export function PublicLandingPage({
           </div>
         </div>
       </section>
-
-      {/* SECTION 1.5: ZERO-LOGIN LIVE PROOF SANDBOX (Real GitHub Repo Audit + Live ₹1 Veridex Vault QR & Thermal Receipt) */}
-      <ZeroLoginProofSandbox
-        onStartFullContract={() => onOpenAuth('CREATE_ACCOUNT')}
-      />
 
       {/* SECTION 2: 4-STEP PROTOCOL & 30-SECOND INTERACTIVE PIPELINE */}
       <section

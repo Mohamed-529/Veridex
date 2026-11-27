@@ -10,9 +10,9 @@ interface SettlementReceiptPrinterProps {
   orderId?: string | null;
   authId?: string | null;
   captureId?: string | null;
-  utrNumber?: string;
-  holdUtr?: string;
-  releaseUtr?: string;
+  utrNumber?: string | null;
+  holdUtr?: string | null;
+  releaseUtr?: string | null;
   vaultUpiId?: string;
   paymentState: string;
   isSettled: boolean;
@@ -90,6 +90,7 @@ export function SettlementReceiptPrinter({
           {onTogglePrivacyBlur && (
             <button
               type="button"
+              data-testid="receipt-blur-video-toggle"
               onClick={onTogglePrivacyBlur}
               className="px-2.5 py-1 rounded-[6px] bg-[#232325] hover:bg-[#2e2e32] border border-white/[0.08] text-xs font-mono text-[#ededed] transition-colors cursor-pointer"
               title="Toggle blur on sensitive UPI, Bank Account & IFSC digits for video recording"

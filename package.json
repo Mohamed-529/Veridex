@@ -10,13 +10,14 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "node --test src/server/__tests__/upi_escrow_onboarding.test.ts src/server/__tests__/mobile_otp_password_reset.test.ts src/server/__tests__/phase1.test.ts src/server/__tests__/phase2.test.ts src/server/__tests__/phase3.test.ts src/server/__tests__/phase4.test.ts src/server/__tests__/phase5.test.ts src/server/__tests__/phase6.test.ts src/server/__tests__/phase7.test.ts src/server/__tests__/phase8_foundation.test.ts src/server/__tests__/phase8_integration.test.ts src/server/__tests__/phase9_agent_integration.test.ts src/server/__tests__/audit_replay.test.ts src/server/__tests__/evidence_passport.test.ts src/server/__tests__/dispute_evidence_pack.test.ts src/server/__tests__/paypal_lifecycle.test.ts src/server/__tests__/ag_grid_intelligence.test.ts src/server/__tests__/bryntum_schedule_intelligence.test.ts src/server/__tests__/cinematic_frontend.test.ts src/server/__tests__/paypal_application_path_remediation.test.ts src/server/__tests__/paypal_webhook_live_verification.test.ts src/server/__tests__/prompt7_hardening.test.ts src/server/__tests__/prompt8_e2e_acceptance.test.ts src/server/__tests__/prompt8_failure_recovery.test.ts src/server/__tests__/apimatic_contract_excellence.test.ts src/server/__tests__/sponsor_excellence_forensic.test.ts src/server/__tests__/gemini_live_and_adversarial.test.ts src/server/__tests__/paypal_mock_credential_security.test.ts src/server/__tests__/e2e_flipkart_scenario.test.ts src/server/__tests__/embarko_work400_readiness.test.ts --test-concurrency=1"
+    "test": "node --test src/server/__tests__/veridex_escrow_vault_utr.test.ts src/server/__tests__/upi_escrow_onboarding.test.ts src/server/__tests__/mobile_otp_password_reset.test.ts src/server/__tests__/phase1.test.ts src/server/__tests__/phase2.test.ts src/server/__tests__/phase3.test.ts src/server/__tests__/phase4.test.ts src/server/__tests__/phase5.test.ts src/server/__tests__/phase6.test.ts src/server/__tests__/phase7.test.ts src/server/__tests__/phase8_foundation.test.ts src/server/__tests__/phase8_integration.test.ts src/server/__tests__/phase9_agent_integration.test.ts src/server/__tests__/audit_replay.test.ts src/server/__tests__/evidence_passport.test.ts src/server/__tests__/dispute_evidence_pack.test.ts src/server/__tests__/paypal_lifecycle.test.ts src/server/__tests__/ag_grid_intelligence.test.ts src/server/__tests__/bryntum_schedule_intelligence.test.ts src/server/__tests__/cinematic_frontend.test.ts src/server/__tests__/paypal_application_path_remediation.test.ts src/server/__tests__/paypal_webhook_live_verification.test.ts src/server/__tests__/prompt7_hardening.test.ts src/server/__tests__/prompt8_e2e_acceptance.test.ts src/server/__tests__/prompt8_failure_recovery.test.ts src/server/__tests__/apimatic_contract_excellence.test.ts src/server/__tests__/sponsor_excellence_forensic.test.ts src/server/__tests__/gemini_live_and_adversarial.test.ts src/server/__tests__/paypal_mock_credential_security.test.ts src/server/__tests__/e2e_flipkart_scenario.test.ts src/server/__tests__/embarko_work400_readiness.test.ts --test-concurrency=1"
   },
   "dependencies": {
     "@bryntum/gantt": "npm:@bryntum/gantt-trial@^7.3.8",
     "@bryntum/gantt-react": "^7.3.8",
     "@google/genai": "^2.4.0",
     "@tailwindcss/vite": "^4.3.3",
+    "@types/qrcode": "^1.5.6",
     "@vitejs/plugin-react": "^6.1.1",
     "ag-grid-community": "^36.3.0",
     "ag-grid-react": "^36.3.0",
@@ -24,6 +25,7 @@
     "express": "^4.21.2",
     "lucide-react": "^0.546.0",
     "motion": "^12.23.24",
+    "qrcode": "^1.5.4",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
     "vite": "^8.3.0"

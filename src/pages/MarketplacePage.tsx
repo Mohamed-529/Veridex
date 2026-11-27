@@ -24,6 +24,11 @@ import {
   validateMeaningfulText,
   type MilestoneDeliveryMode,
 } from '../utils/inputValidation.ts';
+import { UpiEscrowVaultModal } from '../components/payments/UpiEscrowVaultModal.tsx';
+import {
+  VERIDEX_ESCROW_VAULT_NAME,
+  VERIDEX_ESCROW_VAULT_UPI,
+} from '../utils/escrowVault.ts';
 
 interface DeveloperProfile {
   id: string;
@@ -186,7 +191,8 @@ export function MarketplacePage({
   onFreezeEscrowHold?: (
     contractId?: string,
     milestoneId?: string,
-    overrideAmountCents?: number
+    overrideAmountCents?: number,
+    options?: { holdUtr?: string; simulated?: boolean }
   ) => Promise<PayPalTransactionRecord | null>;
   onRefreshData?: () => void;
 }) {
@@ -238,6 +244,8 @@ export function MarketplacePage({
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [escrowFreezing, setEscrowFreezing] = useState(false);
   const [frozenEscrowTx, setFrozenEscrowTx] = useState<PayPalTransactionRecord | null>(null);
+  const [frozenHoldUtr, setFrozenHoldUtr] = useState<string | null>(null);
+  const [holdVaultModalAmountCents, setHoldVaultModalAmountCents] = useState<number | null>(null);
   const [confirmedContractInfo, setConfirmedContractInfo] = useState<{
     id: string;
     firstMilestoneId: string;
@@ -666,20 +674,23 @@ export function MarketplacePage({
     }
   };
 
-  const handleImmediateEscrowFreeze = async (oneRupeeMode = false) => {
-    if (!confirmedContractInfo || !onFreezeEscrowHold) return;
+  const handleConfirmVaultHoldUtr = async (payload: {
+    utr: string;
+    simulated: boolean;
+  }) => {
+    if (!confirmedContractInfo || !onFreezeEscrowHold || holdVaultModalAmountCents === null) return;
     setEscrowFreezing(true);
     try {
-      const amountToFreeze = oneRupeeMode
-        ? 100
-        : confirmedContractInfo.firstMilestoneAmountCents;
       const tx = await onFreezeEscrowHold(
         confirmedContractInfo.id,
         confirmedContractInfo.firstMilestoneId,
-        amountToFreeze
+        holdVaultModalAmountCents,
+        { holdUtr: payload.utr, simulated: payload.simulated }
       );
       if (tx) {
         setFrozenEscrowTx(tx);
+        setFrozenHoldUtr(payload.utr);
+        setHoldVaultModalAmountCents(null);
       }
     } finally {
       setEscrowFreezing(false);
@@ -821,38 +832,40 @@ export function MarketplacePage({
                   </div>
                 </div>
 
-                {/* IMMEDIATE ESCROW HOLD FREEZE PANEL (Order Created + Hold Authorized, payment_capture: 0) */}
+                {/* IMMEDIATE ESCROW HOLD FREEZE PANEL (Fixed Veridex Escrow Vault UPI QR + 12-Digit Hold UTR) */}
                 {isEscrowFrozen ? (
                   <div className="p-4 sm:p-5 rounded-2xl bg-[#0f0f10] text-[#ededed] border border-white/[0.08] space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <span className="w-2.5 h-2.5 rounded-full bg-[#4cc38a]" />
                         <span className="text-sm font-semibold text-[#ededed]">
-                          Escrow Funds Frozen — Order Created &amp; Hold Authorized
+                          ESCROW FROZEN (HELD IN VERIDEX VAULT)
                         </span>
                       </div>
                       <span className="px-2.5 py-0.5 rounded-[6px] bg-[#4cc38a]/20 text-[#4cc38a] border border-[#4cc38a]/30 text-xs font-mono font-semibold">
-                        AUTHORIZED · payment_capture: 0
+                        ₹{((frozenEscrowTx?.authorizedAmountCents ?? confirmedContractInfo.firstMilestoneAmountCents) / 100).toLocaleString('en-IN')} HELD IN VAULT
                       </span>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 font-mono text-xs">
                       <div className="p-2.5 rounded-[8px] bg-[#19191b] border border-white/[0.08]">
-                        <span className="text-[#85858b] block">Frozen Amount</span>
-                        <span className="text-[#4cc38a] font-semibold">
-                          ₹{((frozenEscrowTx?.authorizedAmountCents ?? confirmedContractInfo.firstMilestoneAmountCents) / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        <span className="text-[#85858b] block">Veridex Escrow Vault</span>
+                        <span className="text-[#4cc38a] font-semibold break-all block">
+                          {VERIDEX_ESCROW_VAULT_UPI}
+                        </span>
+                      </div>
+                      <div className="p-2.5 rounded-[8px] bg-[#19191b] border border-white/[0.08]">
+                        <span className="text-[#85858b] block">Verified Hold UTR</span>
+                        <span className="text-white font-bold truncate block">
+                          {frozenHoldUtr || frozenEscrowTx?.paypalAuthorizationId}
                         </span>
                       </div>
                       <div className="p-2.5 rounded-[8px] bg-[#19191b] border border-white/[0.08]">
                         <span className="text-[#85858b] block">Order ID</span>
                         <span className="truncate block">{frozenEscrowTx?.paypalOrderId}</span>
                       </div>
-                      <div className="p-2.5 rounded-[8px] bg-[#19191b] border border-white/[0.08]">
-                        <span className="text-[#85858b] block">29-Day Auth Hold ID</span>
-                        <span className="truncate block">{frozenEscrowTx?.paypalAuthorizationId}</span>
-                      </div>
                     </div>
                     <p className="text-xs text-[#a1a1a6]">
-                      Funds stay safely locked in your non-custodial bank hold until Stage 2 AI Deep Code Verification passes and you approve release in Stage 3.
+                      Funds stay safely locked in <strong className="text-white">{VERIDEX_ESCROW_VAULT_NAME} ({VERIDEX_ESCROW_VAULT_UPI})</strong> until Stage 2 Deep AI Code Verification passes and you authorize Client-Controlled Release in Stage 4.
                     </p>
                   </div>
                 ) : (
@@ -861,17 +874,17 @@ export function MarketplacePage({
                       <div className="space-y-1 min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="px-2.5 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-mono font-semibold">
-                            ACTION REQUIRED BEFORE STAGE 1
+                            MANDATORY STEP 1 · FREEZE INTO VERIDEX VAULT
                           </span>
-                          <span className="text-xs font-mono text-[#059669]">
-                            UPI / Razorpay · payment_capture: 0
+                          <span className="text-xs font-mono text-[#059669] font-semibold break-all">
+                            🔒 {VERIDEX_ESCROW_VAULT_UPI}
                           </span>
                         </div>
                         <h3 className="text-base font-bold text-[#0F172A]">
-                          Freeze Milestone 1 Escrow Hold (₹{ms1Inr.toLocaleString('en-IN')}) Now
+                          Freeze ₹{ms1Inr.toLocaleString('en-IN')} into {VERIDEX_ESCROW_VAULT_NAME}
                         </h3>
                         <p className="text-xs text-[#334155] leading-relaxed">
-                          Lock funds immediately via Order Created + 29-Day Authorization Hold (<code className="font-mono">payment_capture: 0</code>) before {confirmedContractInfo.developerName} submits code in Stage 1. Money is never released until AI verification passes and you explicitly approve payout.
+                          Scan the live Veridex Escrow Vault UPI QR (<code className="font-mono font-semibold">{VERIDEX_ESCROW_VAULT_UPI}</code>) or open GPay / PhonePe / Paytm, then verify your 12-digit Hold UTR to lock funds before {confirmedContractInfo.developerName} submits code.
                         </p>
                       </div>
                     </div>
@@ -879,26 +892,44 @@ export function MarketplacePage({
                     <div className="flex flex-wrap items-center gap-2.5">
                       <button
                         type="button"
+                        data-testid="marketplace-open-hold-modal-btn"
                         disabled={escrowFreezing}
-                        onClick={() => void handleImmediateEscrowFreeze(false)}
+                        onClick={() =>
+                          setHoldVaultModalAmountCents(
+                            confirmedContractInfo.firstMilestoneAmountCents
+                          )
+                        }
                         className="w-full sm:w-auto px-5 py-2.5 min-h-[44px] rounded-full bg-[#059669] hover:bg-[#047857] disabled:opacity-50 text-white text-xs font-bold shadow-sm transition text-center cursor-pointer"
                       >
                         {escrowFreezing
                           ? 'Freezing Escrow Hold...'
-                          : `🔒 Freeze ₹${ms1Inr.toLocaleString('en-IN')} in Escrow Now (Order + Auth Hold)`}
+                          : `🔒 Freeze ₹${ms1Inr.toLocaleString('en-IN')} into Veridex Vault (UPI QR + Hold UTR)`}
                       </button>
                       <button
                         type="button"
+                        data-testid="marketplace-open-1inr-hold-modal-btn"
                         disabled={escrowFreezing}
-                        onClick={() => void handleImmediateEscrowFreeze(true)}
+                        onClick={() => setHoldVaultModalAmountCents(100)}
                         className="w-full sm:w-auto px-4 py-2.5 min-h-[44px] rounded-full bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#059669]/35 text-[#059669] text-xs font-semibold transition text-center cursor-pointer"
-                        title="Test live UPI/Razorpay authorization hold with ₹1 (100 paise)"
+                        title="Open Veridex Escrow Vault UPI QR modal for ₹1.00 live hold"
                       >
-                        ⚡ Freeze ₹1.00 Live Hold Test
+                        ⚡ Freeze ₹1.00 Live Vault Hold
                       </button>
                     </div>
                   </div>
                 )}
+
+                <UpiEscrowVaultModal
+                  isOpen={holdVaultModalAmountCents !== null}
+                  mode="HOLD"
+                  amountCents={holdVaultModalAmountCents ?? confirmedContractInfo.firstMilestoneAmountCents}
+                  milestoneTitle={confirmedContractInfo.title}
+                  developerName={confirmedContractInfo.developerName}
+                  developerUpiId={assignedDevProfile?.upiId}
+                  submitting={escrowFreezing}
+                  onClose={() => setHoldVaultModalAmountCents(null)}
+                  onConfirm={handleConfirmVaultHoldUtr}
+                />
 
                 <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
                   <button

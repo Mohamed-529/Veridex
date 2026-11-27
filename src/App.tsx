@@ -19,6 +19,11 @@ import type {
   EvidenceSubmission,
   HumanReviewDecision,
 } from './types/domain.ts';
+import {
+  VERIDEX_ESCROW_VAULT_NAME,
+  VERIDEX_ESCROW_VAULT_UPI,
+  validateUtrNumber,
+} from './utils/escrowVault.ts';
 
 function buildDefaultReviewDetails(milestoneId = 'ms_seed_01', contractId = 'contract_seed_01'): MilestoneReviewDetails {
   return {
@@ -1925,12 +1930,21 @@ function AppContent() {
   const handleFreezeEscrowHold = async (
     targetContractId?: string,
     targetMilestoneId?: string,
-    overrideAmountCents?: number
+    overrideAmountCents?: number,
+    options?: { holdUtr?: string; simulated?: boolean }
   ): Promise<PayPalTransactionRecord | null> => {
     if (!token) return null;
     const cId = targetContractId || selectedContractId;
     const msId = targetMilestoneId || selectedMilestoneId;
     if (!cId || !msId) return null;
+
+    if (options?.holdUtr !== undefined) {
+      const utrErr = validateUtrNumber(options.holdUtr);
+      if (utrErr) {
+        setStatusBanner({ type: 'error', message: `Hold UTR verification failed: ${utrErr}` });
+        return null;
+      }
+    }
 
     setLoading(true);
     const gatewayCfg = getEscrowGatewayConfig();
@@ -1944,6 +1958,7 @@ function AppContent() {
       targetContract?.totalBudgetCents ??
       100;
     const nowIso = new Date().toISOString();
+    const verifiedHoldUtr = options?.holdUtr?.trim() || undefined;
     let finalTx: PayPalTransactionRecord | null = null;
 
     // 1. Try FastAPI Escrow Order + Authorize (payment_capture: 0)
@@ -1993,23 +2008,49 @@ function AppContent() {
         milestoneId: msId,
         approvalId: 'pre_work_escrow_hold',
         paypalOrderId: `ORD-VERIDEX-INR-${code}`,
-        paypalAuthorizationId: `AUTH-HOLD-INR-${code}`,
+        paypalAuthorizationId: verifiedHoldUtr
+          ? `UTR-HOLD-${verifiedHoldUtr}`
+          : `AUTH-HOLD-INR-${code}`,
         paypalCaptureId: null,
         idempotencyKey: `idem_freeze_${Date.now()}`,
         status: 'AUTHORIZED' as any,
         executionMode: 'PAYPAL_SANDBOX',
-        nonEscrowDisclosure:
-          'Veridex UPI / Razorpay non-custodial authorization hold (payment_capture: 0). Frozen prior to Stage 1 delivery.',
+        nonEscrowDisclosure: `${VERIDEX_ESCROW_VAULT_NAME} (${VERIDEX_ESCROW_VAULT_UPI}) UPI Escrow Hold verified before Stage 1 delivery.`,
         authExpiresAt: new Date(Date.now() + 29 * 24 * 3600 * 1000).toISOString(),
         authorizedAmountCents: holdAmountCents,
         capturedAmountCents: 0,
         currency: 'INR' as any,
-        rawPaypalResponse: { payment_capture: 0, flow: 'PRE_WORK_ESCROW_FREEZE' },
+        rawPaypalResponse: {
+          payment_capture: 0,
+          flow: 'VERIDEX_VAULT_UPI_HOLD',
+          escrowVaultUpi: VERIDEX_ESCROW_VAULT_UPI,
+          escrowVaultName: VERIDEX_ESCROW_VAULT_NAME,
+          holdUtr: verifiedHoldUtr ?? null,
+          simulated: Boolean(options?.simulated),
+        },
         updatedAt: nowIso,
+      };
+    } else if (verifiedHoldUtr) {
+      finalTx = {
+        ...finalTx,
+        paypalAuthorizationId: finalTx.paypalAuthorizationId || `UTR-HOLD-${verifiedHoldUtr}`,
+        rawPaypalResponse: {
+          ...(typeof finalTx.rawPaypalResponse === 'object' && finalTx.rawPaypalResponse
+            ? (finalTx.rawPaypalResponse as Record<string, unknown>)
+            : {}),
+          escrowVaultUpi: VERIDEX_ESCROW_VAULT_UPI,
+          escrowVaultName: VERIDEX_ESCROW_VAULT_NAME,
+          holdUtr: verifiedHoldUtr,
+          simulated: Boolean(options?.simulated),
+        },
       };
     }
 
-    patchLocalMilestoneState(cId, msId, { paypalTx: finalTx });
+    patchLocalMilestoneState(cId, msId, {
+      paypalTx: finalTx,
+      escrowVaultUpi: VERIDEX_ESCROW_VAULT_UPI,
+      ...(verifiedHoldUtr ? { holdUtr: verifiedHoldUtr } : {}),
+    });
 
     if (msId === selectedMilestoneId) {
       setPaypalTransactions((prev) => [finalTx!, ...prev.filter((t) => t.id !== finalTx!.id)]);
@@ -2040,17 +2081,29 @@ function AppContent() {
 
     setStatusBanner({
       type: 'success',
-      message: `✓ Escrow Hold Frozen: ₹${(holdAmountCents / 100).toLocaleString('en-IN', {
+      message: `✓ ESCROW FROZEN (HELD IN VERIDEX VAULT): ₹${(holdAmountCents / 100).toLocaleString('en-IN', {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
-      })} INR locked (Order Created + Hold Authorized · payment_capture: 0). Developer can now safely begin Stage 1 delivery.`,
+      })} INR locked in ${VERIDEX_ESCROW_VAULT_UPI}${
+        verifiedHoldUtr ? ` · Hold UTR: ${verifiedHoldUtr}` : ''
+      }. Developer can now safely submit code.`,
     });
     setLoading(false);
     return finalTx;
   };
 
-  const handlePayPalAction = async (step: 'order' | 'authorize' | 'capture') => {
+  const handlePayPalAction = async (
+    step: 'order' | 'authorize' | 'capture',
+    options?: { releaseUtr?: string; destinationUpi?: string; simulated?: boolean }
+  ) => {
     if (!token) return;
+    if (step === 'capture' && options?.releaseUtr !== undefined) {
+      const utrErr = validateUtrNumber(options.releaseUtr);
+      if (utrErr) {
+        setStatusBanner({ type: 'error', message: `Release UTR verification failed: ${utrErr}` });
+        return;
+      }
+    }
     setLoading(true);
     const gatewayCfg = getEscrowGatewayConfig();
     const persistedMsState = getLocalMilestoneState(selectedContractId, selectedMilestoneId);
@@ -2204,21 +2257,39 @@ function AppContent() {
         step !== 'order'
           ? prevTx?.paypalAuthorizationId ?? `AUTH-HOLD-${activeCurrency}-${Date.now().toString(36).toUpperCase()}`
           : null,
-      paypalCaptureId: step === 'capture' ? `CAP-SETTLED-${activeCurrency}-${Date.now().toString(36).toUpperCase()}` : null,
+      paypalCaptureId:
+        step === 'capture'
+          ? options?.releaseUtr
+            ? `UTR-REL-${options.releaseUtr.trim()}`
+            : `CAP-SETTLED-${activeCurrency}-${Date.now().toString(36).toUpperCase()}`
+          : null,
       idempotencyKey: `idem_${Date.now()}`,
       status: nextStatus as any,
       executionMode: 'PAYPAL_SANDBOX',
-      nonEscrowDisclosure: 'Veridex non-custodial authorization hold (payment_capture: 0 / AUTHORIZE).',
+      nonEscrowDisclosure: `${VERIDEX_ESCROW_VAULT_NAME} (${VERIDEX_ESCROW_VAULT_UPI}) UPI Escrow settlement.`,
       authExpiresAt: new Date(Date.now() + 29 * 24 * 3600 * 1000).toISOString(),
       authorizedAmountCents: prevTx?.authorizedAmountCents || realAgreedCents,
       capturedAmountCents: step === 'capture' ? realApprovedCents : 0,
       currency: activeCurrency as 'USD',
-      rawPaypalResponse: { payment_capture: step === 'capture' ? 1 : 0 },
+      rawPaypalResponse: {
+        payment_capture: step === 'capture' ? 1 : 0,
+        escrowVaultUpi: VERIDEX_ESCROW_VAULT_UPI,
+        holdUtr: persistedMsState?.holdUtr ?? null,
+        releaseUtr: options?.releaseUtr?.trim() ?? null,
+        destinationDeveloperUpi: options?.destinationUpi || bilateralForTx.developerUpiId || null,
+        simulated: Boolean(options?.simulated),
+      },
       updatedAt: nowIso,
     };
 
+    const resolvedDestUpi = options?.destinationUpi || bilateralForTx.developerUpiId || undefined;
+    const verifiedReleaseUtr = options?.releaseUtr?.trim() || undefined;
+
     patchLocalMilestoneState(selectedContractId, selectedMilestoneId, {
       paypalTx: newTx,
+      escrowVaultUpi: VERIDEX_ESCROW_VAULT_UPI,
+      ...(resolvedDestUpi ? { destinationDeveloperUpi: resolvedDestUpi } : {}),
+      ...(step === 'capture' && verifiedReleaseUtr ? { releaseUtr: verifiedReleaseUtr } : {}),
       ...(step === 'capture' ? { settledAtIso: nowIso } : {}),
     });
     if (step === 'capture') {
@@ -2262,33 +2333,38 @@ function AppContent() {
       type: 'success',
       message:
         step === 'capture'
-          ? `✓ Escrow CAPTURE Succeeded: ₹${(realApprovedCents / 100).toLocaleString('en-IN', {
+          ? `✓ SETTLED: ₹${(realApprovedCents / 100).toLocaleString('en-IN', {
               minimumFractionDigits: 2,
               maximumFractionDigits: 2,
-            })} INR released${destUpiSuffix} · Source Code Unlocked · 45-Day Support Activated!`
+            })} INR released from ${VERIDEX_ESCROW_VAULT_UPI}${
+              resolvedDestUpi ? ` to ${resolvedDestUpi}` : destUpiSuffix
+            }${verifiedReleaseUtr ? ` (Release UTR: ${verifiedReleaseUtr})` : ''} · Source Code Unlocked · 45-Day Support Activated!`
           : `✓ Escrow ${step.toUpperCase()} Hold Succeeded (₹${(realApprovedCents / 100).toLocaleString('en-IN', {
               minimumFractionDigits: 2,
               maximumFractionDigits: 2,
-            })} INR frozen with payment_capture: 0).`,
+            })} INR frozen in ${VERIDEX_ESCROW_VAULT_UPI}).`,
     });
     setLoading(false);
   };
 
   /**
-   * One-Click Human Fiduciary Approve + Release Frozen Escrow Hold directly to Developer UPI / Bank.
+   * Human Fiduciary Approve + Client-Controlled Release from Fixed Veridex Escrow Vault to Developer UPI.
    * Only callable by the Client after Stage 2 Deep Code AI Verification passes.
    */
-  const handleApproveAndReleaseToUpi = async (customJustification?: string) => {
+  const handleApproveAndReleaseToUpi = async (
+    customJustification?: string,
+    releaseOptions?: { releaseUtr?: string; destinationUpi?: string; simulated?: boolean }
+  ) => {
     if (!token) return;
     const finalNote =
       customJustification?.trim() ||
       justification.trim() ||
-      'AI deep source code verification passed; Client approves milestone and releases frozen escrow hold directly to Developer UPI.';
+      'AI deep source code verification passed; Client approves milestone and releases frozen escrow hold to Developer UPI.';
     if (customJustification && customJustification.trim()) {
       setJustification(customJustification.trim());
     }
     await handleReviewAction('approve', finalNote);
-    await handlePayPalAction('capture');
+    await handlePayPalAction('capture', releaseOptions);
   };
 
   const handlePayPalReconcile = async () => {

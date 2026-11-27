@@ -104,6 +104,10 @@ export interface StoredMilestoneWorkflow {
   deepCodeReport?: DeepCodeInspectionReport;
   approval?: HumanApprovalRecord;
   paypalTx?: PayPalTransactionRecord;
+  holdUtr?: string;
+  releaseUtr?: string;
+  escrowVaultUpi?: string;
+  destinationDeveloperUpi?: string;
   deliveryMode?: MilestoneDeliveryMode;
   liveEmbarkoUrl?: string;
   settledAtIso?: string;
