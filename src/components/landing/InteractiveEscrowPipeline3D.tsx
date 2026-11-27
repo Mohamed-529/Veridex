@@ -743,7 +743,8 @@ export function InteractiveEscrowPipeline3D() {
         const el = labelRefs.current[idx];
         if (!el) return;
         const anchor = proj({ x: node.x, y: -0.92, z: 0.25 });
-        const clampedX = Math.max(54, Math.min(width - 54, anchor.x));
+        const padX = isCompact ? 38 : 54;
+        const clampedX = Math.max(padX, Math.min(width - padX, anchor.x));
         const clampedY = Math.max(36, Math.min(height - 32, anchor.y + 8));
         el.style.transform = `translate3d(${clampedX}px, ${clampedY}px, 0) translate(-50%, 0)`;
       });
@@ -944,14 +945,14 @@ export function InteractiveEscrowPipeline3D() {
             }}
             type="button"
             onClick={() => handleSelectStage(idx)}
-            className={`absolute top-0 left-0 z-10 px-2 py-1 rounded-lg text-center leading-tight transition-colors cursor-pointer will-change-transform ${
+            className={`absolute top-0 left-0 px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-lg text-center leading-tight transition-colors cursor-pointer will-change-transform ${
               isActive
-                ? 'text-[#065F46] font-semibold bg-emerald-50/90 border border-emerald-300/70 shadow-2xs'
-                : 'text-[#0F172A] font-medium hover:text-[#059669] bg-white/70 border border-transparent'
+                ? 'z-20 text-[#065F46] font-semibold bg-emerald-50/95 border border-emerald-300/70 shadow-2xs'
+                : 'z-10 text-[#0F172A] font-medium hover:text-[#059669] bg-white/75 border border-transparent'
             }`}
           >
-            <span className="block text-[11px] sm:text-xs whitespace-nowrap">{node.line1}</span>
-            <span className="block text-[11px] sm:text-xs whitespace-nowrap">{node.line2}</span>
+            <span className="block text-[9.5px] sm:text-xs whitespace-nowrap">{node.line1}</span>
+            <span className="block text-[9.5px] sm:text-xs whitespace-nowrap">{node.line2}</span>
           </button>
         );
       })}
