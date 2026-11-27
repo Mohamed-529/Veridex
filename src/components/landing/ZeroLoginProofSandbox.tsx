@@ -233,14 +233,14 @@ export function ZeroLoginProofSandbox({
               <span className="text-[11px] font-medium text-[#475569] block">
                 Tap a preset repository or paste any public GitHub repository URL:
               </span>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2">
                 <button
                   type="button"
                   data-testid="sandbox-chip-valid"
                   onClick={() =>
                     void runLiveRepoAudit('https://github.com/Mohamed-529/TrustChain')
                   }
-                  className="w-full sm:w-auto min-h-[40px] px-3 py-1.5 rounded-lg bg-[#ECFDF5] hover:bg-[#D1FAE5] border border-[#059669]/30 text-[#065F46] text-xs font-mono font-semibold text-left sm:text-center transition cursor-pointer"
+                  className="w-full sm:w-auto min-w-0 max-w-full min-h-[44px] px-3 py-2 rounded-lg bg-[#ECFDF5] hover:bg-[#D1FAE5] border border-[#059669]/30 text-[#065F46] text-xs font-mono font-semibold text-left sm:text-center whitespace-normal break-words transition cursor-pointer"
                 >
                   ✓ Mohamed-529/TrustChain (Valid Match)
                 </button>
@@ -250,9 +250,9 @@ export function ZeroLoginProofSandbox({
                   onClick={() =>
                     void runLiveRepoAudit('https://github.com/octocat/Hello-World')
                   }
-                  className="w-full sm:w-auto min-h-[40px] px-3 py-1.5 rounded-lg bg-[#FEF2F2] hover:bg-[#FEE2E2] border border-rose-300 text-rose-800 text-xs font-mono font-semibold text-left sm:text-center transition cursor-pointer"
+                  className="w-full sm:w-auto min-w-0 max-w-full min-h-[44px] px-3 py-2 rounded-lg bg-[#FEF2F2] hover:bg-[#FEE2E2] border border-rose-300 text-rose-800 text-xs font-mono font-semibold text-left sm:text-center whitespace-normal break-words transition cursor-pointer"
                 >
-                  ✗ octocat/Hello-World (Scope Mismatch Test)
+                  ✗ octocat/Hello-World (Mismatch Test)
                 </button>
               </div>
             </div>
