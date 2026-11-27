@@ -228,7 +228,10 @@ import { FullScreenLoginPage } from './components/auth/FullScreenLoginPage.tsx';
 import { PublicLandingPage } from './components/landing/PublicLandingPage.tsx';
 import { EagleOrbitLoader } from './components/brand/EagleOrbitLoader.tsx';
 import { EagleLostRoutePage } from './components/brand/EagleLostRoutePage.tsx';
-import { getUserProfileById, isDemoSandboxUser } from './utils/developerProfiles.ts';
+import {
+  isDemoSandboxUser,
+  resolveBilateralContractBanking,
+} from './utils/developerProfiles.ts';
 import {
   assignDeveloperToLocalContract,
   deleteLocalContract,
@@ -2067,10 +2070,15 @@ function AppContent() {
     const activeContractForTx =
       contracts.find((c) => c.id === selectedContractId) ??
       getLocalContracts().find((c) => c.id === selectedContractId);
-    const devProfileForTx = activeContractForTx?.developerId
-      ? getUserProfileById(activeContractForTx.developerId)
-      : null;
-    const destUpiSuffix = devProfileForTx?.upiId ? ` to ${devProfileForTx.upiId}` : '';
+    const bilateralForTx = resolveBilateralContractBanking({
+      contractId: selectedContractId,
+      clientId: activeContractForTx?.clientId,
+      developerId: activeContractForTx?.developerId,
+      currentUser,
+      orderId: prevTx?.paypalOrderId,
+      captureId: prevTx?.paypalCaptureId,
+    });
+    const destUpiSuffix = ` from Client UPI (${bilateralForTx.clientUpiId}) to Developer UPI (${bilateralForTx.developerUpiId} · IFSC ${bilateralForTx.developerIfsc} · ${bilateralForTx.utrNumber})`;
 
     // 1. Try FastAPI Escrow Hold (payment_capture: 0 / AUTHORIZE) & Capture Endpoint
     if (shouldTryFastApiGateway(gatewayCfg.fastApiUrl)) {

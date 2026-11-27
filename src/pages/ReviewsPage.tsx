@@ -3,7 +3,10 @@ import { useNavigate } from '../router/Router.tsx';
 import { AiDecisionInspectorModal } from '../components/dashboard/AiDecisionInspectorModal.tsx';
 import { DeliveryFileTree } from '../components/reviews/DeliveryFileTree.tsx';
 import { SettlementReceiptPrinter } from '../components/reviews/SettlementReceiptPrinter.tsx';
-import { getUserProfileById, isDemoSandboxUser } from '../utils/developerProfiles.ts';
+import {
+  isDemoSandboxUser,
+  resolveBilateralContractBanking,
+} from '../utils/developerProfiles.ts';
 import {
   acceptLocalContract,
   getContractPartyNames,
@@ -139,13 +142,30 @@ export function ReviewsPage({
     partyNames?.developerName ||
     (currentUser?.role === 'DEVELOPER' ? currentUser.name : 'Assigned Developer');
 
-  const assignedDeveloperProfile = activeContract?.developerId
-    ? getUserProfileById(activeContract.developerId)
-    : null;
-  const developerUpiId = assignedDeveloperProfile?.upiId || '';
-  const developerBankAccount = assignedDeveloperProfile?.bankAccountNumber || '';
-  const developerIfsc = assignedDeveloperProfile?.ifscCode || '';
+  const [privacyBlurMode, setPrivacyBlurMode] = useState(false);
+
+  const bilateralBanking = resolveBilateralContractBanking({
+    contractId: activeContract?.id,
+    clientId: activeContract?.clientId,
+    clientName: realClientName,
+    developerId: activeContract?.developerId,
+    developerName: realDeveloperName,
+    currentUser,
+    orderId: paypalTransactions[0]?.paypalOrderId,
+    captureId: paypalTransactions[0]?.paypalCaptureId,
+  });
+  const clientUpiId = bilateralBanking.clientUpiId;
+  const clientBankAccount = bilateralBanking.clientBankAccount;
+  const clientIfsc = bilateralBanking.clientIfsc;
+  const developerUpiId = bilateralBanking.developerUpiId;
+  const developerBankAccount = bilateralBanking.developerBankAccount;
+  const developerIfsc = bilateralBanking.developerIfsc;
   const maskedDeveloperBank = maskBankAccountNumber(developerBankAccount);
+  const maskedClientBank = maskBankAccountNumber(clientBankAccount);
+  const exchangeUtrNumber = bilateralBanking.utrNumber;
+  const blurDetailClass = privacyBlurMode
+    ? 'blur-[4px] select-none transition-all duration-200'
+    : 'transition-all duration-200';
 
   const [devAcceptedLocal, setDevAcceptedLocal] = useState(false);
 
@@ -1887,16 +1907,23 @@ export function ReviewsPage({
                       {formatUsdCents(policy?.permittedAmountCents ?? 250000)}
                     </span>
                   </div>
-                  <div className="pt-2.5 border-t border-[rgba(11,31,23,0.08)] flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                    <span className="text-[#6b7f75]">
-                      Developer Payout Destination ({realDeveloperName}):
-                    </span>
-                    <span className="font-semibold text-[#059669]">
-                      UPI: {developerUpiId || 'Pending Profile Setup'}
-                      {maskedDeveloperBank || developerIfsc
-                        ? ` · Bank: ${[maskedDeveloperBank, developerIfsc].filter(Boolean).join(' / ')}`
-                        : ''}
-                    </span>
+                  <div className="pt-2.5 border-t border-[rgba(11,31,23,0.08)] space-y-1.5 text-[11px]">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[#6b7f75]">
+                        Client Payer Source ({realClientName}):
+                      </span>
+                      <span className={`font-semibold text-[#0b1f17] ${blurDetailClass}`}>
+                        UPI: {clientUpiId} · Acct: {clientBankAccount} ({clientIfsc})
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[#6b7f75]">
+                        Developer Payout Destination ({realDeveloperName}):
+                      </span>
+                      <span className={`font-semibold text-[#059669] ${blurDetailClass}`}>
+                        UPI: {developerUpiId} · Acct: {developerBankAccount} ({developerIfsc})
+                      </span>
+                    </div>
                   </div>
                 </div>
 
@@ -2351,7 +2378,219 @@ export function ReviewsPage({
                   )}
                 </div>
 
-                {/* Animated Thermal Settlement Receipt Printer (Displays Destination UPI ID + Bank/IFSC) */}
+                {/* Live Bilateral Client-to-Developer UPI / Bank / IFSC Payment Exchange Proof Card */}
+                <div
+                  data-testid="payment-exchange-ledger"
+                  data-exchange-status={
+                    isCaptured
+                      ? 'SETTLED_AND_CREDITED'
+                      : isAuthorized
+                      ? 'FROZEN_IN_ESCROW'
+                      : 'AWAITING_ESCROW_FREEZE'
+                  }
+                  data-client-upi={clientUpiId}
+                  data-client-account={clientBankAccount}
+                  data-client-ifsc={clientIfsc}
+                  data-developer-upi={developerUpiId}
+                  data-developer-account={developerBankAccount}
+                  data-developer-ifsc={developerIfsc}
+                  data-utr-number={exchangeUtrNumber}
+                  className="p-4 sm:p-5 rounded-2xl bg-white border border-[#059669]/25 shadow-sm space-y-4"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[rgba(11,31,23,0.08)] pb-3">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className={`w-2.5 h-2.5 rounded-full shrink-0 ${
+                          isCaptured
+                            ? 'bg-[#059669]'
+                            : isAuthorized
+                            ? 'bg-amber-500 animate-pulse'
+                            : 'bg-slate-400'
+                        }`}
+                      />
+                      <div>
+                        <div className="text-xs font-bold uppercase tracking-wider text-[#0b1f17]">
+                          Bilateral UPI / IMPS Bank Payment Exchange Ledger
+                        </div>
+                        <div className="text-[11px] text-[#6b7f75]">
+                          {isCaptured
+                            ? `Verified Exchange Complete · Client Debited & Developer Credited (${exchangeUtrNumber})`
+                            : isAuthorized
+                            ? 'Client Funds Debited & Frozen in Non-Custodial Escrow Vault (Ready to Credit Developer)'
+                            : 'Awaiting Client Escrow Freeze to Lock Funds Before Transfer'}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`px-2.5 py-1 rounded-full text-[10px] font-mono font-bold ${
+                          isCaptured
+                            ? 'bg-[#edf6f0] text-[#059669] border border-[#a8d8b9]'
+                            : isAuthorized
+                            ? 'bg-[#fbf7ed] text-[#8a681c] border border-[#e8dcb8]'
+                            : 'bg-slate-100 text-slate-600'
+                        }`}
+                      >
+                        {isCaptured
+                          ? '✓ PAYMENT EXCHANGED & CREDITED'
+                          : isAuthorized
+                          ? '🔒 ESCROW FROZEN (29-DAY HOLD)'
+                          : 'PENDING FREEZE'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setPrivacyBlurMode((prev) => !prev)}
+                        className={`px-3 py-1 rounded-full text-[11px] font-semibold border transition cursor-pointer ${
+                          privacyBlurMode
+                            ? 'bg-[#0b1f17] text-[#c8f542] border-[#0b1f17]'
+                            : 'bg-[#f6f5f0] hover:bg-[#e9efe6] text-[#0b1f17] border-[rgba(11,31,23,0.15)]'
+                        }`}
+                        title="Blur or reveal UPI ID, Bank Account Number, and IFSC Code during video recording"
+                      >
+                        {privacyBlurMode
+                          ? '👁️ Show Full UPI / Bank / IFSC'
+                          : '🔒 Blur Bank Details (Video Mode)'}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs font-mono">
+                    {/* 1. Client Payer Account (Debit Leg) */}
+                    <div className="p-3.5 rounded-xl bg-[#f8fafc] border border-slate-200 space-y-1.5">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                          1. Payer (Client Debit)
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                            isAuthorized || isCaptured
+                              ? 'bg-rose-100 text-rose-800'
+                              : 'bg-slate-100 text-slate-600'
+                          }`}
+                        >
+                          {isAuthorized || isCaptured
+                            ? `-${formatUsdCents(
+                                policy?.permittedAmountCents ??
+                                  reviewDetails?.milestone.agreedAmountCents ??
+                                  250000
+                              )} DEBITED`
+                            : 'READY'}
+                        </span>
+                      </div>
+                      <div className="font-sans font-bold text-[#0b1f17] truncate">
+                        {realClientName}
+                      </div>
+                      <div className="text-[11px] space-y-0.5 text-slate-700">
+                        <div className="flex justify-between gap-2">
+                          <span className="text-slate-500">UPI ID:</span>
+                          <span className={`font-semibold text-[#0b1f17] break-all ${blurDetailClass}`}>
+                            {clientUpiId}
+                          </span>
+                        </div>
+                        <div className="flex justify-between gap-2">
+                          <span className="text-slate-500">Acct No:</span>
+                          <span className={`font-semibold text-[#0b1f17] ${blurDetailClass}`}>
+                            {clientBankAccount} ({maskedClientBank})
+                          </span>
+                        </div>
+                        <div className="flex justify-between gap-2">
+                          <span className="text-slate-500">IFSC Code:</span>
+                          <span className={`font-semibold text-[#0b1f17] ${blurDetailClass}`}>
+                            {clientIfsc}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* 2. Non-Custodial Escrow Clearing Bridge */}
+                    <div className="p-3.5 rounded-xl bg-[#f6f5f0] border border-[rgba(11,31,23,0.12)] flex flex-col justify-between space-y-2">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#6b7f75]">
+                          2. Escrow Clearing Bridge
+                        </span>
+                        <span className="px-2 py-0.5 rounded bg-[#0b1f17] text-[#c8f542] text-[10px] font-bold">
+                          IMPS / UPI RAIL
+                        </span>
+                      </div>
+                      <div className="text-center py-1">
+                        <div className="text-sm font-extrabold text-[#0b1f17]">
+                          {formatUsdCents(
+                            policy?.permittedAmountCents ??
+                              reviewDetails?.milestone.agreedAmountCents ??
+                              250000
+                          )}
+                        </div>
+                        <div className="text-[10px] text-[#2f7a50] font-bold">
+                          {isCaptured
+                            ? 'Client ➔ Escrow ➔ Credited to Dev ✓'
+                            : isAuthorized
+                            ? 'Client ➔ Frozen in Escrow Vault 🔒'
+                            : 'Awaiting Authorization Hold'}
+                        </div>
+                      </div>
+                      <div className="text-[10px] space-y-0.5 text-[#3d5248] border-t border-[rgba(11,31,23,0.08)] pt-1.5">
+                        <div className="flex justify-between gap-2">
+                          <span>UTR Ref:</span>
+                          <span className="font-bold text-[#0b1f17]">{exchangeUtrNumber}</span>
+                        </div>
+                        <div className="flex justify-between gap-2">
+                          <span>Hold Mode:</span>
+                          <span className="font-semibold">payment_capture: 0</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* 3. Developer Payee Account (Credit Leg) */}
+                    <div className="p-3.5 rounded-xl bg-[#edf6f0] border border-[#a8d8b9] space-y-1.5">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#1c4b31]">
+                          3. Payee (Developer Credit)
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                            isCaptured
+                              ? 'bg-[#059669] text-white'
+                              : 'bg-amber-100 text-amber-800'
+                          }`}
+                        >
+                          {isCaptured
+                            ? `+${formatUsdCents(
+                                policy?.permittedAmountCents ??
+                                  reviewDetails?.milestone.agreedAmountCents ??
+                                  250000
+                              )} CREDITED`
+                            : 'AWAITING RELEASE'}
+                        </span>
+                      </div>
+                      <div className="font-sans font-bold text-[#0b1f17] truncate">
+                        {realDeveloperName}
+                      </div>
+                      <div className="text-[11px] space-y-0.5 text-[#1c4b31]">
+                        <div className="flex justify-between gap-2">
+                          <span className="text-[#3d5248]">UPI ID:</span>
+                          <span className={`font-bold text-[#059669] break-all ${blurDetailClass}`}>
+                            {developerUpiId}
+                          </span>
+                        </div>
+                        <div className="flex justify-between gap-2">
+                          <span className="text-[#3d5248]">Acct No:</span>
+                          <span className={`font-semibold text-[#0b1f17] ${blurDetailClass}`}>
+                            {developerBankAccount} ({maskedDeveloperBank})
+                          </span>
+                        </div>
+                        <div className="flex justify-between gap-2">
+                          <span className="text-[#3d5248]">IFSC Code:</span>
+                          <span className={`font-semibold text-[#0b1f17] ${blurDetailClass}`}>
+                            {developerIfsc}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Animated Thermal Settlement Receipt Printer (Displays Bilateral Client & Developer UPI ID + Bank/IFSC + UTR) */}
                 <SettlementReceiptPrinter
                   milestoneTitle={reviewDetails?.milestone.title ?? 'Milestone 1 Delivery'}
                   agreedCents={reviewDetails?.milestone.agreedAmountCents ?? 250000}
@@ -2359,12 +2598,20 @@ export function ReviewsPage({
                   netCents={policy?.permittedAmountCents ?? reviewDetails?.milestone.agreedAmountCents ?? 250000}
                   orderId={latestTx?.paypalOrderId}
                   authId={latestTx?.paypalAuthorizationId}
+                  captureId={latestTx?.paypalCaptureId}
+                  utrNumber={exchangeUtrNumber}
                   paymentState={latestTx?.status ?? reviewDetails?.milestone.paymentStatus ?? 'NOT_READY'}
                   isSettled={isCaptured}
+                  clientName={realClientName}
+                  clientUpiId={clientUpiId}
+                  clientBankAccount={clientBankAccount}
+                  clientIfsc={clientIfsc}
                   developerName={realDeveloperName}
                   developerUpiId={developerUpiId}
                   developerBankAccount={developerBankAccount}
                   developerIfsc={developerIfsc}
+                  privacyBlur={privacyBlurMode}
+                  onTogglePrivacyBlur={() => setPrivacyBlurMode((prev) => !prev)}
                 />
 
                 {/* Role Specific Actions */}
@@ -2534,6 +2781,14 @@ export function ReviewsPage({
                 </span>
                 <span className="font-semibold text-[#0b1f17] truncate min-w-0 text-right">
                   {isCaptured ? 'SETTLED' : isAuthorized ? 'AUTHORIZED (29d)' : 'PENDING'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white border border-[rgba(11,31,23,0.06)]">
+                <span className="text-[#6b7f75] shrink-0">
+                  {isDeveloper ? 'My Payout UPI / IFSC:' : 'Dev Payout UPI / IFSC:'}
+                </span>
+                <span className={`font-semibold text-[#059669] truncate min-w-0 text-right ${blurDetailClass}`}>
+                  {developerUpiId} · {developerIfsc}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white border border-[rgba(11,31,23,0.06)]">

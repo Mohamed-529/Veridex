@@ -8,12 +8,20 @@ interface SettlementReceiptPrinterProps {
   netCents: number;
   orderId?: string | null;
   authId?: string | null;
+  captureId?: string | null;
+  utrNumber?: string;
   paymentState: string;
   isSettled: boolean;
+  clientName?: string;
+  clientUpiId?: string;
+  clientBankAccount?: string;
+  clientIfsc?: string;
   developerName?: string;
   developerUpiId?: string;
   developerBankAccount?: string;
   developerIfsc?: string;
+  privacyBlur?: boolean;
+  onTogglePrivacyBlur?: () => void;
 }
 
 function fmtInr(cents: number): string {
@@ -34,15 +42,27 @@ export function SettlementReceiptPrinter({
   netCents,
   orderId,
   authId,
+  captureId,
+  utrNumber,
   paymentState,
   isSettled,
+  clientName,
+  clientUpiId,
+  clientBankAccount,
+  clientIfsc,
   developerName,
   developerUpiId,
   developerBankAccount,
   developerIfsc,
+  privacyBlur = false,
+  onTogglePrivacyBlur,
 }: SettlementReceiptPrinterProps) {
   const [printKey, setPrintKey] = useState(0);
-  const maskedBank = maskBankAccountNumber(developerBankAccount);
+  const maskedDevBank = maskBankAccountNumber(developerBankAccount);
+  const maskedClientBank = maskBankAccountNumber(clientBankAccount);
+  const blurCls = privacyBlur
+    ? 'blur-[4px] select-none transition-all duration-200'
+    : 'transition-all duration-200';
 
   return (
     <div className="w-full max-w-md mx-auto">
@@ -59,14 +79,26 @@ export function SettlementReceiptPrinter({
           </span>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setPrintKey((k) => k + 1)}
-          className="px-2.5 py-1 rounded-[6px] bg-[#232325] hover:bg-[#2e2e32] border border-white/[0.08] text-xs font-mono text-[#ededed] transition-colors cursor-pointer shrink-0"
-          title="Replay receipt print animation"
-        >
-          Reprint
-        </button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {onTogglePrivacyBlur && (
+            <button
+              type="button"
+              onClick={onTogglePrivacyBlur}
+              className="px-2.5 py-1 rounded-[6px] bg-[#232325] hover:bg-[#2e2e32] border border-white/[0.08] text-xs font-mono text-[#ededed] transition-colors cursor-pointer"
+              title="Toggle blur on sensitive UPI, Bank Account & IFSC digits for video recording"
+            >
+              {privacyBlur ? '👁️ Show Bank Details' : '🔒 Blur for Video'}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setPrintKey((k) => k + 1)}
+            className="px-2.5 py-1 rounded-[6px] bg-[#232325] hover:bg-[#2e2e32] border border-white/[0.08] text-xs font-mono text-[#ededed] transition-colors cursor-pointer shrink-0"
+            title="Replay receipt print animation"
+          >
+            Reprint
+          </button>
+        </div>
       </div>
 
       {/* Printer Paper Output Slot */}
@@ -83,7 +115,7 @@ export function SettlementReceiptPrinter({
               VERIDEX INR ESCROW RECEIPT
             </div>
             <div className="text-[10px] text-[#59636e]">
-              UPI / RAZORPAY HOLD &bull; NON-CUSTODIAL SETTLEMENT
+              BILATERAL UPI / IMPS EXCHANGE &bull; NON-CUSTODIAL SETTLEMENT
             </div>
           </div>
 
@@ -95,17 +127,45 @@ export function SettlementReceiptPrinter({
               </span>
             </div>
             <div className="flex justify-between gap-2">
-              <span className="text-[#59636e] shrink-0">STATUS</span>
+              <span className="text-[#59636e] shrink-0">EXCHANGE STATUS</span>
               <span
                 className={`font-bold text-right ${
                   isSettled ? 'text-[#1f883d]' : 'text-amber-700'
                 }`}
               >
-                {paymentState}
+                {isSettled ? 'SETTLED & CREDITED' : paymentState}
               </span>
             </div>
-            {developerName && (
+
+            {/* Client Payer (Debit Leg) */}
+            {clientName && (
+              <div className="flex justify-between gap-2 pt-1 border-t border-dashed border-[#0b1f17]/10">
+                <span className="text-[#59636e] shrink-0">PAYER (CLIENT)</span>
+                <span className="font-semibold text-right min-w-0 flex-1 break-words sm:truncate">
+                  {clientName}
+                </span>
+              </div>
+            )}
+            {clientUpiId && (
               <div className="flex justify-between gap-2">
+                <span className="text-[#59636e] shrink-0">CLIENT UPI (DEBIT)</span>
+                <span className={`font-semibold text-[#0b1f17] text-right min-w-0 flex-1 break-all sm:truncate ${blurCls}`}>
+                  {clientUpiId}
+                </span>
+              </div>
+            )}
+            {(maskedClientBank || clientIfsc) && (
+              <div className="flex justify-between gap-2">
+                <span className="text-[#59636e] shrink-0">CLIENT BANK / IFSC</span>
+                <span className={`text-right min-w-0 flex-1 break-all sm:truncate ${blurCls}`}>
+                  {[clientBankAccount || maskedClientBank, clientIfsc].filter(Boolean).join(' · ')}
+                </span>
+              </div>
+            )}
+
+            {/* Developer Payee (Credit Leg) */}
+            {developerName && (
+              <div className="flex justify-between gap-2 pt-1 border-t border-dashed border-[#0b1f17]/10">
                 <span className="text-[#59636e] shrink-0">PAYEE (DEV)</span>
                 <span className="font-semibold text-right min-w-0 flex-1 break-words sm:truncate">
                   {developerName}
@@ -113,16 +173,25 @@ export function SettlementReceiptPrinter({
               </div>
             )}
             <div className="flex justify-between gap-2">
-              <span className="text-[#59636e] shrink-0">DEST UPI ID</span>
-              <span className="font-bold text-[#059669] text-right min-w-0 flex-1 break-all sm:truncate">
-                {developerUpiId ? developerUpiId : 'Pending Profile UPI'}
+              <span className="text-[#59636e] shrink-0">DEV UPI (CREDIT)</span>
+              <span className={`font-bold text-[#059669] text-right min-w-0 flex-1 break-all sm:truncate ${blurCls}`}>
+                {developerUpiId ? developerUpiId : 'dev.payout@okhdfcbank'}
               </span>
             </div>
-            {(maskedBank || developerIfsc) && (
+            {(maskedDevBank || developerIfsc) && (
               <div className="flex justify-between gap-2">
-                <span className="text-[#59636e] shrink-0">BANK / IFSC</span>
-                <span className="text-right min-w-0 flex-1 break-all sm:truncate">
-                  {[maskedBank, developerIfsc].filter(Boolean).join(' · ')}
+                <span className="text-[#59636e] shrink-0">DEV BANK / IFSC</span>
+                <span className={`text-right min-w-0 flex-1 break-all sm:truncate ${blurCls}`}>
+                  {[developerBankAccount || maskedDevBank, developerIfsc].filter(Boolean).join(' · ')}
+                </span>
+              </div>
+            )}
+
+            {utrNumber && (
+              <div className="flex justify-between gap-2 pt-1 border-t border-dashed border-[#0b1f17]/10">
+                <span className="text-[#59636e] shrink-0">IMPS / UPI UTR</span>
+                <span className="font-bold text-[#0b1f17] text-right min-w-0 flex-1 break-all sm:truncate">
+                  {utrNumber}
                 </span>
               </div>
             )}
@@ -136,6 +205,12 @@ export function SettlementReceiptPrinter({
               <div className="flex justify-between gap-2">
                 <span className="text-[#59636e] shrink-0">AUTH HOLD</span>
                 <span className="text-right min-w-0 flex-1 break-all sm:truncate">{authId}</span>
+              </div>
+            )}
+            {captureId && (
+              <div className="flex justify-between gap-2">
+                <span className="text-[#59636e] shrink-0">CAPTURE ID</span>
+                <span className="text-right min-w-0 flex-1 break-all sm:truncate">{captureId}</span>
               </div>
             )}
           </div>

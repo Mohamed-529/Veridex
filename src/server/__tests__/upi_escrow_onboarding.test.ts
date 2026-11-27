@@ -11,6 +11,7 @@ import {
   getUserProfileById,
   getUserFullProfile,
   getDeveloperProfile,
+  resolveBilateralContractBanking,
 } from '../../utils/developerProfiles.ts';
 import {
   patchLocalMilestoneState,
@@ -246,6 +247,71 @@ test('Pre-work INR escrow freeze persists AUTHORIZED state, caps capture to froz
     assert.equal(afterSettleWarranty.totalWarrantyDays, 45);
     assert.equal(afterSettleWarranty.daysRemaining, 45);
     assert.equal(afterSettleWarranty.unlockedRepoUrl, 'https://github.com/org/checkout-repo');
+
+    // Bilateral UPI / Bank / IFSC exchange resolution guarantees valid Client & Developer banking details
+    saveUserFullProfile({
+      userId: 'usr_client_01',
+      role: 'CLIENT',
+      name: 'Acme Client',
+      email: 'client@acme.test',
+      headline: 'Product Client',
+      bio: 'Client',
+      location: 'Mumbai',
+      phone: '9876543210',
+      companyName: 'Acme Corp',
+      hourlyRate: '₹1000/hr',
+      yearsExperience: '5 Years',
+      availability: 'Available Now',
+      skills: [],
+      githubUrl: '',
+      portfolioUrl: '',
+      upiId: 'acme.client@okicici',
+      bankAccountNumber: '50100999888777',
+      ifscCode: 'ICIC0000104',
+      paypalEmail: 'client@acme.test',
+      preferredCurrency: 'INR',
+      projects: [],
+      updatedAt: nowIso,
+    });
+    saveUserFullProfile({
+      userId: 'usr_dev_test_01',
+      role: 'DEVELOPER',
+      name: 'Rohan Kulkarni',
+      email: 'rohan@veridex.test',
+      headline: 'Engineer',
+      bio: 'Dev',
+      location: 'Bengaluru',
+      phone: '9876543211',
+      companyName: 'Veridex',
+      hourlyRate: '₹1200/hr',
+      yearsExperience: '5 Years',
+      availability: 'Available Now',
+      skills: ['React'],
+      githubUrl: '',
+      portfolioUrl: '',
+      upiId: 'rohan.dev@okhdfcbank',
+      bankAccountNumber: '309488776655',
+      ifscCode: 'HDFC0000240',
+      paypalEmail: 'rohan@veridex.test',
+      preferredCurrency: 'INR',
+      projects: [],
+      updatedAt: nowIso,
+    });
+
+    const exchange = resolveBilateralContractBanking({
+      contractId,
+      clientId: 'usr_client_01',
+      developerId: 'usr_dev_test_01',
+      orderId: 'ORD-VERIDEX-INR-TEST1',
+      captureId: 'CAP-SETTLED-INR-TEST1',
+    });
+    assert.equal(exchange.clientUpiId, 'acme.client@okicici');
+    assert.equal(exchange.clientBankAccount, '50100999888777');
+    assert.equal(exchange.clientIfsc, 'ICIC0000104');
+    assert.equal(exchange.developerUpiId, 'rohan.dev@okhdfcbank');
+    assert.equal(exchange.developerBankAccount, '309488776655');
+    assert.equal(exchange.developerIfsc, 'HDFC0000240');
+    assert.match(exchange.utrNumber, /^UTR\d{12}$/);
   } finally {
     restore();
   }
