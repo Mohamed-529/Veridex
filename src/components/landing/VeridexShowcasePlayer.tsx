@@ -7,11 +7,11 @@ interface VeridexShowcasePlayerProps {
 const TOTAL_DURATION_SEC = 30;
 
 const CHAPTERS = [
-  { id: 0, start: 0, end: 6, tag: '01 · CLIENT', label: 'Contract & PayPal Hold' },
-  { id: 1, start: 6, end: 12, tag: '02 · DEVELOPER', label: 'Real GitHub Code Push' },
-  { id: 2, start: 12, end: 19, tag: '03 · TRI-AGENT AI', label: 'Source & Risk Audit' },
-  { id: 3, start: 19, end: 25, tag: '04 · POLICY GATE', label: 'Client Human Approval' },
-  { id: 4, start: 25, end: 30, tag: '05 · SETTLEMENT', label: 'PayPal Release & Proof' },
+  { id: 0, start: 0, end: 6, tag: '01 · CLIENT', label: 'Contract & PayPal Hold', short: '01 Hold' },
+  { id: 1, start: 6, end: 12, tag: '02 · DEVELOPER', label: 'Real GitHub Code Push', short: '02 GitHub' },
+  { id: 2, start: 12, end: 19, tag: '03 · TRI-AGENT AI', label: 'Source & Risk Audit', short: '03 Audit' },
+  { id: 3, start: 19, end: 25, tag: '04 · POLICY GATE', label: 'Client Human Approval', short: '04 Policy' },
+  { id: 4, start: 25, end: 30, tag: '05 · SETTLEMENT', label: 'PayPal Release & Proof', short: '05 Payout' },
 ] as const;
 
 function formatTime(seconds: number): string {
@@ -134,11 +134,7 @@ export function VeridexShowcasePlayer({ onGetStarted }: VeridexShowcasePlayerPro
           </div>
           <div className="flex items-center gap-2.5">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#238636]/20 border border-[#3fb950]/40 text-[#3fb950] text-[10px] font-mono font-semibold">
-              <span
-                className={`w-1.5 h-1.5 rounded-full bg-[#3fb950] ${
-                  isPlaying ? 'animate-ping' : ''
-                }`}
-              />
+              <span className="w-1.5 h-1.5 rounded-full bg-[#3fb950]" />
               {isPlaying ? 'PLAYING' : hasEnded ? 'FINISHED' : 'PAUSED'}
             </span>
             <span className="text-[11px] font-mono text-[#c9d1d9]">
@@ -226,45 +222,45 @@ export function VeridexShowcasePlayer({ onGetStarted }: VeridexShowcasePlayerPro
           {activeChapter.id === 1 && (
             <div className="relative z-10 my-auto py-6 grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
               <div className="space-y-3">
-                <div className="text-xs font-mono uppercase tracking-widest text-[#bc8cff]">
-                  Step 2 &bull; Developer Workspace
+                <div className="text-xs font-mono text-[#a1a1a6]">
+                  Step 02 &bull; Developer workspace
                 </div>
-                <h3 className="text-2xl sm:text-3xl font-bold text-white leading-tight">
+                <h3 className="text-2xl sm:text-3xl font-medium text-[#ededed] leading-tight">
                   Ship real code.<br />Submit GitHub proof.
                 </h3>
-                <p className="text-sm text-[#8b949e] leading-relaxed">
-                  Arjun Karthik builds the feature, pushes commit <code className="text-[#d2a8ff]">55615cf</code>, and submits his real GitHub repository directly for automated inspection.
+                <p className="text-sm text-[#a1a1a6] leading-relaxed">
+                  Arjun Karthik builds the feature, pushes commit <code className="text-[#4cc38a]">55615cf</code>, and submits his real GitHub repository directly for automated inspection.
                 </p>
               </div>
-              <div className="rounded-xl bg-[#161b22] border border-[#30363d] p-4 sm:p-5 space-y-3.5 shadow-xl font-mono min-w-0">
+              <div className="rounded-2xl bg-[#19191b] border border-white/[0.08] p-4 sm:p-5 space-y-3.5 font-mono min-w-0">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <span className="text-[#d2a8ff] font-semibold truncate">Morfikos-flight-booking</span>
-                  <span className="px-2 py-0.5 rounded bg-[#8957e5]/25 text-[#d2a8ff] text-[10px] shrink-0">
+                  <span className="text-[#ededed] font-medium truncate">Morfikos-flight-booking</span>
+                  <span className="px-2 py-0.5 rounded-[6px] bg-[#141415] border border-white/[0.08] text-[#4cc38a] text-[11px] shrink-0">
                     commit 55615cf
                   </span>
                 </div>
-                <div className="p-3 rounded-lg bg-[#0d1117] border border-[#30363d] text-[11px] space-y-1.5 leading-relaxed">
-                  <div className="text-[#8b949e]">$ git push origin main</div>
-                  <div className="text-[#3fb950]">+ App.tsx (flight search, seat map, booking)</div>
-                  <div className="text-[#3fb950]">+ package.json (Expo SDK verified)</div>
+                <div className="p-3 rounded-[10px] bg-[#141415] border border-white/[0.06] text-[11px] space-y-1.5 leading-relaxed break-all">
+                  <div className="text-[#85858b]">$ git push origin main</div>
+                  <div className="text-[#4cc38a]">+ App.tsx (flight search, seat map, booking)</div>
+                  <div className="text-[#4cc38a]">+ package.json (Expo SDK verified)</div>
                   <div
                     className={`transition-opacity duration-500 ${
-                      chapterProgress > 0.4 ? 'opacity-100 text-[#58a6ff]' : 'opacity-30 text-[#8b949e]'
+                      chapterProgress > 0.4 ? 'opacity-100 text-[#ededed]' : 'opacity-30 text-[#85858b]'
                     }`}
                   >
-                    ✓ CI Pipeline: 64 / 64 tests passed (0 failed)
+                    CI pipeline: 64 / 64 tests passed (0 failed)
                   </div>
                 </div>
                 <div
-                  className={`px-3.5 py-2 rounded-lg text-xs font-sans font-semibold text-center transition-all duration-500 ${
+                  className={`px-3.5 py-2 rounded-[10px] text-xs font-sans font-medium text-center transition-colors duration-500 ${
                     chapterProgress > 0.55
-                      ? 'bg-[#8957e5] text-white shadow-lg shadow-[#8957e5]/30'
-                      : 'bg-[#21262d] text-[#8b949e]'
+                      ? 'bg-[#16a34a] text-white'
+                      : 'bg-[#232325] text-[#a1a1a6]'
                   }`}
                 >
                   {chapterProgress > 0.55
-                    ? '✓ Real GitHub Bundle Submitted to Tri-Agent AI'
-                    : 'Packaging Commit & Telemetry...'}
+                    ? 'Real GitHub bundle submitted to Tri-Agent AI'
+                    : 'Packaging commit and telemetry...'}
                 </div>
               </div>
             </div>
@@ -275,15 +271,15 @@ export function VeridexShowcasePlayer({ onGetStarted }: VeridexShowcasePlayerPro
             <div className="relative z-10 my-auto py-6 space-y-5">
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
                 <div>
-                  <div className="text-xs font-mono uppercase tracking-widest text-[#3fb950]">
-                    Step 3 &bull; Multi-Agent AI Verification
+                  <div className="text-xs font-mono text-[#a1a1a6]">
+                    Step 03 &bull; Multi-agent verification
                   </div>
-                  <h3 className="text-2xl sm:text-3xl font-bold text-white mt-1">
+                  <h3 className="text-2xl sm:text-3xl font-medium text-[#ededed] mt-1">
                     Three independent AI agents inspect every line.
                   </h3>
                 </div>
-                <span className="text-xs font-mono text-[#3fb950]">
-                  3/3 Acceptance Criteria Verified
+                <span className="text-xs font-mono text-[#4cc38a]">
+                  3/3 acceptance criteria verified
                 </span>
               </div>
 
@@ -291,50 +287,52 @@ export function VeridexShowcasePlayer({ onGetStarted }: VeridexShowcasePlayerPro
                 {[
                   {
                     name: 'Evidence Agent',
-                    icon: '🔍',
                     threshold: 0.15,
                     detail: 'Verified App.tsx, commit SHA 55615cf & 64/64 passing tests.',
-                    badge: 'VERIFIED',
+                    badge: 'Verified',
+                    icon: 'M21 21l-4.35-4.35M11 18a7 7 0 100-14 7 7 0 000 14z',
                   },
                   {
                     name: 'Risk Agent',
-                    icon: '🛡️',
                     threshold: 0.42,
                     detail: '0 Critical CVEs, zero leaked secrets, clean dependency tree.',
-                    badge: 'LOW RISK',
+                    badge: 'Low risk',
+                    icon: 'M9 12.75L11.25 15 15 9.75M12 3l7.5 3v5.25c0 4.5-3 8.25-7.5 9.75-4.5-1.5-7.5-5.25-7.5-9.75V6L12 3z',
                   },
                   {
                     name: 'Arbitrator Agent',
-                    icon: '⚖️',
                     threshold: 0.68,
-                    detail: 'AC-1 ✓ Search · AC-2 ✓ Seat Map · AC-3 ✓ Checkout Ready.',
-                    badge: 'APPROVE',
+                    detail: 'AC-1 Search · AC-2 Seat Map · AC-3 Checkout ready.',
+                    badge: 'Approve',
+                    icon: 'M12 3v18M5 7h14M7 7l-3 7a3 3 0 006 0L7 7zm10 0l-3 7a3 3 0 006 0l-3-7z',
                   },
                 ].map((agent) => {
                   const done = chapterProgress >= agent.threshold;
                   return (
                     <div
                       key={agent.name}
-                      className={`p-4 rounded-xl border transition-all duration-500 ${
+                      className={`p-4 rounded-2xl border transition-colors duration-500 ${
                         done
-                          ? 'bg-[#161b22] border-[#3fb950]/60 shadow-[0_0_25px_rgba(63,185,80,0.15)]'
-                          : 'bg-[#161b22]/50 border-[#30363d] opacity-60'
+                          ? 'bg-[#19191b] border-[#4cc38a]/40'
+                          : 'bg-[#19191b]/50 border-white/[0.08] opacity-60'
                       }`}
                     >
                       <div className="flex items-center justify-between mb-2">
-                        <span className="text-lg">{agent.icon}</span>
+                        <svg className="w-4 h-4 text-[#a1a1a6]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                          <path d={agent.icon} />
+                        </svg>
                         <span
-                          className={`text-[10px] font-mono px-2 py-0.5 rounded-full font-bold ${
+                          className={`text-[11px] font-mono px-2 py-0.5 rounded-[6px] ${
                             done
-                              ? 'bg-[#238636]/25 text-[#3fb950]'
-                              : 'bg-[#21262d] text-[#8b949e]'
+                              ? 'bg-[#4cc38a]/15 text-[#4cc38a]'
+                              : 'bg-[#232325] text-[#85858b]'
                           }`}
                         >
-                          {done ? `✓ ${agent.badge}` : 'SCANNING...'}
+                          {done ? agent.badge : 'Scanning'}
                         </span>
                       </div>
-                      <div className="text-sm font-semibold text-white">{agent.name}</div>
-                      <p className="text-[11px] text-[#8b949e] mt-1 leading-relaxed">
+                      <div className="text-sm font-medium text-[#ededed]">{agent.name}</div>
+                      <p className="text-[11px] text-[#a1a1a6] mt-1 leading-relaxed">
                         {agent.detail}
                       </p>
                     </div>
@@ -469,7 +467,7 @@ export function VeridexShowcasePlayer({ onGetStarted }: VeridexShowcasePlayerPro
                 <span>{isPlaying ? 'Pause' : hasEnded ? 'Replay' : 'Play'}</span>
               </button>
 
-              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 touch-pan-x max-w-full">
+              <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-1.5 w-full sm:w-auto min-w-0">
                 {CHAPTERS.map((ch) => {
                   const isCurrent = activeChapter.id === ch.id;
                   return (
@@ -477,13 +475,13 @@ export function VeridexShowcasePlayer({ onGetStarted }: VeridexShowcasePlayerPro
                       key={ch.id}
                       type="button"
                       onClick={() => handleJumpToChapter(ch.start)}
-                      className={`shrink-0 whitespace-nowrap px-2.5 py-1.5 rounded text-[10px] font-mono transition cursor-pointer ${
+                      className={`min-w-0 px-2.5 py-1.5 min-h-[36px] rounded-[6px] text-[11px] font-mono text-center transition-colors cursor-pointer ${
                         isCurrent
-                          ? 'bg-[#3fb950]/20 text-[#3fb950] border border-[#3fb950]/50 font-semibold'
-                          : 'bg-[#161b22] text-[#8b949e] border border-[#30363d] hover:text-white'
+                          ? 'bg-[#4cc38a]/15 text-[#4cc38a] border border-[#4cc38a]/40'
+                          : 'bg-[#19191b] text-[#a1a1a6] border border-white/[0.08] hover:text-[#ededed]'
                       }`}
                     >
-                      {ch.tag.split(' · ')[0]} {ch.label.split(' ')[0]}
+                      {ch.short}
                     </button>
                   );
                 })}

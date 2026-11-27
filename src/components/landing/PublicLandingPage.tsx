@@ -7,9 +7,10 @@ import { InteractiveEscrowPipeline3D } from './InteractiveEscrowPipeline3D.tsx';
 
 interface PublicLandingPageProps {
   onOpenAuth: (mode: 'SIGN_IN' | 'CREATE_ACCOUNT', prefillEmail?: string) => void;
+  onLaunchSandbox?: (personaId: 'client_01' | 'dev_01', targetRoute?: string) => void;
 }
 
-export function PublicLandingPage({ onOpenAuth }: PublicLandingPageProps) {
+export function PublicLandingPage({ onOpenAuth, onLaunchSandbox }: PublicLandingPageProps) {
   const [heroEmail, setHeroEmail] = useState('');
   const videoSectionRef = useRef<HTMLElement | null>(null);
 
@@ -164,6 +165,31 @@ export function PublicLandingPage({ onOpenAuth }: PublicLandingPageProps) {
                   </button>
                 </div>
               </form>
+
+              {/* One-click judge sandbox: real workbench, no signup or bank details */}
+              {onLaunchSandbox && (
+                <div className="pt-0.5 space-y-2 max-w-xl">
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => onLaunchSandbox('client_01', '/reviews')}
+                      className="w-full sm:w-auto min-h-[44px] px-4 rounded-[10px] bg-[#0F172A] hover:bg-[#1E293B] text-white text-sm font-medium text-center whitespace-normal sm:whitespace-nowrap transition-colors cursor-pointer"
+                    >
+                      Try live workbench as Client (Elena) →
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onLaunchSandbox('dev_01', '/reviews')}
+                      className="w-full sm:w-auto min-h-[44px] px-4 rounded-[10px] bg-white hover:bg-[#ECFDF5] border border-[#102A24]/15 text-sm font-medium text-[#0F172A] text-center whitespace-normal sm:whitespace-nowrap transition-colors cursor-pointer"
+                    >
+                      Try as Developer (Marcus) →
+                    </button>
+                  </div>
+                  <p className="text-xs font-mono text-[#475569]">
+                    Instant sandbox · No signup or bank details required
+                  </p>
+                </div>
+              )}
 
               {/* Quiet monospace factual footer line */}
               <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-mono text-[#475569] tabular-nums">
