@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { maskBankAccountNumber } from '../../utils/inputValidation.ts';
+import { VERIDEX_ESCROW_VAULT_UPI } from '../../utils/escrowVault.ts';
 
 interface SettlementReceiptPrinterProps {
   milestoneTitle: string;
@@ -10,6 +11,9 @@ interface SettlementReceiptPrinterProps {
   authId?: string | null;
   captureId?: string | null;
   utrNumber?: string;
+  holdUtr?: string;
+  releaseUtr?: string;
+  vaultUpiId?: string;
   paymentState: string;
   isSettled: boolean;
   clientName?: string;
@@ -44,6 +48,9 @@ export function SettlementReceiptPrinter({
   authId,
   captureId,
   utrNumber,
+  holdUtr,
+  releaseUtr,
+  vaultUpiId = VERIDEX_ESCROW_VAULT_UPI,
   paymentState,
   isSettled,
   clientName,
@@ -193,6 +200,26 @@ export function SettlementReceiptPrinter({
                 <span className="font-bold text-[#0b1f17] text-right min-w-0 flex-1 break-all sm:truncate">
                   {utrNumber}
                 </span>
+              </div>
+            )}
+            {vaultUpiId && (
+              <div className="flex justify-between gap-2">
+                <span className="text-[#59636e] shrink-0">VAULT UPI</span>
+                <span className={`font-semibold text-[#0b1f17] text-right min-w-0 flex-1 break-all sm:truncate ${blurCls}`}>
+                  {vaultUpiId}
+                </span>
+              </div>
+            )}
+            {holdUtr && (
+              <div className="flex justify-between gap-2">
+                <span className="text-[#59636e] shrink-0">HOLD UTR</span>
+                <span className="text-right min-w-0 flex-1 break-all sm:truncate">{holdUtr}</span>
+              </div>
+            )}
+            {releaseUtr && (
+              <div className="flex justify-between gap-2">
+                <span className="text-[#59636e] shrink-0">RELEASE UTR</span>
+                <span className="text-right min-w-0 flex-1 break-all sm:truncate">{releaseUtr}</span>
               </div>
             )}
             {orderId && (

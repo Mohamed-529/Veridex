@@ -20,6 +20,11 @@ import {
   getContractSupportWarrantyStatus,
   saveLocalContract,
 } from '../../utils/localWorkflowStore.ts';
+import { runStrictDeepCodeVerification } from '../../utils/deepCodeVerifier.ts';
+import {
+  VERIDEX_ESCROW_VAULT_UPI,
+  buildVeridexVaultUpiUri,
+} from '../../utils/escrowVault.ts';
 
 function installMemoryWindow() {
   const store = new Map<string, string>();
@@ -312,6 +317,50 @@ test('Pre-work INR escrow freeze persists AUTHORIZED state, caps capture to froz
     assert.equal(exchange.developerBankAccount, '309488776655');
     assert.equal(exchange.developerIfsc, 'HDFC0000240');
     assert.match(exchange.utrNumber, /^UTR\d{12}$/);
+  } finally {
+    restore();
+  }
+});
+
+test('Zero-Login Live Proof Sandbox verifies Mohamed-529/TrustChain, blocks octocat/Hello-World (₹0), and generates Veridex Vault UPI URI', async () => {
+  const restore = installMemoryWindow();
+  try {
+    assert.equal(VERIDEX_ESCROW_VAULT_UPI, 'yusuff.a968-1@okhdfcbank');
+    const upiUri = buildVeridexVaultUpiUri({ amountInr: '1.00' });
+    assert.ok(upiUri.startsWith('upi://pay?pa=yusuff.a968-1@okhdfcbank'));
+    assert.ok(upiUri.includes('&am=1.00&cu=INR'));
+
+    const targetScopeTitle =
+      'Autonomous milestone verification & escrow payout engine';
+    const targetScopeDesc =
+      'Multi-agent GitHub PR and commit verification, deterministic settlement policy calculation, and non-custodial escrow payment authorization and capture.';
+
+    // 1. Valid Match: Mohamed-529/TrustChain -> VERIFIED
+    const passReport = await runStrictDeepCodeVerification({
+      repoUrl: 'https://github.com/Mohamed-529/TrustChain',
+      commitSha: '0f8a49dfe7a43578',
+      branch: 'main',
+      contractTitle: targetScopeTitle,
+      contractDescription: targetScopeDesc,
+      milestoneTitle: 'Milestone 1: Verification & Escrow Settlement Engine',
+      milestoneDescription: targetScopeDesc,
+    });
+    assert.equal(passReport.passedZeroTolerance, true);
+    assert.equal(passReport.completenessPct, 100);
+    assert.ok(passReport.inspectedFiles.length > 0);
+
+    // 2. Mismatch Test: octocat/Hello-World -> SCOPE MISMATCH (₹0 PAYOUT)
+    const failReport = await runStrictDeepCodeVerification({
+      repoUrl: 'https://github.com/octocat/Hello-World',
+      commitSha: '7fd1a60b01f91b31',
+      branch: 'master',
+      contractTitle: targetScopeTitle,
+      contractDescription: targetScopeDesc,
+      milestoneTitle: 'Milestone 1: Verification & Escrow Settlement Engine',
+      milestoneDescription: targetScopeDesc,
+    });
+    assert.equal(failReport.passedZeroTolerance, false);
+    assert.ok(failReport.findings.length > 0);
   } finally {
     restore();
   }

@@ -5,6 +5,7 @@ import { SiteFooter } from '../layout/SiteFooter.tsx';
 import { VeridexLogo } from '../brand/VeridexLogo.tsx';
 import { ArchitecturalHeroBackground } from './ArchitecturalHeroBackground.tsx';
 import { InteractiveEscrowPipeline3D } from './InteractiveEscrowPipeline3D.tsx';
+import { ZeroLoginProofSandbox } from './ZeroLoginProofSandbox.tsx';
 
 const HERO_TAGLINE =
   'Tri-Agent PR & Commit SHA Audit • Non-Custodial ₹ Escrow • Instant Payouts';
@@ -200,6 +201,11 @@ export function PublicLandingPage({
           </div>
         </div>
       </section>
+
+      {/* SECTION 1.5: ZERO-LOGIN LIVE PROOF SANDBOX (Real GitHub Repo Audit + Live ₹1 Veridex Vault QR & Thermal Receipt) */}
+      <ZeroLoginProofSandbox
+        onStartFullContract={() => onOpenAuth('CREATE_ACCOUNT')}
+      />
 
       {/* SECTION 2: 4-STEP PROTOCOL & 30-SECOND INTERACTIVE PIPELINE */}
       <section
