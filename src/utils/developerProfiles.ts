@@ -1,4 +1,5 @@
 import type { User } from '../types/domain.ts';
+import { pushKeyToCloudSync } from './cloudSyncAndResilience.ts';
 
 export interface DeveloperPortfolioProject {
   id: string;
@@ -73,10 +74,17 @@ export function getInitials(name: string): string {
 }
 
 /**
- * All pre-populated seed/demo contracts are disabled so workspaces start 100% clean.
+ * Sandbox personas (Elena, Marcus, Sophia) get the seeded demo contract;
+ * custom registered users always start with a clean workspace.
  */
-export function isDemoSandboxUser(_user: User | null | undefined): boolean {
-  return false;
+export function isDemoSandboxUser(user: User | null | undefined): boolean {
+  if (!user) return false;
+  return (
+    Boolean(user.isDemoAccount) ||
+    user.id === 'client_01' ||
+    user.id === 'dev_01' ||
+    user.id === 'reviewer_01'
+  );
 }
 
 export function getAllRegisteredDeveloperProfiles(): DeveloperShowcaseProfile[] {
@@ -105,7 +113,7 @@ export function upsertDeveloperProfile(profile: DeveloperShowcaseProfile): Devel
       : [profile, ...all];
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-    void import('./cloudSyncAndResilience.ts').then((m) => m.pushKeyToCloudSync(STORAGE_KEY, next));
+    void pushKeyToCloudSync(STORAGE_KEY, next);
   } catch {
     // Ignore storage quota errors
   }
@@ -209,7 +217,7 @@ export function saveUserFullProfile(profile: UserFullProfile): UserFullProfile {
     const map: Record<string, UserFullProfile> = raw ? JSON.parse(raw) : {};
     map[profile.userId] = profile;
     window.localStorage.setItem(USER_PROFILES_KEY, JSON.stringify(map));
-    void import('./cloudSyncAndResilience.ts').then((m) => m.pushKeyToCloudSync(USER_PROFILES_KEY, map));
+    void pushKeyToCloudSync(USER_PROFILES_KEY, map);
   } catch {
     // Ignore quota errors
   }

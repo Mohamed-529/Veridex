@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Enterprise Resilience & Cross-Device Cloud Sync Engine
  *
  * Implements:
@@ -97,7 +97,7 @@ export async function withCircuitBreaker<T>(
 // ============================================================================
 // 2. COMMIT SHA AUDIT CACHING (Instant AI Audit Reload & GitHub Rate Limit Guard)
 // ============================================================================
-const SHA_CACHE_KEY = 'veridex_commit_sha_audit_cache_v1';
+const SHA_CACHE_KEY = 'veridex_commit_sha_audit_cache_v2';
 const SHA_CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 
 interface CachedCommitAudit {
@@ -180,121 +180,50 @@ export function checkRateLimit(
 }
 
 // ============================================================================
-// 4. CROSS-DEVICE CLOUD KV SYNC (Shared Registry Across Every Phone & Laptop)
+// 4. CROSS-TAB WORKSPACE SYNC (same-origin, zero third-party network calls)
 // ============================================================================
-// Uses a public CORS-enabled JSON KV endpoint so accounts, profiles, contracts,
-// and live chat created on Device 1 (e.g. Phone) are immediately discoverable
-// on Device 2 (e.g. Laptop) even on a static host like Embarko.
-const CLOUD_KV_URL = 'https://keyvalue.immanuel.co/api/KeyVal';
-const CLOUD_APP_TOKEN = 'vdx94218a';
-
-const SYNCED_KEYS = [
-  'veridex_registered_accounts_v1',
-  'veridex_registered_dev_profiles_v1',
-  'veridex_developer_profiles_v1',
-  'veridex_user_full_profiles_v1',
-  'veridex_custom_contracts_v1',
-  'veridex_milestone_workflow_v1',
-  'veridex_project_live_chat_v1',
-] as const;
-
-function toCloudKey(localKey: string): string {
-  return localKey.replace(/[^a-zA-Z0-9]/g, '');
-}
-
-function encodeBase64Url(jsonStr: string): string {
-  try {
-    return btoa(encodeURIComponent(jsonStr));
-  } catch {
-    return '';
-  }
-}
-
-function decodeBase64Url(encoded: string): string | null {
-  try {
-    const cleaned = encoded.replace(/^"|"$/g, '').trim();
-    if (!cleaned || cleaned === 'null') return null;
-    return decodeURIComponent(atob(cleaned));
-  } catch {
-    return null;
-  }
-}
+// ponytail: BroadcastChannel + localStorage replace the former external KV service,
+// which produced CORS errors in the browser console. Accounts, profiles and contracts
+// stay in localStorage; open tabs/windows on the same origin receive live updates.
+const SYNC_CHANNEL_NAME = 'veridex_workspace_sync_v1';
 
 export async function pushKeyToCloudSync(localKey: string, value: unknown): Promise<void> {
-  if (typeof window === 'undefined') return;
+  if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') return;
   try {
-    const jsonStr = typeof value === 'string' ? value : JSON.stringify(value);
-    const encoded = encodeBase64Url(jsonStr);
-    if (!encoded || encoded.length > 28000) return;
-    const cloudKey = toCloudKey(localKey);
-    await fetch(`${CLOUD_KV_URL}/UpdateValue/${CLOUD_APP_TOKEN}/${cloudKey}/${encoded}`, {
-      method: 'POST',
-    });
+    const channel = new BroadcastChannel(SYNC_CHANNEL_NAME);
+    channel.postMessage({ key: localKey, value });
+    channel.close();
   } catch {
-    // Silent fallback if offline
+    // Channel unavailable; localStorage already holds the value.
   }
 }
 
-export async function pullKeyFromCloudSync<T>(localKey: string): Promise<T | null> {
-  if (typeof window === 'undefined') return null;
-  try {
-    const cloudKey = toCloudKey(localKey);
-    const res = await fetch(`${CLOUD_KV_URL}/GetValue/${CLOUD_APP_TOKEN}/${cloudKey}`);
-    if (!res.ok) return null;
-    const text = await res.text();
-    const decoded = decodeBase64Url(text);
-    if (!decoded) return null;
-    return JSON.parse(decoded) as T;
-  } catch {
-    return null;
-  }
+export async function pullKeyFromCloudSync<T>(_localKey: string): Promise<T | null> {
+  // Same-origin storage is the single source of truth; nothing remote to pull.
+  return null;
 }
+
+let syncListenerInstalled = false;
 
 /**
- * Merges remote cloud accounts/profiles/contracts into localStorage without losing local items.
+ * Installs a one-time same-origin listener so other tabs' writes land in this tab's localStorage.
  */
 export async function hydrateCrossDeviceWorkspace(): Promise<void> {
-  if (typeof window === 'undefined') return;
-  await Promise.allSettled(
-    SYNCED_KEYS.map(async (key) => {
-      const remoteData = await pullKeyFromCloudSync<unknown>(key);
-      if (!remoteData) return;
-      const localRaw = window.localStorage.getItem(key);
-      if (!localRaw) {
-        window.localStorage.setItem(key, JSON.stringify(remoteData));
-        return;
-      }
+  if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') return;
+  if (syncListenerInstalled) return;
+  syncListenerInstalled = true;
+  try {
+    const channel = new BroadcastChannel(SYNC_CHANNEL_NAME);
+    channel.onmessage = (event: MessageEvent) => {
+      const data = event.data as { key?: string; value?: unknown } | null;
+      if (!data?.key || !data.key.startsWith('veridex_')) return;
       try {
-        const localData = JSON.parse(localRaw);
-        if (Array.isArray(remoteData) && Array.isArray(localData)) {
-          // Merge arrays by id / userId / email / contract.id
-          const mergedMap = new Map<string, unknown>();
-          for (const item of [...remoteData, ...localData]) {
-            if (item && typeof item === 'object') {
-              const rec = item as Record<string, any>;
-              const uid =
-                rec.id ||
-                rec.userId ||
-                rec.email ||
-                rec.contract?.id ||
-                JSON.stringify(rec);
-              mergedMap.set(String(uid), item);
-            }
-          }
-          const merged = Array.from(mergedMap.values());
-          window.localStorage.setItem(key, JSON.stringify(merged));
-        } else if (
-          typeof remoteData === 'object' &&
-          typeof localData === 'object' &&
-          !Array.isArray(remoteData) &&
-          !Array.isArray(localData)
-        ) {
-          const mergedObj = { ...(remoteData as object), ...(localData as object) };
-          window.localStorage.setItem(key, JSON.stringify(mergedObj));
-        }
+        window.localStorage.setItem(data.key, JSON.stringify(data.value));
       } catch {
-        // ignore merge error
+        // ignore quota errors
       }
-    })
-  );
+    };
+  } catch {
+    syncListenerInstalled = false;
+  }
 }

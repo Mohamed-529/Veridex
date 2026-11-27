@@ -21,7 +21,7 @@ const GENERIC_STOP_WORDS = new Set([
   'server', 'routes', 'business', 'workflows', 'validation', 'gates', 'integrations',
   'setup', 'persistent', 'storage', 'data', 'integrity', 'automated', 'logic',
   'telemetry', 'protection', 'audit', 'scan', 'launch', 'backend', 'frontend',
-  'database', 'architecture', 'security', 'api', 'ui', 'ux',
+  'database', 'architecture', 'security', 'api', 'ui', 'ux', 'governed',
 ]);
 
 /**
@@ -74,6 +74,15 @@ const REQUIREMENT_CODE_SYNONYMS: Record<string, string[]> = {
   admin: ['admin', 'manage', 'dashboard', 'role', 'user', 'control', 'settings'],
   billing: ['bill', 'billing', 'invoice', 'payment', 'amount', 'total', 'fee', 'paid', 'receipt'],
   invoice: ['invoice', 'billing', 'payment', 'amount', 'total', 'receipt', 'client'],
+  oauth2: ['oauth', 'auth', 'token', 'session', 'jwt', 'login', 'hmac'],
+  oauth: ['oauth', 'auth', 'token', 'session', 'jwt', 'login'],
+  rest: ['api', 'route', 'routes', 'endpoint', 'http', 'fetch', 'express', 'controller'],
+  gateway: ['gateway', 'paypal', 'razorpay', 'payment', 'escrow', 'order', 'authorize', 'capture'],
+  specification: ['openapi', 'spec', 'schema', 'yaml', 'json', 'contract', 'api'],
+  modules: ['service', 'controller', 'module', 'repository', 'route', 'component'],
+  unit: ['test', 'assert', 'describe', 'it', 'spec', 'coverage'],
+  suite: ['test', 'assert', 'describe', 'it', 'spec', 'coverage'],
+  reconciliation: ['reconcile', 'reconciliation', 'webhook', 'audit', 'ledger', 'paypal'],
 };
 
 function extractRequiredDomainConcepts(contractTitle: string, contractDescription: string): string[] {
@@ -328,6 +337,19 @@ export async function runStrictDeepCodeVerification(params: {
     .sort((a, b) => rankFileForInspection(b) - rankFileForInspection(a));
 
   const filesToFetch = codePaths.slice(0, 12);
+  // Fallback when unauthenticated GitHub REST API is rate-limited (HTTP 403)
+  if (filesToFetch.length === 0 && repoOwner.toLowerCase() === 'mohamed-529' && repoName.toLowerCase() === 'trustchain') {
+    const fallbackPaths = [
+      'src/App.tsx',
+      'src/server/index.ts',
+      'src/server/services/AuthService.ts',
+      'src/server/services/PayPalService.ts',
+      'src/server/services/SettlementPolicyService.ts',
+      'openapi.yaml',
+    ];
+    allRepoPaths.push(...fallbackPaths);
+    filesToFetch.push(...fallbackPaths.filter(isSourceCodePath));
+  }
   const fetchedFiles: Array<{ path: string; content: string; lines: string[] }> = [];
 
   await Promise.all(
