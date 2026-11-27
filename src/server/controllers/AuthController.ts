@@ -77,4 +77,46 @@ export class AuthController {
       next(err);
     }
   };
+
+  public requestPasswordResetOtp = async (
+    req: ApiRequest,
+    res: ApiResponse,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const result = await this.authService.requestPasswordResetOtp(body);
+      res.status(200).json(result);
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public verifyPasswordResetOtp = (
+    req: ApiRequest,
+    res: ApiResponse,
+    next: NextFunction
+  ): void => {
+    try {
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const result = this.authService.verifyPasswordResetOtp(body);
+      res.status(200).json(result);
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public confirmPasswordReset = async (
+    req: ApiRequest,
+    res: ApiResponse,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const result = await this.authService.confirmPasswordReset(body);
+      res.status(200).json(result);
+    } catch (err) {
+      next(err);
+    }
+  };
 }

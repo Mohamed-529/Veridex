@@ -182,6 +182,9 @@ export function createApiRouter(params: {
   router.post('/auth/register', authController.register);
   router.post('/auth/login', authController.login);
   router.post('/auth/demo-switch', authController.demoSwitch);
+  router.post('/auth/password-reset/request', authController.requestPasswordResetOtp);
+  router.post('/auth/password-reset/verify', authController.verifyPasswordResetOtp);
+  router.post('/auth/password-reset/confirm', authController.confirmPasswordReset);
 
   // Protected authentication endpoints
   router.get('/auth/me', authenticate, authController.me);

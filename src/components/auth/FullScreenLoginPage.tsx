@@ -17,7 +17,7 @@ import {
   pullKeyFromCloudSync,
   pushKeyToCloudSync,
 } from '../../utils/cloudSyncAndResilience.ts';
-import { saveUserFullProfile } from '../../utils/developerProfiles.ts';
+import { saveUserFullProfile, type UserFullProfile } from '../../utils/developerProfiles.ts';
 
 interface FullScreenLoginPageProps {
   onAuthenticated: (token: string, user: User) => void;
@@ -94,16 +94,53 @@ function saveLocalAccounts(accounts: StoredLocalAccount[]): void {
   }
 }
 
-function isValidEmail(email: string): boolean {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+function generateSixDigitOtp(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    const buf = new Uint32Array(1);
+    crypto.getRandomValues(buf);
+    return String(100000 + (buf[0] % 900000));
+  }
+  return String(Math.floor(100000 + Math.random() * 900000));
 }
 
-function isValidPassword(password: string): boolean {
-  return (
-    password.length >= 15 ||
-    (password.length >= 8 && /[a-z]/.test(password) && /\d/.test(password))
-  );
+function readLocalFullProfiles(): UserFullProfile[] {
+  try {
+    const raw = window.localStorage.getItem('veridex_user_full_profiles_v1');
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as UserFullProfile[]) : [];
+  } catch {
+    return [];
+  }
 }
+
+function maskEmailDisplay(email: string): string {
+  const [local, domain] = email.split('@');
+  if (!local || !domain) return email;
+  const prefix = local.slice(0, Math.min(2, local.length));
+  return `${prefix}${'*'.repeat(Math.max(2, local.length - prefix.length))}@${domain}`;
+}
+
+const ESCROW_RAIL_STAGES = [
+  {
+    step: '01',
+    label: 'Escrow hold',
+    metric: '₹5,200',
+    detail: 'Non-custodial INR authorization locked before coding begins · 29-day window',
+  },
+  {
+    step: '02',
+    label: 'Code proof',
+    metric: '64/64',
+    detail: 'PR diff inspection, automated CI checks, and zero critical CVEs verified',
+  },
+  {
+    step: '03',
+    label: 'Settlement',
+    metric: '45 days',
+    detail: 'Human-approved UPI/IMPS release unlocks repo delivery + 45-day warranty',
+  },
+] as const;
 
 export function FullScreenLoginPage({
   onAuthenticated,
@@ -115,14 +152,12 @@ export function FullScreenLoginPage({
   const [authMode, setAuthMode] = useState<'CREATE_ACCOUNT' | 'SIGN_IN' | 'FORGOT_PASSWORD'>(initialMode);
   const [selectedRole, setSelectedRole] = useState<'CLIENT' | 'DEVELOPER'>('CLIENT');
   const [showFeatures, setShowFeatures] = useState(true);
+  const [activeRailStage, setActiveRailStage] = useState<0 | 1 | 2>(1);
 
   // Form fields
   const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState('');
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
-  const [emailResetRefCode, setEmailResetRefCode] = useState<string | null>(null);
-  const [enteredResetCode, setEnteredResetCode] = useState('');
-  const [resetMobileNumber, setResetMobileNumber] = useState('');
   const [username, setUsername] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [upiId, setUpiId] = useState('');
@@ -133,10 +168,41 @@ export function FullScreenLoginPage({
   const [showPassword, setShowPassword] = useState(false);
   const [touched, setTouched] = useState<Record<string, boolean>>({});
 
+  // Strict 3-Step Mobile OTP Forgot Password State
+  const [resetStep, setResetStep] = useState<'MOBILE' | 'OTP' | 'NEW_PASSWORD'>('MOBILE');
+  const [resetMobileNumber, setResetMobileNumber] = useState('');
+  const [enteredResetCode, setEnteredResetCode] = useState('');
+  const [resetChallengeId, setResetChallengeId] = useState<string | null>(null);
+  const [resetFlowBackend, setResetFlowBackend] = useState<'API' | 'LOCAL' | null>(null);
+  const [resetMaskedPhone, setResetMaskedPhone] = useState('');
+  const [resetMatchedEmail, setResetMatchedEmail] = useState('');
+  const [resetDeliveryMode, setResetDeliveryMode] = useState<'SMS_SENT' | 'SANDBOX_PREVIEW' | null>(null);
+  const [resetSmsNotice, setResetSmsNotice] = useState<string | null>(null);
+  const [resetSandboxOtpHint, setResetSandboxOtpHint] = useState<string | null>(null);
+  const [resetVerifiedToken, setResetVerifiedToken] = useState<string | null>(null);
+  const [resetCooldownSec, setResetCooldownSec] = useState(0);
+  const [localOtpChallenge, setLocalOtpChallenge] = useState<{
+    code: string;
+    expiresAtMs: number;
+    attempts: number;
+    maxAttempts: number;
+    accountEmail: string;
+    phone: string;
+  } | null>(null);
+
   // Sync accounts across devices (Phone <-> Laptop) on mount
   useEffect(() => {
     void hydrateCrossDeviceWorkspace();
   }, []);
+
+  // Countdown timer for Resend OTP button
+  useEffect(() => {
+    if (resetCooldownSec <= 0) return;
+    const timer = window.setInterval(() => {
+      setResetCooldownSec((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [resetCooldownSec]);
 
   // Status & feedback
   const [loading, setLoading] = useState(false);
@@ -151,75 +217,332 @@ export function FullScreenLoginPage({
       ? 'Password is required.'
       : null;
   const nameError = authMode === 'CREATE_ACCOUNT' ? validateFullName(username) : null;
-  const phoneError = authMode === 'CREATE_ACCOUNT' ? validatePhoneNumber(phoneNumber, false) : null;
+  const phoneError = authMode === 'CREATE_ACCOUNT' ? validatePhoneNumber(phoneNumber, true) : null;
+  const resetMobileError =
+    authMode === 'FORGOT_PASSWORD' ? validatePhoneNumber(resetMobileNumber, true) : null;
   const upiError = authMode === 'CREATE_ACCOUNT' ? validateUpiId(upiId, true) : null;
   const bankAccountError =
     authMode === 'CREATE_ACCOUNT' ? validateBankAccountNumber(bankAccountNumber, true) : null;
   const ifscError = authMode === 'CREATE_ACCOUNT' ? validateIfscCode(ifscCode, true) : null;
 
-  const isAuthFormValid =
-    authMode === 'CREATE_ACCOUNT'
-      ? !emailError &&
-        !passwordError &&
-        !nameError &&
-        !phoneError &&
-        !upiError &&
-        !bankAccountError &&
-        !ifscError
-      : !emailError && !passwordError;
+  const resetForgotPasswordFlow = () => {
+    setResetStep('MOBILE');
+    setResetMobileNumber('');
+    setEnteredResetCode('');
+    setResetChallengeId(null);
+    setResetFlowBackend(null);
+    setResetMaskedPhone('');
+    setResetMatchedEmail('');
+    setResetDeliveryMode(null);
+    setResetSmsNotice(null);
+    setResetSandboxOtpHint(null);
+    setResetVerifiedToken(null);
+    setResetCooldownSec(0);
+    setLocalOtpChallenge(null);
+    setPassword('');
+    setConfirmNewPassword('');
+  };
 
   const switchMode = (nextMode: 'CREATE_ACCOUNT' | 'SIGN_IN' | 'FORGOT_PASSWORD') => {
     setAuthMode(nextMode);
     setErrorMsg(null);
     setTouched({});
-    setEmailResetRefCode(null);
-    setEnteredResetCode('');
-    setConfirmNewPassword('');
-    if (nextMode === 'CREATE_ACCOUNT') {
+    resetForgotPasswordFlow();
+    if (nextMode === 'CREATE_ACCOUNT' || nextMode === 'FORGOT_PASSWORD') {
       setSuccessMsg(null);
     }
   };
 
-  const handleSendPasswordResetMail = async () => {
+  // Step 1: Request 6-digit OTP using ONLY registered 10-digit mobile number (NEVER auto-fills OTP)
+  const handleRequestMobileOtp = async () => {
     setErrorMsg(null);
     setSuccessMsg(null);
-    setTouched((prev) => ({ ...prev, email: true }));
-    if (emailError) {
-      setErrorMsg(emailError);
-      return;
-    }
+    setTouched((prev) => ({ ...prev, resetMobile: true }));
+
     const cleanPhone = resetMobileNumber.replace(/\D/g, '');
-    if (cleanPhone.length !== 10) {
-      setErrorMsg('Please enter your 10-digit Mobile Number to receive your Mobile OTP.');
+    const validationErr = validatePhoneNumber(cleanPhone, true);
+    if (validationErr) {
+      setErrorMsg(validationErr);
       return;
     }
+
     const rl = checkRateLimit('mobile_otp_send', 5, 30_000);
     if (!rl.allowed) {
       setErrorMsg(`Too many OTP requests. Please wait ${rl.retryAfterSec}s.`);
       return;
     }
 
-    // Pull latest cross-device accounts from cloud sync first
-    await hydrateCrossDeviceWorkspace();
-    const normalizedEmail = email.trim().toLowerCase();
-    const existingAccounts = readLocalAccounts();
-    const matched = existingAccounts.find(
-      (acc) => acc.email === normalizedEmail || (acc.phone && acc.phone === cleanPhone)
-    );
-    if (!matched) {
-      setErrorMsg(`No registered account found for "${normalizedEmail}". Please create an account first.`);
+    setLoading(true);
+    try {
+      const res = await fetch('/api/v1/auth/password-reset/request', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ phone: cleanPhone }),
+      });
+
+      const contentType = res.headers.get('content-type') ?? '';
+      const hasJson = contentType.includes('application/json');
+
+      if (res.ok && hasJson) {
+        const data = await res.json();
+        setResetChallengeId(String(data.challengeId));
+        setResetFlowBackend('API');
+        setResetMaskedPhone(String(data.maskedPhone || `+91 ••••••${cleanPhone.slice(-4)}`));
+        setResetDeliveryMode(data.deliveryMode === 'SMS_SENT' ? 'SMS_SENT' : 'SANDBOX_PREVIEW');
+        setResetSmsNotice(typeof data.smsNotice === 'string' ? data.smsNotice : null);
+        setResetSandboxOtpHint(typeof data.sandboxOtp === 'string' ? data.sandboxOtp : null);
+        setEnteredResetCode(''); // NEVER auto-fill OTP
+        setResetVerifiedToken(null);
+        setResetCooldownSec(30);
+        setResetStep('OTP');
+        return;
+      }
+
+      if (hasJson) {
+        const errData = await res.json();
+        setErrorMsg(
+          errData.error?.message ||
+            `No registered account is linked to +91 ${cleanPhone}.`
+        );
+        return;
+      }
+
+      // Static-host fallback (when Express backend is unavailable)
+      await hydrateCrossDeviceWorkspace();
+      let localAccounts = readLocalAccounts();
+      const normalize = (p?: string) => (p ? p.replace(/\D/g, '').slice(-10) : '');
+      let matched = localAccounts.find((acc) => normalize(acc.phone) === cleanPhone);
+
+      if (!matched) {
+        const profiles = readLocalFullProfiles();
+        const matchedProfile = profiles.find((p) => normalize(p.phone) === cleanPhone);
+        if (matchedProfile) {
+          matched = localAccounts.find(
+            (acc) => acc.email.toLowerCase() === matchedProfile.email.toLowerCase()
+          );
+        }
+      }
+
+      if (!matched) {
+        setErrorMsg(
+          `No registered account is linked to +91 ${cleanPhone}. Check your mobile number or create a new account.`
+        );
+        return;
+      }
+
+      const otpCode = generateSixDigitOtp();
+      setLocalOtpChallenge({
+        code: otpCode,
+        expiresAtMs: Date.now() + 5 * 60 * 1000,
+        attempts: 0,
+        maxAttempts: 5,
+        accountEmail: matched.email,
+        phone: cleanPhone,
+      });
+      setResetFlowBackend('LOCAL');
+      setResetChallengeId(`local_otp_${Date.now().toString(36)}`);
+      setResetMaskedPhone(`+91 ••••••${cleanPhone.slice(-4)}`);
+      setResetDeliveryMode('SANDBOX_PREVIEW');
+      setResetSmsNotice(
+        'Static preview mode does not connect to a live SMS carrier. Read the preview code below and enter all 6 digits manually to verify.'
+      );
+      setResetSandboxOtpHint(otpCode);
+      setEnteredResetCode(''); // NEVER auto-fill OTP
+      setResetVerifiedToken(null);
+      setResetCooldownSec(30);
+      setResetStep('OTP');
+    } catch {
+      setErrorMsg('Network error while requesting mobile OTP. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Step 2: Explicitly verify user-typed 6-digit OTP before revealing New Password inputs
+  const handleVerifyMobileOtp = async () => {
+    setErrorMsg(null);
+    setSuccessMsg(null);
+
+    const cleanOtp = enteredResetCode.replace(/\D/g, '');
+    if (cleanOtp.length !== 6) {
+      setErrorMsg('Please enter the complete 6-digit OTP.');
       return;
     }
-    const otpCode = `${Math.floor(100000 + Math.random() * 900000)}`;
-    setEmailResetRefCode(otpCode);
-    setEnteredResetCode(otpCode);
-    setSuccessMsg(
-      `📱 Mobile OTP sent to +91 ${cleanPhone}: ${otpCode} (Auto-filled for instant verification). Enter your new password below.`
-    );
+
+    const cleanPhone = resetMobileNumber.replace(/\D/g, '');
+    setLoading(true);
+    try {
+      if (resetFlowBackend === 'API') {
+        const res = await fetch('/api/v1/auth/password-reset/verify', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            challengeId: resetChallengeId,
+            phone: cleanPhone,
+            otp: cleanOtp,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setErrorMsg(data.error?.message || 'Invalid OTP. Please check the 6-digit code and try again.');
+          return;
+        }
+        setResetVerifiedToken(String(data.resetToken));
+        setResetMatchedEmail(String(data.maskedEmail || ''));
+        setResetSandboxOtpHint(null);
+        setEnteredResetCode('');
+        setPassword('');
+        setConfirmNewPassword('');
+        setTouched({});
+        setResetStep('NEW_PASSWORD');
+        return;
+      }
+
+      // Static-host fallback verification
+      if (!localOtpChallenge || localOtpChallenge.phone !== cleanPhone) {
+        setErrorMsg('OTP session not found. Please request a new OTP.');
+        return;
+      }
+      if (Date.now() > localOtpChallenge.expiresAtMs) {
+        setErrorMsg('This OTP has expired. Please request a new OTP.');
+        return;
+      }
+      if (localOtpChallenge.attempts >= localOtpChallenge.maxAttempts) {
+        setErrorMsg('Maximum OTP attempts reached. Please request a new OTP.');
+        return;
+      }
+      if (cleanOtp !== localOtpChallenge.code) {
+        const nextAttempts = localOtpChallenge.attempts + 1;
+        setLocalOtpChallenge({ ...localOtpChallenge, attempts: nextAttempts });
+        const remaining = Math.max(0, localOtpChallenge.maxAttempts - nextAttempts);
+        setErrorMsg(
+          remaining > 0
+            ? `Incorrect OTP. ${remaining} attempt${remaining === 1 ? '' : 's'} remaining.`
+            : 'Incorrect OTP. Maximum attempts reached—please request a new OTP.'
+        );
+        return;
+      }
+
+      setResetVerifiedToken(`local_verified_${Date.now().toString(36)}`);
+      setResetMatchedEmail(maskEmailDisplay(localOtpChallenge.accountEmail));
+      setResetSandboxOtpHint(null);
+      setEnteredResetCode('');
+      setPassword('');
+      setConfirmNewPassword('');
+      setTouched({});
+      setResetStep('NEW_PASSWORD');
+    } catch {
+      setErrorMsg('Network error while verifying OTP. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Step 3: Update password ONLY after OTP verification unlocked resetVerifiedToken
+  const handleConfirmNewPassword = async () => {
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    setTouched((prev) => ({ ...prev, password: true, confirmNewPassword: true }));
+
+    if (resetStep !== 'NEW_PASSWORD' || !resetVerifiedToken) {
+      setErrorMsg('Please verify your mobile OTP first before changing your password.');
+      return;
+    }
+    if (passwordError) {
+      setErrorMsg(passwordError);
+      return;
+    }
+    if (password !== confirmNewPassword) {
+      setErrorMsg('New Password and Confirm Password do not match.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      if (resetFlowBackend === 'API') {
+        const res = await fetch('/api/v1/auth/password-reset/confirm', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            resetToken: resetVerifiedToken,
+            newPassword: password,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setErrorMsg(data.error?.message || 'Unable to update password. Please verify a new OTP.');
+          return;
+        }
+        const recoveredEmail = typeof data.email === 'string' ? data.email : '';
+        if (recoveredEmail) {
+          // Keep local mirror in sync if present
+          const existingLocal = readLocalAccounts();
+          if (existingLocal.some((a) => a.email.toLowerCase() === recoveredEmail.toLowerCase())) {
+            const newHash = await sha256Hex(password);
+            saveLocalAccounts(
+              existingLocal.map((a) =>
+                a.email.toLowerCase() === recoveredEmail.toLowerCase()
+                  ? { ...a, passwordHash: newHash }
+                  : a
+              )
+            );
+          }
+          setEmail(recoveredEmail);
+        }
+        resetForgotPasswordFlow();
+        setAuthMode('SIGN_IN');
+        setSuccessMsg(
+          recoveredEmail
+            ? `Password updated for ${recoveredEmail}. Sign in with your new password.`
+            : 'Password updated successfully. Sign in with your new password.'
+        );
+        return;
+      }
+
+      // Static-host fallback password update
+      if (!localOtpChallenge) {
+        setErrorMsg('Verification session expired. Please verify a new OTP.');
+        return;
+      }
+      const existingAccounts = readLocalAccounts();
+      const targetEmail = localOtpChallenge.accountEmail.toLowerCase();
+      const matchedIdx = existingAccounts.findIndex((acc) => acc.email.toLowerCase() === targetEmail);
+      if (matchedIdx < 0) {
+        setErrorMsg('Account record could not be located. Please create a new account.');
+        return;
+      }
+      const newHash = await sha256Hex(password);
+      const updatedAccounts = existingAccounts.map((acc, idx) =>
+        idx === matchedIdx ? { ...acc, passwordHash: newHash } : acc
+      );
+      saveLocalAccounts(updatedAccounts);
+      setEmail(localOtpChallenge.accountEmail);
+      resetForgotPasswordFlow();
+      setAuthMode('SIGN_IN');
+      setSuccessMsg(
+        `Password updated for ${localOtpChallenge.accountEmail}. Sign in with your new password.`
+      );
+    } catch {
+      setErrorMsg('Network error while updating password. Please try again.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (authMode === 'FORGOT_PASSWORD') {
+      if (resetStep === 'MOBILE') {
+        await handleRequestMobileOtp();
+      } else if (resetStep === 'OTP') {
+        await handleVerifyMobileOtp();
+      } else {
+        await handleConfirmNewPassword();
+      }
+      return;
+    }
+
     setErrorMsg(null);
     setSuccessMsg(null);
     setTouched({
@@ -237,50 +560,6 @@ export function FullScreenLoginPage({
 
     if (emailError) {
       setErrorMsg(emailError);
-      return;
-    }
-
-    if (authMode === 'FORGOT_PASSWORD') {
-      const normalizedEmailReset = email.trim().toLowerCase();
-      const existingAccounts = readLocalAccounts();
-      const matchedIdx = existingAccounts.findIndex((acc) => acc.email === normalizedEmailReset);
-      if (matchedIdx < 0) {
-        setErrorMsg(`No account found with email ${normalizedEmailReset}.`);
-        return;
-      }
-      if (!emailResetRefCode) {
-        handleSendPasswordResetMail();
-        return;
-      }
-      if (enteredResetCode.trim() !== emailResetRefCode) {
-        setErrorMsg('Invalid email reference code. Please check the code sent to your email.');
-        return;
-      }
-      if (passwordError) {
-        setErrorMsg(passwordError);
-        return;
-      }
-      if (password !== confirmNewPassword) {
-        setErrorMsg('New Password and Confirm Password do not match.');
-        return;
-      }
-      setLoading(true);
-      try {
-        const newHash = await sha256Hex(password);
-        const updatedAccounts = existingAccounts.map((acc, idx) =>
-          idx === matchedIdx ? { ...acc, passwordHash: newHash } : acc
-        );
-        saveLocalAccounts(updatedAccounts);
-        setPassword('');
-        setConfirmNewPassword('');
-        setEmailResetRefCode(null);
-        setAuthMode('SIGN_IN');
-        setSuccessMsg(
-          `✓ Password successfully reset for ${normalizedEmailReset}! Please sign in with your new password.`
-        );
-      } finally {
-        setLoading(false);
-      }
       return;
     }
 
@@ -324,6 +603,7 @@ export function FullScreenLoginPage({
           body: JSON.stringify({
             name: trimmedName,
             email: normalizedEmail,
+            phone: phoneNumber.replace(/\D/g, ''),
             password,
             role: selectedRole,
             country,
@@ -596,37 +876,176 @@ export function FullScreenLoginPage({
           </div>
         </div>
 
-        {/* Bottom Moment: Live Cryptographic Escrow Settlement Ticket Artifact */}
-        <div className="relative z-10 hidden lg:block pt-8">
-          <div className="rounded-2xl bg-[#19191b] border border-white/[0.08] p-5 space-y-4 font-mono text-xs">
-            <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
-              <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-[#4cc38a]" />
-                <span className="text-[#ededed] font-medium">Fiduciary Escrow Ledger</span>
-              </div>
-              <span className="px-2 py-0.5 rounded-[6px] bg-[#232325] text-[#4cc38a] border border-white/[0.08]">
-                SHA-256 SEALED
-              </span>
-            </div>
-            <div className="grid grid-cols-3 gap-3">
-              <div className="p-3 rounded-[10px] bg-[#141415] border border-white/[0.06]">
-                <span className="text-[#85858b] block">Escrow hold</span>
-                <span className="text-sm font-medium text-[#ededed] mt-0.5 block">₹5,200.00</span>
-              </div>
-              <div className="p-3 rounded-[10px] bg-[#141415] border border-white/[0.06]">
-                <span className="text-[#85858b] block">Code audit</span>
-                <span className="text-sm font-medium text-[#4cc38a] mt-0.5 block">64/64 tests</span>
-              </div>
-              <div className="p-3 rounded-[10px] bg-[#141415] border border-white/[0.06]">
-                <span className="text-[#85858b] block">Warranty</span>
-                <span className="text-sm font-medium text-[#ededed] mt-0.5 block">45 days</span>
-              </div>
-            </div>
-            <div className="flex items-center justify-between text-[#85858b] pt-1">
-              <span>Digest: e84b2c1f90a84e27...9c3d</span>
-              <span>Non-custodial INR settlement</span>
-            </div>
+        {/* Bottom Moment: Unboxed Architectural Escrow Proof Rail (Open Canvas — Zero Boxes/Cards) */}
+        <div className="relative z-10 hidden lg:block pt-8 border-t border-white/[0.08] max-w-md">
+          <svg
+            viewBox="0 0 420 92"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+            className="w-full h-auto overflow-visible"
+            aria-label="Veridex three-stage escrow verification flow: Hold, Code Proof, Settlement"
+          >
+            {/* Base architectural rail hairlines */}
+            <path
+              d="M 56 44 L 184 44 M 236 44 L 364 44"
+              stroke="rgba(255,255,255,0.14)"
+              strokeWidth="1.25"
+            />
+            {/* Continuous flowing proof signal along the rail */}
+            <path
+              d="M 56 44 L 184 44"
+              stroke="#4cc38a"
+              strokeWidth="1.5"
+              strokeDasharray="6 8"
+              strokeLinecap="round"
+              opacity={activeRailStage >= 1 ? 0.85 : 0.35}
+            >
+              <animate
+                attributeName="stroke-dashoffset"
+                from="28"
+                to="0"
+                dur="2.4s"
+                repeatCount="indefinite"
+              />
+            </path>
+            <path
+              d="M 236 44 L 364 44"
+              stroke="#4cc38a"
+              strokeWidth="1.5"
+              strokeDasharray="6 8"
+              strokeLinecap="round"
+              opacity={activeRailStage >= 2 ? 0.9 : 0.4}
+            >
+              <animate
+                attributeName="stroke-dashoffset"
+                from="28"
+                to="0"
+                dur="2.4s"
+                repeatCount="indefinite"
+              />
+            </path>
+
+            {/* Stage 1 Node: Hexagonal Escrow Vault Lock */}
+            <g
+              className="cursor-pointer"
+              onClick={() => setActiveRailStage(0)}
+              onMouseEnter={() => setActiveRailStage(0)}
+            >
+              <polygon
+                points="32,20 53,32 53,56 32,68 11,56 11,32"
+                fill="none"
+                stroke={activeRailStage === 0 ? '#4cc38a' : 'rgba(237,237,237,0.34)'}
+                strokeWidth={activeRailStage === 0 ? '1.75' : '1.25'}
+              />
+              {/* Lock shackle + keyhole geometry */}
+              <path
+                d="M 26 42 V 37 A 6 6 0 0 1 38 37 V 42"
+                stroke={activeRailStage === 0 ? '#4cc38a' : '#ededed'}
+                strokeWidth="1.5"
+                strokeLinecap="round"
+              />
+              <rect
+                x="23.5"
+                y="42"
+                width="17"
+                height="12"
+                rx="2"
+                stroke={activeRailStage === 0 ? '#4cc38a' : '#ededed'}
+                strokeWidth="1.5"
+              />
+              <circle
+                cx="32"
+                cy="48"
+                r="1.5"
+                fill={activeRailStage === 0 ? '#4cc38a' : '#ededed'}
+              />
+            </g>
+
+            {/* Stage 2 Node: Geometric Code-Proof Shield Prism */}
+            <g
+              className="cursor-pointer"
+              onClick={() => setActiveRailStage(1)}
+              onMouseEnter={() => setActiveRailStage(1)}
+            >
+              <polygon
+                points="210,16 235,30 235,58 210,72 185,58 185,30"
+                fill="none"
+                stroke={activeRailStage === 1 ? '#4cc38a' : 'rgba(237,237,237,0.34)'}
+                strokeWidth={activeRailStage === 1 ? '1.75' : '1.25'}
+              />
+              <polygon
+                points="210,23 229,34 229,54 210,65 191,54 191,34"
+                fill="none"
+                stroke={activeRailStage === 1 ? 'rgba(76,195,138,0.32)' : 'rgba(255,255,255,0.1)'}
+                strokeWidth="1"
+              />
+              <path
+                d="M 202 44.5 L 207.5 50 L 219 38.5"
+                stroke={activeRailStage === 1 ? '#4cc38a' : '#ededed'}
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </g>
+
+            {/* Stage 3 Node: Settlement Release Seal */}
+            <g
+              className="cursor-pointer"
+              onClick={() => setActiveRailStage(2)}
+              onMouseEnter={() => setActiveRailStage(2)}
+            >
+              <polygon
+                points="388,20 409,32 409,56 388,68 367,56 367,32"
+                fill="none"
+                stroke={activeRailStage === 2 ? '#4cc38a' : 'rgba(237,237,237,0.34)'}
+                strokeWidth={activeRailStage === 2 ? '1.75' : '1.25'}
+              />
+              <path
+                d="M 381 36 H 395 M 381 42 H 395 M 384 36 C 390 36 390 42 384 42 H 381 L 392 53"
+                stroke={activeRailStage === 2 ? '#4cc38a' : '#ededed'}
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </g>
+          </svg>
+
+          {/* Frameless 3-column typographic anchor below each vector node */}
+          <div className="grid grid-cols-3 gap-4 pt-1">
+            {ESCROW_RAIL_STAGES.map((item, idx) => {
+              const isSelected = activeRailStage === idx;
+              return (
+                <button
+                  key={item.step}
+                  type="button"
+                  onClick={() => setActiveRailStage(idx as 0 | 1 | 2)}
+                  onMouseEnter={() => setActiveRailStage(idx as 0 | 1 | 2)}
+                  className={`text-left transition-colors cursor-pointer ${
+                    idx === 1 ? 'text-center' : idx === 2 ? 'text-right' : 'text-left'
+                  }`}
+                >
+                  <span
+                    className={`block font-mono text-[10px] tracking-[0.14em] uppercase ${
+                      isSelected ? 'text-[#4cc38a]' : 'text-[#71717a]'
+                    }`}
+                  >
+                    {item.step} · {item.label}
+                  </span>
+                  <span
+                    className={`block font-mono tabular-nums text-base font-medium mt-0.5 ${
+                      isSelected ? 'text-[#ededed]' : 'text-[#a1a1aa]'
+                    }`}
+                  >
+                    {item.metric}
+                  </span>
+                </button>
+              );
+            })}
           </div>
+
+          <p className="mt-4 font-mono text-[11px] leading-relaxed text-[#a1a1a6]">
+            {ESCROW_RAIL_STAGES[activeRailStage].detail}
+          </p>
         </div>
       </div>
 
@@ -672,39 +1091,51 @@ export function FullScreenLoginPage({
         <div className="w-full max-w-[440px] mx-auto my-6 sm:my-8 space-y-5">
           <div>
             <h2 className="text-2xl font-semibold tracking-tight text-[#1f2328]">
-              {authMode === 'CREATE_ACCOUNT' ? 'Sign up for Veridex' : 'Sign in to Veridex'}
+              {authMode === 'CREATE_ACCOUNT'
+                ? 'Sign up for Veridex'
+                : authMode === 'FORGOT_PASSWORD'
+                ? 'Reset your password'
+                : 'Sign in to Veridex'}
             </h2>
             <p className="text-xs text-[#59636e] mt-1">
               {authMode === 'CREATE_ACCOUNT'
                 ? 'Register your account first, then sign in with your credentials.'
+                : authMode === 'FORGOT_PASSWORD'
+                ? resetStep === 'MOBILE'
+                  ? 'Step 1 of 3 — Enter your registered 10-digit mobile number to receive an OTP.'
+                  : resetStep === 'OTP'
+                  ? 'Step 2 of 3 — Enter the 6-digit OTP to verify your mobile number.'
+                  : 'Step 3 of 3 — Mobile verified. Set your new password below.'
                 : 'Enter your registered email and password to access your workspace.'}
             </p>
           </div>
 
-          {/* One-click sandbox: skip signup entirely */}
-          <div className="p-3.5 rounded-[10px] bg-[#f4f4f5] border border-[#171717]/[0.08] space-y-2.5">
-            <div className="text-xs font-medium text-[#171717]">
-              Instant sandbox workspace (no signup required)
+          {/* One-click sandbox: skip signup entirely (hidden during password reset) */}
+          {authMode !== 'FORGOT_PASSWORD' && (
+            <div className="p-3.5 rounded-[10px] bg-[#f4f4f5] border border-[#171717]/[0.08] space-y-2.5">
+              <div className="text-xs font-medium text-[#171717]">
+                Instant sandbox workspace (no signup required)
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => void handleQuickSandbox('client_01')}
+                  className="w-full min-h-[44px] px-3 rounded-[10px] bg-[#171717] hover:bg-[#262626] disabled:opacity-60 text-white text-xs font-medium text-center cursor-pointer"
+                >
+                  Client · Elena Vance
+                </button>
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => void handleQuickSandbox('dev_01')}
+                  className="w-full min-h-[44px] px-3 rounded-[10px] bg-white hover:bg-[#f4f4f5] disabled:opacity-60 border border-[#171717]/12 text-[#171717] text-xs font-medium text-center cursor-pointer"
+                >
+                  Developer · Marcus Chen
+                </button>
+              </div>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <button
-                type="button"
-                disabled={loading}
-                onClick={() => void handleQuickSandbox('client_01')}
-                className="w-full min-h-[44px] px-3 rounded-[10px] bg-[#171717] hover:bg-[#262626] disabled:opacity-60 text-white text-xs font-medium text-center cursor-pointer"
-              >
-                Client · Elena Vance
-              </button>
-              <button
-                type="button"
-                disabled={loading}
-                onClick={() => void handleQuickSandbox('dev_01')}
-                className="w-full min-h-[44px] px-3 rounded-[10px] bg-white hover:bg-[#f4f4f5] disabled:opacity-60 border border-[#171717]/12 text-[#171717] text-xs font-medium text-center cursor-pointer"
-              >
-                Developer · Marcus Chen
-              </button>
-            </div>
-          </div>
+          )}
 
           {/* Success Banner (after registering) */}
           {successMsg && (
@@ -757,154 +1188,387 @@ export function FullScreenLoginPage({
           )}
 
           <form onSubmit={handleSubmit} noValidate className="space-y-4">
-            {/* Email */}
-            <div className="space-y-1">
-              <label htmlFor="veridex-email" className="block text-sm font-medium text-[#1f2328]">
-                Email<span className="text-[#cf222e] ml-0.5">*</span>
-              </label>
-              <input
-                id="veridex-email"
-                type="email"
-                required
-                autoComplete="email"
-                value={email}
-                onChange={(e) => {
-                  setEmail(e.target.value);
-                  setTouched((prev) => ({ ...prev, email: true }));
-                }}
-                placeholder="Email"
-                className={`w-full min-w-0 px-3 py-2 text-base sm:text-sm rounded-md border bg-white text-[#1f2328] placeholder:text-[#8c959f] focus:outline-none transition ${
-                  (touched.email || email.length > 0) && emailError
-                    ? 'border-[#cf222e] focus:border-[#cf222e] focus:ring-2 focus:ring-[#cf222e]/20'
-                    : 'border-[#d0d7de] focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20'
-                }`}
-              />
-              {(touched.email || email.length > 0) && emailError && (
-                <p className="text-[11px] font-medium text-[#cf222e] pt-0.5">⚠️ {emailError}</p>
-              )}
-            </div>
+            {/* STRICT 3-STEP MOBILE OTP FORGOT PASSWORD FLOW */}
+            {authMode === 'FORGOT_PASSWORD' ? (
+              <div className="space-y-4">
+                {/* Compact 3-Step Indicator */}
+                <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#e5e7eb] font-mono text-[11px]">
+                  <span
+                    className={
+                      resetStep === 'MOBILE'
+                        ? 'font-semibold text-[#171717]'
+                        : 'text-[#059669] font-medium'
+                    }
+                  >
+                    {resetStep === 'MOBILE' ? '01' : '✓'} Mobile
+                  </span>
+                  <span className="h-px flex-1 bg-[#e5e7eb]" />
+                  <span
+                    className={
+                      resetStep === 'OTP'
+                        ? 'font-semibold text-[#171717]'
+                        : resetStep === 'NEW_PASSWORD'
+                        ? 'text-[#059669] font-medium'
+                        : 'text-[#8c959f]'
+                    }
+                  >
+                    {resetStep === 'NEW_PASSWORD' ? '✓' : '02'} Verify OTP
+                  </span>
+                  <span className="h-px flex-1 bg-[#e5e7eb]" />
+                  <span
+                    className={
+                      resetStep === 'NEW_PASSWORD'
+                        ? 'font-semibold text-[#171717]'
+                        : 'text-[#8c959f]'
+                    }
+                  >
+                    03 New Password
+                  </span>
+                </div>
 
-            {/* Password */}
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-center justify-between gap-1.5">
-                <label htmlFor="veridex-password" className="block text-sm font-medium text-[#1f2328]">
-                  {authMode === 'FORGOT_PASSWORD' ? 'New Password' : 'Password'}
-                  <span className="text-[#cf222e] ml-0.5">*</span>
-                </label>
-                <div className="flex flex-wrap items-center gap-3">
-                  {authMode === 'SIGN_IN' && (
+                {/* STEP 1: ONLY Mobile Number Input */}
+                {resetStep === 'MOBILE' && (
+                  <div className="space-y-4">
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="veridex-reset-mobile"
+                        className="block text-sm font-medium text-[#1f2328]"
+                      >
+                        Registered Mobile Number<span className="text-[#cf222e] ml-0.5">*</span>
+                      </label>
+                      <div className="flex items-center rounded-md border border-[#d0d7de] bg-white focus-within:border-[#059669] focus-within:ring-2 focus-within:ring-[#059669]/20 transition">
+                        <span className="px-3 py-2 text-sm font-mono text-[#59636e] border-r border-[#e5e7eb] select-none">
+                          +91
+                        </span>
+                        <input
+                          id="veridex-reset-mobile"
+                          type="tel"
+                          inputMode="numeric"
+                          maxLength={10}
+                          autoFocus
+                          value={resetMobileNumber}
+                          onChange={(e) => {
+                            setResetMobileNumber(e.target.value.replace(/\D/g, '').slice(0, 10));
+                            setTouched((prev) => ({ ...prev, resetMobile: true }));
+                          }}
+                          placeholder="10-digit mobile number"
+                          className="w-full min-w-0 px-3 py-2 text-base sm:text-sm font-mono bg-transparent text-[#1f2328] placeholder:text-[#8c959f] focus:outline-none"
+                        />
+                      </div>
+                      {(touched.resetMobile || resetMobileNumber.length > 0) && resetMobileError ? (
+                        <p className="text-[11px] font-medium text-[#cf222e] pt-0.5">
+                          {resetMobileError}
+                        </p>
+                      ) : (
+                        <p className="text-[11px] text-[#59636e] leading-snug pt-0.5">
+                          Enter the 10-digit mobile number linked to your Veridex account. We will send a 6-digit OTP to verify it is you.
+                        </p>
+                      )}
+                    </div>
+
                     <button
-                      type="button"
-                      onClick={() => switchMode('FORGOT_PASSWORD')}
-                      className="text-xs font-semibold text-[#059669] hover:underline cursor-pointer"
+                      type="submit"
+                      disabled={loading || resetMobileNumber.replace(/\D/g, '').length !== 10}
+                      className="w-full min-h-[44px] py-2.5 px-4 rounded-md bg-[#1f883d] hover:bg-[#1a7f37] disabled:opacity-50 text-white text-sm font-semibold shadow-sm transition flex items-center justify-center gap-2 cursor-pointer"
                     >
-                      Forgot password?
+                      {loading ? (
+                        <>
+                          <span className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" />
+                          <span>Sending OTP...</span>
+                        </>
+                      ) : (
+                        <span>Send Mobile OTP</span>
+                      )}
                     </button>
-                  )}
-                  {authMode === 'FORGOT_PASSWORD' && (
+                  </div>
+                )}
+
+                {/* STEP 2: ONLY 6-Digit OTP Input & Explicit Verification (Never auto-filled) */}
+                {resetStep === 'OTP' && (
+                  <div className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#59636e]">
+                      <span>
+                        OTP issued for <strong className="font-mono text-[#1f2328]">{resetMaskedPhone}</strong>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setResetStep('MOBILE');
+                          setEnteredResetCode('');
+                          setResetSandboxOtpHint(null);
+                          setResetSmsNotice(null);
+                          setErrorMsg(null);
+                        }}
+                        className="text-xs font-medium text-[#0969da] hover:underline cursor-pointer"
+                      >
+                        Change number
+                      </button>
+                    </div>
+
+                    {resetDeliveryMode === 'SANDBOX_PREVIEW' && resetSandboxOtpHint ? (
+                      <div className="p-3 rounded-md bg-[#f8fafc] border border-[#cbd5e1] text-xs text-[#334155] space-y-1.5">
+                        <div className="font-semibold text-[#0f172a]">
+                          Preview SMS Inbox (Live SMS gateway not configured)
+                        </div>
+                        <p className="leading-relaxed text-[11px] text-[#475569]">
+                          {resetSmsNotice}
+                        </p>
+                        <div className="pt-1 font-mono text-sm font-semibold tracking-[0.22em] text-[#059669]">
+                          OTP: {resetSandboxOtpHint}
+                        </div>
+                      </div>
+                    ) : resetSmsNotice ? (
+                      <div className="p-3 rounded-md bg-[#dafbe1] border border-[#4ac26b]/50 text-[#116329] text-xs leading-relaxed">
+                        {resetSmsNotice}
+                      </div>
+                    ) : null}
+
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="veridex-reset-otp"
+                        className="block text-sm font-medium text-[#1f2328]"
+                      >
+                        Enter 6-Digit Mobile OTP<span className="text-[#cf222e] ml-0.5">*</span>
+                      </label>
+                      <input
+                        id="veridex-reset-otp"
+                        type="text"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        maxLength={6}
+                        autoFocus
+                        value={enteredResetCode}
+                        onChange={(e) => setEnteredResetCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                        placeholder="000000"
+                        className="w-full min-w-0 px-3 py-2.5 text-base sm:text-sm font-mono tracking-[0.35em] text-center rounded-md border border-[#d0d7de] bg-white text-[#1f2328] placeholder:text-[#cbd5e1] focus:outline-none focus:border-[#059669] focus:ring-2 focus:ring-[#059669]/20 transition"
+                      />
+                      <p className="text-[11px] text-[#59636e]">
+                        Valid for 5 minutes · Up to 5 verification attempts.
+                      </p>
+                    </div>
+
                     <button
-                      type="button"
-                      onClick={() => switchMode('SIGN_IN')}
-                      className="text-xs font-semibold text-[#0969da] hover:underline cursor-pointer"
+                      type="submit"
+                      disabled={loading || enteredResetCode.replace(/\D/g, '').length !== 6}
+                      className="w-full min-h-[44px] py-2.5 px-4 rounded-md bg-[#1f883d] hover:bg-[#1a7f37] disabled:opacity-50 text-white text-sm font-semibold shadow-sm transition flex items-center justify-center gap-2 cursor-pointer"
                     >
-                      &larr; Back to Sign in
+                      {loading ? (
+                        <>
+                          <span className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" />
+                          <span>Verifying OTP...</span>
+                        </>
+                      ) : (
+                        <span>Verify OTP</span>
+                      )}
                     </button>
-                  )}
+
+                    <div className="flex items-center justify-between text-xs pt-1">
+                      <span className="text-[#59636e]">Didn&apos;t receive the code?</span>
+                      <button
+                        type="button"
+                        disabled={loading || resetCooldownSec > 0}
+                        onClick={() => void handleRequestMobileOtp()}
+                        className="font-medium text-[#059669] hover:underline disabled:text-[#8c959f] disabled:no-underline cursor-pointer"
+                      >
+                        {resetCooldownSec > 0 ? `Resend in ${resetCooldownSec}s` : 'Resend OTP'}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* STEP 3: New Password + Confirm New Password (Unlocked ONLY after OTP verification) */}
+                {resetStep === 'NEW_PASSWORD' && resetVerifiedToken && (
+                  <div className="space-y-4">
+                    <div className="p-3 rounded-md bg-[#dafbe1] border border-[#4ac26b]/50 text-[#116329] text-xs font-medium flex items-center justify-between gap-2">
+                      <span>✓ Mobile {resetMaskedPhone} verified</span>
+                      {resetMatchedEmail && (
+                        <span className="font-mono text-[11px] text-[#116329]/80">{resetMatchedEmail}</span>
+                      )}
+                    </div>
+
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                        <label
+                          htmlFor="veridex-new-password"
+                          className="block text-sm font-medium text-[#1f2328]"
+                        >
+                          New Password<span className="text-[#cf222e] ml-0.5">*</span>
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword((prev) => !prev)}
+                          className="text-xs font-medium text-[#0969da] hover:underline cursor-pointer"
+                        >
+                          {showPassword ? 'Hide' : 'Show'}
+                        </button>
+                      </div>
+                      <input
+                        id="veridex-new-password"
+                        type={showPassword ? 'text' : 'password'}
+                        required
+                        autoComplete="new-password"
+                        autoFocus
+                        value={password}
+                        onChange={(e) => {
+                          setPassword(e.target.value);
+                          setTouched((prev) => ({ ...prev, password: true }));
+                        }}
+                        placeholder="Enter new strong password"
+                        className={`w-full min-w-0 px-3 py-2 text-base sm:text-sm rounded-md border bg-white text-[#1f2328] placeholder:text-[#8c959f] focus:outline-none transition ${
+                          (touched.password || password.length > 0) && passwordError
+                            ? 'border-[#cf222e] focus:border-[#cf222e] focus:ring-2 focus:ring-[#cf222e]/20'
+                            : 'border-[#d0d7de] focus:border-[#059669] focus:ring-2 focus:ring-[#059669]/20'
+                        }`}
+                      />
+                      {(touched.password || password.length > 0) && passwordError ? (
+                        <p className="text-[11px] font-medium text-[#cf222e] pt-0.5">{passwordError}</p>
+                      ) : (
+                        <p className="text-[11px] text-[#59636e] leading-snug pt-0.5">
+                          Minimum 8 characters with 1 uppercase, 1 lowercase, 1 number, and 1 special character.
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="space-y-1">
+                      <label
+                        htmlFor="veridex-confirm-new-password"
+                        className="block text-sm font-medium text-[#1f2328]"
+                      >
+                        Confirm New Password<span className="text-[#cf222e] ml-0.5">*</span>
+                      </label>
+                      <input
+                        id="veridex-confirm-new-password"
+                        type={showPassword ? 'text' : 'password'}
+                        required
+                        autoComplete="new-password"
+                        value={confirmNewPassword}
+                        onChange={(e) => {
+                          setConfirmNewPassword(e.target.value);
+                          setTouched((prev) => ({ ...prev, confirmNewPassword: true }));
+                        }}
+                        placeholder="Re-enter new password"
+                        className="w-full min-w-0 px-3 py-2 text-base sm:text-sm rounded-md border border-[#d0d7de] bg-white text-[#1f2328] placeholder:text-[#8c959f] focus:outline-none focus:border-[#059669] focus:ring-2 focus:ring-[#059669]/20 transition"
+                      />
+                      {touched.confirmNewPassword &&
+                        confirmNewPassword.length > 0 &&
+                        password !== confirmNewPassword && (
+                          <p className="text-[11px] font-medium text-[#cf222e] pt-0.5">
+                            Passwords do not match.
+                          </p>
+                        )}
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={loading}
+                      className="w-full min-h-[44px] py-2.5 px-4 rounded-md bg-[#1f883d] hover:bg-[#1a7f37] disabled:opacity-60 text-white text-sm font-semibold shadow-sm transition flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      {loading ? (
+                        <>
+                          <span className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" />
+                          <span>Updating password...</span>
+                        </>
+                      ) : (
+                        <span>Update Password &amp; Sign In</span>
+                      )}
+                    </button>
+                  </div>
+                )}
+
+                <div className="pt-1 text-center">
                   <button
                     type="button"
-                    onClick={() => setShowPassword((prev) => !prev)}
+                    onClick={() => switchMode('SIGN_IN')}
                     className="text-xs font-medium text-[#0969da] hover:underline cursor-pointer"
                   >
-                    {showPassword ? 'Hide' : 'Show'}
+                    &larr; Back to Sign in
                   </button>
                 </div>
               </div>
-
-              {authMode === 'FORGOT_PASSWORD' && (
-                <div className="p-3.5 rounded-[10px] bg-[#f4f4f5] border border-[#171717]/12 space-y-2.5 mb-2">
-                  <div className="text-xs font-medium text-[#171717]">
-                    1. Mobile OTP Verification (Instant SMS OTP)
-                  </div>
-                  <div className="flex flex-col sm:flex-row gap-2">
-                    <input
-                      type="tel"
-                      inputMode="numeric"
-                      maxLength={10}
-                      value={resetMobileNumber}
-                      onChange={(e) => setResetMobileNumber(e.target.value.replace(/\D/g, ''))}
-                      placeholder="10-digit Mobile Number"
-                      className="w-full sm:flex-1 px-3 py-2 text-xs font-mono rounded-[8px] border border-[#171717]/15 bg-white text-[#171717]"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => void handleSendPasswordResetMail()}
-                      className="w-full sm:w-auto px-3.5 py-2 min-h-[40px] rounded-[8px] bg-[#059669] hover:bg-[#047857] text-white text-xs font-medium cursor-pointer whitespace-nowrap"
-                    >
-                      {emailResetRefCode ? '↻ Resend Mobile OTP' : '📱 Send Mobile OTP'}
-                    </button>
-                  </div>
-                  {emailResetRefCode && (
-                    <div className="space-y-1">
-                      <label className="block text-xs font-medium text-[#171717]">
-                        Enter 6-Digit Mobile OTP
-                      </label>
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        maxLength={6}
-                        value={enteredResetCode}
-                        onChange={(e) => setEnteredResetCode(e.target.value.replace(/\D/g, ''))}
-                        placeholder="6-digit OTP"
-                        className="w-full px-3 py-1.5 text-xs font-mono rounded-[8px] border border-[#171717]/15 bg-white text-[#171717]"
-                      />
-                    </div>
-                  )}
-                </div>
-              )}
-
-              <input
-                id="veridex-password"
-                type={showPassword ? 'text' : 'password'}
-                required
-                autoComplete={authMode === 'CREATE_ACCOUNT' || authMode === 'FORGOT_PASSWORD' ? 'new-password' : 'current-password'}
-                value={password}
-                onChange={(e) => {
-                  setPassword(e.target.value);
-                  setTouched((prev) => ({ ...prev, password: true }));
-                }}
-                placeholder={authMode === 'FORGOT_PASSWORD' ? 'Enter new strong password' : 'Password'}
-                className={`w-full min-w-0 px-3 py-2 text-base sm:text-sm rounded-md border bg-white text-[#1f2328] placeholder:text-[#8c959f] focus:outline-none transition ${
-                  (touched.password || password.length > 0) && passwordError
-                    ? 'border-[#cf222e] focus:border-[#cf222e] focus:ring-2 focus:ring-[#cf222e]/20'
-                    : 'border-[#d0d7de] focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20'
-                }`}
-              />
-              {(touched.password || password.length > 0) && passwordError ? (
-                <p className="text-[11px] font-medium text-[#cf222e] pt-0.5">⚠️ {passwordError}</p>
-              ) : (
-                (authMode === 'CREATE_ACCOUNT' || authMode === 'FORGOT_PASSWORD') && (
-                  <p className="text-[11px] text-[#59636e] leading-snug pt-0.5">
-                    Minimum 8 characters with at least 1 uppercase, 1 lowercase, 1 number, and 1 special character.
-                  </p>
-                )
-              )}
-
-              {authMode === 'FORGOT_PASSWORD' && (
-                <div className="pt-2 space-y-1">
-                  <label className="block text-sm font-medium text-[#1f2328]">
-                    Confirm New Password<span className="text-[#cf222e] ml-0.5">*</span>
+            ) : (
+              <>
+                {/* Email */}
+                <div className="space-y-1">
+                  <label htmlFor="veridex-email" className="block text-sm font-medium text-[#1f2328]">
+                    Email<span className="text-[#cf222e] ml-0.5">*</span>
                   </label>
                   <input
+                    id="veridex-email"
+                    type="email"
+                    required
+                    autoComplete="email"
+                    value={email}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      setTouched((prev) => ({ ...prev, email: true }));
+                    }}
+                    placeholder="Email"
+                    className={`w-full min-w-0 px-3 py-2 text-base sm:text-sm rounded-md border bg-white text-[#1f2328] placeholder:text-[#8c959f] focus:outline-none transition ${
+                      (touched.email || email.length > 0) && emailError
+                        ? 'border-[#cf222e] focus:border-[#cf222e] focus:ring-2 focus:ring-[#cf222e]/20'
+                        : 'border-[#d0d7de] focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20'
+                    }`}
+                  />
+                  {(touched.email || email.length > 0) && emailError && (
+                    <p className="text-[11px] font-medium text-[#cf222e] pt-0.5">{emailError}</p>
+                  )}
+                </div>
+
+                {/* Password */}
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <label htmlFor="veridex-password" className="block text-sm font-medium text-[#1f2328]">
+                      Password<span className="text-[#cf222e] ml-0.5">*</span>
+                    </label>
+                    <div className="flex flex-wrap items-center gap-3">
+                      {authMode === 'SIGN_IN' && (
+                        <button
+                          type="button"
+                          onClick={() => switchMode('FORGOT_PASSWORD')}
+                          className="text-xs font-semibold text-[#059669] hover:underline cursor-pointer"
+                        >
+                          Forgot password?
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((prev) => !prev)}
+                        className="text-xs font-medium text-[#0969da] hover:underline cursor-pointer"
+                      >
+                        {showPassword ? 'Hide' : 'Show'}
+                      </button>
+                    </div>
+                  </div>
+
+                  <input
+                    id="veridex-password"
                     type={showPassword ? 'text' : 'password'}
                     required
-                    value={confirmNewPassword}
-                    onChange={(e) => setConfirmNewPassword(e.target.value)}
-                    placeholder="Re-enter new password"
-                    className="w-full px-3 py-2 text-sm rounded-md border border-[#d0d7de] bg-white text-[#1f2328] focus:outline-none focus:border-[#0969da]"
+                    autoComplete={authMode === 'CREATE_ACCOUNT' ? 'new-password' : 'current-password'}
+                    value={password}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      setTouched((prev) => ({ ...prev, password: true }));
+                    }}
+                    placeholder="Password"
+                    className={`w-full min-w-0 px-3 py-2 text-base sm:text-sm rounded-md border bg-white text-[#1f2328] placeholder:text-[#8c959f] focus:outline-none transition ${
+                      (touched.password || password.length > 0) && passwordError
+                        ? 'border-[#cf222e] focus:border-[#cf222e] focus:ring-2 focus:ring-[#cf222e]/20'
+                        : 'border-[#d0d7de] focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20'
+                    }`}
                   />
+                  {(touched.password || password.length > 0) && passwordError ? (
+                    <p className="text-[11px] font-medium text-[#cf222e] pt-0.5">{passwordError}</p>
+                  ) : (
+                    authMode === 'CREATE_ACCOUNT' && (
+                      <p className="text-[11px] text-[#59636e] leading-snug pt-0.5">
+                        Minimum 8 characters with at least 1 uppercase, 1 lowercase, 1 number, and 1 special character.
+                      </p>
+                    )
+                  )}
                 </div>
-              )}
-            </div>
+              </>
+            )}
 
             {/* Full Name (Sign Up only) */}
             {authMode === 'CREATE_ACCOUNT' && (
@@ -939,32 +1603,34 @@ export function FullScreenLoginPage({
               </div>
             )}
 
-            {/* Phone Number (Sign Up optional / validated 10 digits) */}
+            {/* Phone Number (Sign Up required 10 digits for Mobile OTP recovery) */}
             {authMode === 'CREATE_ACCOUNT' && (
               <div className="space-y-1">
                 <label htmlFor="veridex-phone" className="block text-sm font-medium text-[#1f2328]">
-                  Phone Number <span className="text-xs font-normal text-[#59636e]">(10 digits)</span>
+                  Mobile Number<span className="text-[#cf222e] ml-0.5">*</span>{' '}
+                  <span className="text-xs font-normal text-[#59636e]">(10 digits, used for OTP recovery)</span>
                 </label>
                 <input
                   id="veridex-phone"
                   type="tel"
                   inputMode="numeric"
                   maxLength={10}
+                  required
                   value={phoneNumber}
                   onChange={(e) => {
-                    const digitsOnly = e.target.value.replace(/[^0-9a-zA-Z]/g, '');
+                    const digitsOnly = e.target.value.replace(/\D/g, '').slice(0, 10);
                     setPhoneNumber(digitsOnly);
                     setTouched((prev) => ({ ...prev, phone: true }));
                   }}
                   placeholder="9876543210"
-                  className={`w-full px-3 py-2 text-sm rounded-md border bg-white text-[#1f2328] placeholder:text-[#8c959f] focus:outline-none transition ${
+                  className={`w-full min-w-0 px-3 py-2 text-base sm:text-sm font-mono rounded-md border bg-white text-[#1f2328] placeholder:text-[#8c959f] focus:outline-none transition ${
                     (touched.phone || phoneNumber.length > 0) && phoneError
                       ? 'border-[#cf222e] focus:border-[#cf222e] focus:ring-2 focus:ring-[#cf222e]/20'
                       : 'border-[#d0d7de] focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20'
                   }`}
                 />
                 {(touched.phone || phoneNumber.length > 0) && phoneError && (
-                  <p className="text-[11px] font-medium text-[#cf222e] pt-0.5">⚠️ {phoneError}</p>
+                  <p className="text-[11px] font-medium text-[#cf222e] pt-0.5">{phoneError}</p>
                 )}
               </div>
             )}
@@ -1107,25 +1773,25 @@ export function FullScreenLoginPage({
               </div>
             )}
 
-            {/* Primary Green CTA Button (matching GitHub's Create account >) */}
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full py-2.5 px-4 rounded-md bg-[#1f883d] hover:bg-[#1a7f37] active:bg-[#187733] disabled:opacity-60 text-white text-sm font-semibold shadow-sm transition flex items-center justify-center gap-2 cursor-pointer"
-            >
-              {loading ? (
-                <>
-                  <span className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" />
-                  <span>{authMode === 'CREATE_ACCOUNT' ? 'Creating account...' : 'Signing in...'}</span>
-                </>
-              ) : authMode === 'CREATE_ACCOUNT' ? (
-                <span>Create account &rsaquo;</span>
-              ) : authMode === 'FORGOT_PASSWORD' ? (
-                <span>Update Password &amp; Sign In &rsaquo;</span>
-              ) : (
-                <span>Sign in &rsaquo;</span>
-              )}
-            </button>
+            {/* Primary Green CTA Button (Sign In / Create Account only — Forgot Password has per-step buttons) */}
+            {authMode !== 'FORGOT_PASSWORD' && (
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full min-h-[44px] py-2.5 px-4 rounded-md bg-[#1f883d] hover:bg-[#1a7f37] active:bg-[#187733] disabled:opacity-60 text-white text-sm font-semibold shadow-sm transition flex items-center justify-center gap-2 cursor-pointer"
+              >
+                {loading ? (
+                  <>
+                    <span className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" />
+                    <span>{authMode === 'CREATE_ACCOUNT' ? 'Creating account...' : 'Signing in...'}</span>
+                  </>
+                ) : authMode === 'CREATE_ACCOUNT' ? (
+                  <span>Create account &rsaquo;</span>
+                ) : (
+                  <span>Sign in &rsaquo;</span>
+                )}
+              </button>
+            )}
 
             {authMode === 'CREATE_ACCOUNT' && (
               <p className="text-[11px] text-[#59636e] leading-relaxed">

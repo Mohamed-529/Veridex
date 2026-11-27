@@ -716,6 +716,7 @@ export class AppDatabase {
       .prepare('SELECT version FROM schema_migrations WHERE version = 8')
       .get() as { version: number } | undefined;
     if (existingV8) {
+      this.runMobileOtpResetMigrations();
       return;
     }
 
@@ -733,6 +734,53 @@ export class AppDatabase {
       this.raw
         .prepare('INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)')
         .run(8, '008_prompt7_backend_hardening_indexes', new Date().toISOString());
+    });
+
+    this.runMobileOtpResetMigrations();
+  }
+
+  private runMobileOtpResetMigrations(): void {
+    const existingV9 = this.raw
+      .prepare('SELECT version FROM schema_migrations WHERE version = 9')
+      .get() as { version: number } | undefined;
+    if (existingV9) {
+      return;
+    }
+
+    this.withTransaction(() => {
+      const userCols = this.raw
+        .prepare('PRAGMA table_info(users)')
+        .all() as Array<{ name: string }>;
+      const colNames = new Set(userCols.map((c) => c.name));
+      if (!colNames.has('phone')) {
+        this.raw.exec('ALTER TABLE users ADD COLUMN phone TEXT NULL;');
+      }
+
+      this.raw.exec(`
+        CREATE INDEX IF NOT EXISTS idx_users_phone ON users(phone);
+
+        CREATE TABLE IF NOT EXISTS password_reset_challenges (
+          id TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          phone TEXT NOT NULL,
+          otp_hash TEXT NOT NULL,
+          expires_at INTEGER NOT NULL,
+          attempts INTEGER NOT NULL DEFAULT 0,
+          max_attempts INTEGER NOT NULL DEFAULT 5,
+          verified_at INTEGER NULL,
+          reset_token_hash TEXT NULL,
+          reset_token_expires_at INTEGER NULL,
+          consumed_at INTEGER NULL,
+          created_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_pwd_reset_phone ON password_reset_challenges(phone);
+        CREATE INDEX IF NOT EXISTS idx_pwd_reset_user ON password_reset_challenges(user_id);
+        CREATE INDEX IF NOT EXISTS idx_pwd_reset_token_hash ON password_reset_challenges(reset_token_hash);
+      `);
+
+      this.raw
+        .prepare('INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)')
+        .run(9, '009_mobile_otp_password_reset', new Date().toISOString());
     });
   }
 

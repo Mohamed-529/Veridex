@@ -59,6 +59,7 @@ export class UserRepository {
       id: String(row.id),
       name: String(row.name),
       email: String(row.email),
+      phone: row.phone !== undefined && row.phone !== null ? String(row.phone) : null,
       role: String(row.role) as UserRole,
       isActive: Number(row.is_active) === 1,
       isDemoAccount: Number(row.is_demo_account) === 1,
@@ -69,7 +70,7 @@ export class UserRepository {
   public findById(id: string): User | null {
     const row = this.rawDb
       .prepare(
-        'SELECT id, name, email, role, is_active, is_demo_account, created_at FROM users WHERE id = ?'
+        'SELECT id, name, email, phone, role, is_active, is_demo_account, created_at FROM users WHERE id = ?'
       )
       .get(id);
     return row ? this.mapUserRow(row) : null;
@@ -78,7 +79,7 @@ export class UserRepository {
   public findByEmailWithPassword(email: string): UserWithPasswordRow | null {
     const row = this.rawDb
       .prepare(
-        'SELECT id, name, email, password_hash, role, is_active, is_demo_account, created_at FROM users WHERE lower(email) = lower(?)'
+        'SELECT id, name, email, phone, password_hash, role, is_active, is_demo_account, created_at FROM users WHERE lower(email) = lower(?)'
       )
       .get(email);
     if (!row) {
@@ -90,10 +91,40 @@ export class UserRepository {
     };
   }
 
+  public findByPhone(phoneDigits: string): UserWithPasswordRow | null {
+    const clean = phoneDigits.replace(/\D/g, '').slice(-10);
+    if (clean.length !== 10) {
+      return null;
+    }
+    const row = this.rawDb
+      .prepare(
+        `SELECT id, name, email, phone, password_hash, role, is_active, is_demo_account, created_at
+         FROM users
+         WHERE is_active = 1 AND (phone = ? OR substr(replace(replace(replace(coalesce(phone, ''), ' ', ''), '-', ''), '+', ''), -10) = ?)
+         ORDER BY created_at DESC
+         LIMIT 1`
+      )
+      .get(clean, clean);
+    if (!row) {
+      return null;
+    }
+    return {
+      ...this.mapUserRow(row),
+      passwordHash: String(row.password_hash),
+    };
+  }
+
+  public updatePasswordHash(userId: string, passwordHash: string): boolean {
+    const res = this.rawDb
+      .prepare('UPDATE users SET password_hash = ? WHERE id = ?')
+      .run(passwordHash, userId);
+    return Number(res.changes) > 0;
+  }
+
   public listAll(): User[] {
     const rows = this.rawDb
       .prepare(
-        'SELECT id, name, email, role, is_active, is_demo_account, created_at FROM users ORDER BY id ASC'
+        'SELECT id, name, email, phone, role, is_active, is_demo_account, created_at FROM users ORDER BY id ASC'
       )
       .all();
     return rows.map((r) => this.mapUserRow(r));
@@ -103,21 +134,24 @@ export class UserRepository {
     id: string;
     name: string;
     email: string;
+    phone?: string | null;
     passwordHash: string;
     role: UserRole;
     isActive: boolean;
     isDemoAccount: boolean;
     createdAt: string;
   }): User {
+    const normalizedPhone = user.phone ? user.phone.replace(/\D/g, '').slice(-10) || null : null;
     this.rawDb
       .prepare(
-        `INSERT INTO users (id, name, email, password_hash, role, is_active, is_demo_account, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO users (id, name, email, phone, password_hash, role, is_active, is_demo_account, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         user.id,
         user.name,
         user.email,
+        normalizedPhone,
         user.passwordHash,
         user.role,
         user.isActive ? 1 : 0,
@@ -128,6 +162,7 @@ export class UserRepository {
       id: user.id,
       name: user.name,
       email: user.email,
+      phone: normalizedPhone,
       role: user.role,
       isActive: user.isActive,
       isDemoAccount: user.isDemoAccount,
