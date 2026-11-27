@@ -355,3 +355,35 @@
   animation: veridex-eagle-soar 8s ease-in-out infinite;
   will-change: transform;
 }
+
+/* Architectural SVG Hero Background: continuous stroke-dashoffset flow */
+@keyframes veridex-track-flow {
+  0% {
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: -420;
+  }
+}
+
+@keyframes veridex-track-flow-reverse {
+  0% {
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: 420;
+  }
+}
+
+.veridex-arch-flow {
+  animation: veridex-track-flow 18s linear infinite;
+}
+
+.veridex-arch-flow-slow {
+  animation: veridex-track-flow 28s linear infinite;
+}
+
+.veridex-arch-flow-rev {
+  animation: veridex-track-flow-reverse 22s linear infinite;
+}
+
