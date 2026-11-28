@@ -99,214 +99,200 @@ export function SiteFooter({
 
   return (
     <>
-      <footer
-        className={`w-full border-t border-[#d0d7de]/80 ${
-          variant === 'subtle' ? 'bg-[#f6f8fa]' : 'bg-white'
-        } text-[#59636e]`}
-      >
-        <div className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 py-10 sm:py-12">
-          <div className="grid grid-cols-2 lg:grid-cols-5 gap-7 sm:gap-8 lg:gap-10">
-            {/* Brand Column */}
-            <div className="col-span-2 lg:col-span-2 space-y-3.5">
-              <div className="flex items-center gap-2.5 flex-wrap">
-                <button
-                  type="button"
-                  onClick={() => handleLink('/', undefined)}
-                  className="flex items-center group cursor-pointer"
-                  title="Back to top"
-                >
-                  <VeridexLogo size="sm" theme="light" showWordmark className="group-hover:scale-[1.03] transition" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveInfoKey('PAYPAL_HOLD')}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#dafbe1] hover:bg-[#c2f5ce] text-[#116329] text-[10px] font-mono font-semibold transition cursor-pointer"
-                >
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#1f883d] animate-pulse" />
-                  Live Sandbox
-                </button>
-              </div>
-
-              <p className="text-xs text-[#59636e] leading-relaxed max-w-xs">
-                Autonomous software escrow &amp; tri-agent verification engine connecting real GitHub delivery to deterministic PayPal settlement.
-              </p>
-
-              <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] font-mono text-[#59636e]">
-                <button
-                  type="button"
-                  onClick={() => setActiveInfoKey('PAYPAL_HOLD')}
-                  className="px-2.5 py-1 rounded bg-[#f6f8fa] hover:bg-[#e9efe6] hover:text-[#0b1f17] border border-[#d0d7de] transition cursor-pointer"
-                >
-                  Orders v2
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveInfoKey('SHA256')}
-                  className="px-2.5 py-1 rounded bg-[#f6f8fa] hover:bg-[#e9efe6] hover:text-[#0b1f17] border border-[#d0d7de] transition cursor-pointer"
-                >
-                  SHA-256 Ledger
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveInfoKey('HUMAN_GATE')}
-                  className="px-2.5 py-1 rounded bg-[#f6f8fa] hover:bg-[#e9efe6] hover:text-[#0b1f17] border border-[#d0d7de] transition cursor-pointer"
-                >
-                  Non-Custodial
-                </button>
-              </div>
+      {variant === 'subtle' ? (
+        /* SLEEK SINGLE-LINE MINIMAL FOOTER BAR INSIDE INNER WORKBENCH PAGES */
+        <footer className="w-full border-t border-[#E2E8F0] bg-[#F8FAFC] text-[#64748B] py-3 px-4">
+          <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2 font-mono text-[11px] text-[#0F172A]">
+              <span>&copy; 2026 Veridex &middot; SHA-256 Audit Ledger</span>
             </div>
-
-            {/* Platform Column */}
-            <div className="space-y-3">
-              <h4 className="text-xs font-semibold uppercase tracking-wider text-[#1f2328]">
-                Platform
-              </h4>
-              <ul className="space-y-2.5 text-xs">
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => handleLink('/dashboard', 'CREATE_ACCOUNT')}
-                    className="hover:text-[#1f883d] hover:underline underline-offset-4 transition cursor-pointer text-left"
-                  >
-                    Contract Overview
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => handleLink('/reviews', 'SIGN_IN')}
-                    className="hover:text-[#1f883d] hover:underline underline-offset-4 transition cursor-pointer text-left"
-                  >
-                    Tri-Agent Verification
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => handleLink('/timeline', 'SIGN_IN')}
-                    className="hover:text-[#1f883d] hover:underline underline-offset-4 transition cursor-pointer text-left"
-                  >
-                    Milestone Schedule
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => handleLink('/intelligence', 'SIGN_IN')}
-                    className="hover:text-[#1f883d] hover:underline underline-offset-4 transition cursor-pointer text-left"
-                  >
-                    Financial Ledger
-                  </button>
-                </li>
-              </ul>
+            <div className="flex flex-wrap items-center gap-2 text-xs text-[#475569]">
+              <button
+                type="button"
+                onClick={() => setActiveInfoKey('TERMS')}
+                className="hover:text-[#059669] hover:underline underline-offset-4 transition cursor-pointer"
+              >
+                Terms
+              </button>
+              <span>&middot;</span>
+              <button
+                type="button"
+                onClick={() => setActiveInfoKey('PRIVACY')}
+                className="hover:text-[#059669] hover:underline underline-offset-4 transition cursor-pointer"
+              >
+                Privacy
+              </button>
+              <span>&middot;</span>
+              <button
+                type="button"
+                onClick={() => setActiveInfoKey('HUMAN_GATE')}
+                className="hover:text-[#059669] hover:underline underline-offset-4 transition cursor-pointer"
+              >
+                Fiduciary Gate
+              </button>
             </div>
-
-            {/* Workspaces Column */}
-            <div className="space-y-3">
-              <h4 className="text-xs font-semibold uppercase tracking-wider text-[#1f2328]">
-                Workspaces
-              </h4>
-              <ul className="space-y-2.5 text-xs">
-                <li>
+          </div>
+        </footer>
+      ) : (
+        /* PROFESSIONAL 3-COLUMN FOOTER ON PUBLIC LANDING, SIGN-IN/SIGN-UP, AND WELCOME HOME */
+        <footer className="w-full border-t border-[#d0d7de]/80 bg-white text-[#59636e]">
+          <div className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 py-10 sm:py-12">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8 lg:gap-12">
+              {/* Left Column: Veridex Logo + 1-line platform description + security badges */}
+              <div className="space-y-3.5">
+                <div className="flex items-center gap-2.5 flex-wrap">
                   <button
                     type="button"
-                    onClick={() => handleLink('/dashboard', 'CREATE_ACCOUNT')}
-                    className="hover:text-[#1f883d] hover:underline underline-offset-4 transition cursor-pointer text-left"
+                    onClick={() => handleLink('/', undefined)}
+                    className="flex items-center group cursor-pointer"
+                    title="Back to top"
                   >
-                    For Clients (Hiring)
+                    <VeridexLogo size="sm" theme="light" showWordmark className="group-hover:scale-[1.03] transition" />
                   </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => handleLink('/marketplace', 'CREATE_ACCOUNT')}
-                    className="hover:text-[#1f883d] hover:underline underline-offset-4 transition cursor-pointer text-left"
-                  >
-                    Developer Workspace
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => handleLink('/trust', 'SIGN_IN')}
-                    className="hover:text-[#1f883d] hover:underline underline-offset-4 transition cursor-pointer text-left"
-                  >
-                    Evidence Passport
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => handleLink('/docs', 'SIGN_IN')}
-                    className="hover:text-[#1f883d] hover:underline underline-offset-4 transition cursor-pointer text-left"
-                  >
-                    OpenAPI &amp; SDK Docs
-                  </button>
-                </li>
-              </ul>
-            </div>
-
-            {/* Governance Column (All 4 buttons interactive!) */}
-            <div className="space-y-3">
-              <h4 className="text-xs font-semibold uppercase tracking-wider text-[#1f2328]">
-                Governance
-              </h4>
-              <ul className="space-y-2.5 text-xs">
-                <li>
                   <button
                     type="button"
                     onClick={() => setActiveInfoKey('PAYPAL_HOLD')}
-                    className="hover:text-[#1f883d] hover:underline underline-offset-4 transition cursor-pointer text-left"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#dafbe1] hover:bg-[#c2f5ce] text-[#116329] text-[10px] font-mono font-semibold transition cursor-pointer"
                   >
-                    29-Day PayPal Auth Hold
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#1f883d] animate-pulse" />
+                    Live Sandbox
                   </button>
-                </li>
-                <li>
+                </div>
+
+                <p className="text-xs text-[#59636e] leading-relaxed max-w-sm">
+                  Autonomous software escrow &amp; tri-agent verification engine connecting real GitHub delivery to deterministic INR &amp; PayPal settlement.
+                </p>
+
+                <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] font-mono text-[#59636e]">
+                  <button
+                    type="button"
+                    onClick={() => setActiveInfoKey('PAYPAL_HOLD')}
+                    className="px-2.5 py-1 rounded bg-[#f6f8fa] hover:bg-[#e9efe6] hover:text-[#0b1f17] border border-[#d0d7de] transition cursor-pointer"
+                  >
+                    UPI &amp; Orders v2
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveInfoKey('SHA256')}
+                    className="px-2.5 py-1 rounded bg-[#f6f8fa] hover:bg-[#e9efe6] hover:text-[#0b1f17] border border-[#d0d7de] transition cursor-pointer"
+                  >
+                    SHA-256 Ledger
+                  </button>
                   <button
                     type="button"
                     onClick={() => setActiveInfoKey('HUMAN_GATE')}
-                    className="hover:text-[#1f883d] hover:underline underline-offset-4 transition cursor-pointer text-left"
+                    className="px-2.5 py-1 rounded bg-[#f6f8fa] hover:bg-[#e9efe6] hover:text-[#0b1f17] border border-[#d0d7de] transition cursor-pointer"
                   >
-                    Human-Only Capture Gate
+                    Non-Custodial
                   </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => setActiveInfoKey('TERMS')}
-                    className="hover:text-[#1f883d] hover:underline underline-offset-4 transition cursor-pointer text-left"
-                  >
-                    Terms of Service
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => setActiveInfoKey('PRIVACY')}
-                    className="hover:text-[#1f883d] hover:underline underline-offset-4 transition cursor-pointer text-left"
-                  >
-                    Privacy &amp; Security
-                  </button>
-                </li>
-              </ul>
-            </div>
-          </div>
-        </div>
+                </div>
+              </div>
 
-        {/* Bottom Legal & Architecture Bar */}
-        <div className="border-t border-[#d0d7de]/70 bg-[#f6f8fa]">
-          <div className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-[#59636e]">
-            <div className="flex items-center gap-2">
-              <span className="font-semibold text-[#1f2328]">&copy; 2026 Veridex</span>
-              <span>&middot;</span>
-              <span>All rights reserved.</span>
-            </div>
-            <div className="font-mono text-[10px] sm:text-[11px] text-[#59636e] text-center sm:text-right">
-              SQLite ACID Persistence &bull; Hash-Chained SHA-256 Audit &bull; Non-Custodial Intent: AUTHORIZE
+              {/* Middle Column: Platform & Workspaces links */}
+              <div className="space-y-3">
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-[#1f2328]">
+                  Platform &amp; Workspaces
+                </h4>
+                <ul className="space-y-2.5 text-xs">
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => handleLink('/', 'SIGN_IN')}
+                      className="hover:text-[#1f883d] hover:underline underline-offset-4 transition cursor-pointer text-left"
+                    >
+                      How It Works
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => handleLink('/marketplace', 'CREATE_ACCOUNT')}
+                      className="hover:text-[#1f883d] hover:underline underline-offset-4 transition cursor-pointer text-left"
+                    >
+                      Client Studio
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => handleLink('/reviews', 'CREATE_ACCOUNT')}
+                      className="hover:text-[#1f883d] hover:underline underline-offset-4 transition cursor-pointer text-left"
+                    >
+                      Developer Portal
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => handleLink('/trust', 'SIGN_IN')}
+                      className="hover:text-[#1f883d] hover:underline underline-offset-4 transition cursor-pointer text-left"
+                    >
+                      Evidence Passport
+                    </button>
+                  </li>
+                </ul>
+              </div>
+
+              {/* Right Column: Governance & Legal */}
+              <div className="space-y-3">
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-[#1f2328]">
+                  Governance &amp; Legal
+                </h4>
+                <ul className="space-y-2.5 text-xs">
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => setActiveInfoKey('PAYPAL_HOLD')}
+                      className="hover:text-[#1f883d] hover:underline underline-offset-4 transition cursor-pointer text-left"
+                    >
+                      29-Day Auth Hold
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => setActiveInfoKey('HUMAN_GATE')}
+                      className="hover:text-[#1f883d] hover:underline underline-offset-4 transition cursor-pointer text-left"
+                    >
+                      Human-Only Capture Gate
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => setActiveInfoKey('TERMS')}
+                      className="hover:text-[#1f883d] hover:underline underline-offset-4 transition cursor-pointer text-left"
+                    >
+                      Terms of Service
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => setActiveInfoKey('PRIVACY')}
+                      className="hover:text-[#1f883d] hover:underline underline-offset-4 transition cursor-pointer text-left"
+                    >
+                      Privacy &amp; Security
+                    </button>
+                  </li>
+                </ul>
+              </div>
             </div>
           </div>
-        </div>
-      </footer>
+
+          {/* Horizontal Divider & Bottom Copyright / Verdict Bar */}
+          <div className="border-t border-[#d0d7de]/70 bg-[#f6f8fa]">
+            <div className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-[#59636e]">
+              <div className="font-semibold text-[#1f2328] text-center sm:text-left">
+                &copy; 2026 Veridex &middot; Autonomous Software Escrow &amp; Tri-Agent Verification
+              </div>
+              <div className="font-mono text-[10px] sm:text-[11px] text-[#59636e] text-center sm:text-right">
+                SQLite ACID Persistence &bull; Hash-Chained SHA-256 Audit &bull; Non-Custodial Intent: AUTHORIZE
+              </div>
+            </div>
+          </div>
+        </footer>
+      )}
 
       {/* Interactive Governance / Legal / Security Info Modal */}
       {activeInfo && (

@@ -14,6 +14,7 @@ export interface DeveloperShowcaseProfile {
   name: string;
   email: string;
   avatar: string;
+  avatarUrl?: string;
   headline: string;
   bio: string;
   location: string;
@@ -41,6 +42,7 @@ export interface UserFullProfile {
   role: 'CLIENT' | 'DEVELOPER' | 'REVIEWER';
   name: string;
   email: string;
+  avatarUrl?: string;
   headline: string;
   bio: string;
   location: string;
@@ -60,6 +62,49 @@ export interface UserFullProfile {
   projects: DeveloperPortfolioProject[];
   updatedAt: string;
 }
+
+export const DEFAULT_DEVELOPER_AVATARS: Record<string, string> = {
+  dev_01: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=900&q=80',
+  dev_02: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=900&q=80',
+  dev_03: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=900&q=80',
+  dev_04: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=900&q=80',
+  dev_05: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=900&q=80',
+  dev_06: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=900&q=80',
+  client_01: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=900&q=80',
+};
+
+export const PRESET_PORTRAIT_GALLERY: Array<{ id: string; label: string; url: string }> = [
+  {
+    id: 'portrait_1',
+    label: 'Systems Lead',
+    url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=900&q=80',
+  },
+  {
+    id: 'portrait_2',
+    label: 'Cloud Architect',
+    url: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=900&q=80',
+  },
+  {
+    id: 'portrait_3',
+    label: 'Full-Stack Eng',
+    url: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=900&q=80',
+  },
+  {
+    id: 'portrait_4',
+    label: 'Mobile Principal',
+    url: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=900&q=80',
+  },
+  {
+    id: 'portrait_5',
+    label: 'AI & FinTech',
+    url: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=900&q=80',
+  },
+  {
+    id: 'portrait_6',
+    label: 'Security Lead',
+    url: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=900&q=80',
+  },
+];
 
 const STORAGE_KEY = 'veridex_developer_profiles_v1';
 const USER_PROFILES_KEY = 'veridex_user_full_profiles_v1';
@@ -92,7 +137,11 @@ export function getAllRegisteredDeveloperProfiles(): DeveloperShowcaseProfile[] 
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as DeveloperShowcaseProfile[]) : [];
+    if (!Array.isArray(parsed)) return [];
+    return (parsed as DeveloperShowcaseProfile[]).map((p) => ({
+      ...p,
+      avatarUrl: p.avatarUrl || DEFAULT_DEVELOPER_AVATARS[p.userId],
+    }));
   } catch {
     return [];
   }
@@ -106,11 +155,15 @@ export function getDeveloperProfile(userId: string): DeveloperShowcaseProfile | 
 
 export function upsertDeveloperProfile(profile: DeveloperShowcaseProfile): DeveloperShowcaseProfile[] {
   const all = getAllRegisteredDeveloperProfiles();
-  const idx = all.findIndex((p) => p.userId === profile.userId);
+  const normalized: DeveloperShowcaseProfile = {
+    ...profile,
+    avatarUrl: profile.avatarUrl || DEFAULT_DEVELOPER_AVATARS[profile.userId],
+  };
+  const idx = all.findIndex((p) => p.userId === normalized.userId);
   const next =
     idx >= 0
-      ? all.map((p, i) => (i === idx ? profile : p))
-      : [profile, ...all];
+      ? all.map((p, i) => (i === idx ? normalized : p))
+      : [normalized, ...all];
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
     void pushKeyToCloudSync(STORAGE_KEY, next);
@@ -128,6 +181,7 @@ export function getUserProfileById(userId: string): UserFullProfile | null {
     if (map[userId]) {
       return {
         ...map[userId],
+        avatarUrl: map[userId].avatarUrl || DEFAULT_DEVELOPER_AVATARS[userId],
         upiId: map[userId].upiId ?? '',
         bankAccountNumber: map[userId].bankAccountNumber ?? '',
         ifscCode: map[userId].ifscCode ?? '',
@@ -144,6 +198,7 @@ export function getUserProfileById(userId: string): UserFullProfile | null {
     role: devProf.role ?? 'DEVELOPER',
     name: devProf.name,
     email: devProf.email,
+    avatarUrl: devProf.avatarUrl || DEFAULT_DEVELOPER_AVATARS[devProf.userId],
     headline: devProf.headline,
     bio: devProf.bio,
     location: devProf.location,
@@ -173,6 +228,7 @@ export function getUserFullProfile(user: User | null): UserFullProfile | null {
     if (map[user.id]) {
       return {
         ...map[user.id],
+        avatarUrl: map[user.id].avatarUrl || DEFAULT_DEVELOPER_AVATARS[user.id],
         upiId: map[user.id].upiId ?? '',
         bankAccountNumber: map[user.id].bankAccountNumber ?? '',
         ifscCode: map[user.id].ifscCode ?? '',
@@ -188,6 +244,7 @@ export function getUserFullProfile(user: User | null): UserFullProfile | null {
     role: user.role,
     name: devProf?.name || user.name,
     email: devProf?.email || user.email,
+    avatarUrl: devProf?.avatarUrl || DEFAULT_DEVELOPER_AVATARS[user.id],
     headline:
       devProf?.headline ||
       (user.role === 'CLIENT' ? 'Software Product Client & Contract Fiduciary' : 'Full-Stack Software Engineer'),
@@ -212,46 +269,51 @@ export function getUserFullProfile(user: User | null): UserFullProfile | null {
 }
 
 export function saveUserFullProfile(profile: UserFullProfile): UserFullProfile {
+  const normalized: UserFullProfile = {
+    ...profile,
+    avatarUrl: profile.avatarUrl || DEFAULT_DEVELOPER_AVATARS[profile.userId],
+  };
   try {
     const raw = window.localStorage.getItem(USER_PROFILES_KEY);
     const map: Record<string, UserFullProfile> = raw ? JSON.parse(raw) : {};
-    map[profile.userId] = profile;
+    map[normalized.userId] = normalized;
     window.localStorage.setItem(USER_PROFILES_KEY, JSON.stringify(map));
     void pushKeyToCloudSync(USER_PROFILES_KEY, map);
   } catch {
     // Ignore quota errors
   }
 
-  if (profile.role === 'DEVELOPER') {
+  if (normalized.role === 'DEVELOPER') {
     upsertDeveloperProfile({
-      userId: profile.userId,
-      name: profile.name,
-      email: profile.email,
-      avatar: getInitials(profile.name),
-      headline: profile.headline,
-      bio: profile.bio,
-      location: profile.location,
-      hourlyRate: profile.hourlyRate,
-      yearsExperience: profile.yearsExperience,
-      availability: profile.availability,
-      githubUrl: profile.githubUrl,
-      portfolioUrl: profile.portfolioUrl,
-      skills: profile.skills,
-      projects: profile.projects,
-      upiId: profile.upiId,
-      bankAccountNumber: profile.bankAccountNumber,
-      ifscCode: profile.ifscCode,
-      paypalEmail: profile.paypalEmail,
-      preferredCurrency: profile.preferredCurrency,
-      phone: profile.phone,
-      companyName: profile.companyName,
-      role: profile.role,
+      userId: normalized.userId,
+      name: normalized.name,
+      email: normalized.email,
+      avatar: getInitials(normalized.name),
+      avatarUrl: normalized.avatarUrl,
+      headline: normalized.headline,
+      bio: normalized.bio,
+      location: normalized.location,
+      hourlyRate: normalized.hourlyRate,
+      yearsExperience: normalized.yearsExperience,
+      availability: normalized.availability,
+      githubUrl: normalized.githubUrl,
+      portfolioUrl: normalized.portfolioUrl,
+      skills: normalized.skills,
+      projects: normalized.projects,
+      upiId: normalized.upiId,
+      bankAccountNumber: normalized.bankAccountNumber,
+      ifscCode: normalized.ifscCode,
+      paypalEmail: normalized.paypalEmail,
+      preferredCurrency: normalized.preferredCurrency,
+      phone: normalized.phone,
+      companyName: normalized.companyName,
+      role: normalized.role,
       isRegisteredUser: true,
-      updatedAt: profile.updatedAt,
+      updatedAt: normalized.updatedAt,
     });
   }
 
-  return profile;
+  return normalized;
 }
 
 export interface BilateralContractBankingDetails {

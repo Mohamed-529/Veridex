@@ -154,6 +154,21 @@ export function getAllLocalContractMetas(): StoredContractMeta[] {
   return filtered;
 }
 
+export function purgeDemoSandboxLocalClutter(): void {
+  const list = readJson<StoredContractMeta[]>(CONTRACTS_KEY, []);
+  if (!Array.isArray(list) || list.length === 0) return;
+  const cleaned = list.filter(
+    (m) =>
+      m?.contract?.id &&
+      !isSeedContractId(m.contract.id) &&
+      m.contract.clientId !== 'client_01' &&
+      m.contract.developerId !== 'dev_01'
+  );
+  if (cleaned.length !== list.length) {
+    writeJson(CONTRACTS_KEY, cleaned);
+  }
+}
+
 export function getLocalContracts(): Contract[] {
   return getAllLocalContractMetas().map((m) => m.contract);
 }

@@ -15,7 +15,12 @@ import { Link, usePathname, useNavigate } from '../../router/Router.tsx';
 import type { User } from '../../types/domain.ts';
 import { SiteFooter } from './SiteFooter.tsx';
 import { VeridexLogo } from '../brand/VeridexLogo.tsx';
-import { getInitials, isDemoSandboxUser } from '../../utils/developerProfiles.ts';
+import {
+  DEFAULT_DEVELOPER_AVATARS,
+  getInitials,
+  getUserFullProfile,
+  isDemoSandboxUser,
+} from '../../utils/developerProfiles.ts';
 
 interface AppShellProps {
   currentUser: User | null;
@@ -137,6 +142,7 @@ export function AppShell({
       role: 'CLIENT',
       org: 'Acme FinTech Buyer',
       avatar: 'EV',
+      avatarUrl: DEFAULT_DEVELOPER_AVATARS['client_01'],
       color: 'bg-emerald-600',
     },
     {
@@ -145,11 +151,13 @@ export function AppShell({
       role: 'DEVELOPER',
       org: 'Core Systems Lead',
       avatar: 'MC',
+      avatarUrl: DEFAULT_DEVELOPER_AVATARS['dev_01'],
       color: 'bg-blue-600',
     },
   ];
 
   const isCustomRegisteredUser = Boolean(currentUser && !isDemoSandboxUser(currentUser));
+  const savedUserProfile = getUserFullProfile(currentUser);
 
   const currentPersonaData = currentUser
     ? {
@@ -160,6 +168,7 @@ export function AppShell({
           ? `Registered ${currentUser.role === 'DEVELOPER' ? 'Developer' : 'Client'}`
           : personas.find((p) => p.id === currentUser.id)?.org ?? currentUser.email,
         avatar: getInitials(currentUser.name),
+        avatarUrl: savedUserProfile?.avatarUrl || DEFAULT_DEVELOPER_AVATARS[currentUser.id],
         color: currentUser.role === 'DEVELOPER' ? 'bg-blue-600' : 'bg-emerald-600',
       }
     : personas[0];
@@ -235,9 +244,17 @@ export function AppShell({
                   className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-lg bg-white hover:bg-[#F8FAFC] border border-[#E2E8F0] transition text-left cursor-pointer"
                 >
                   <div
-                    className={`w-6 h-6 rounded-full text-white text-[10px] font-bold flex items-center justify-center ${currentPersonaData.color}`}
+                    className={`w-6 h-6 rounded-full text-white text-[10px] font-bold flex items-center justify-center overflow-hidden ${currentPersonaData.color}`}
                   >
-                    {currentPersonaData.avatar}
+                    {currentPersonaData.avatarUrl ? (
+                      <img
+                        src={currentPersonaData.avatarUrl}
+                        alt={currentPersonaData.name}
+                        className="w-full h-full object-cover rounded-full"
+                      />
+                    ) : (
+                      currentPersonaData.avatar
+                    )}
                   </div>
                   <div className="hidden lg:flex flex-col text-left pr-1">
                     <span className="text-xs font-semibold text-[#0F172A] leading-tight">
@@ -259,9 +276,17 @@ export function AppShell({
                     {isCustomRegisteredUser && (
                       <div className="w-full flex items-center gap-3 px-3 py-2 rounded-[10px] bg-[#f4f4f5] text-[#171717] font-medium mb-1.5">
                         <div
-                          className={`w-7 h-7 rounded-full text-white text-xs font-medium flex items-center justify-center shrink-0 ${currentPersonaData.color}`}
+                          className={`w-7 h-7 rounded-full text-white text-xs font-medium flex items-center justify-center shrink-0 overflow-hidden ${currentPersonaData.color}`}
                         >
-                          {currentPersonaData.avatar}
+                          {currentPersonaData.avatarUrl ? (
+                            <img
+                              src={currentPersonaData.avatarUrl}
+                              alt={currentPersonaData.name}
+                              className="w-full h-full object-cover rounded-full"
+                            />
+                          ) : (
+                            currentPersonaData.avatar
+                          )}
                         </div>
                         <div className="flex-1 truncate">
                           <div className="text-xs truncate">{currentPersonaData.name}</div>
@@ -293,9 +318,17 @@ export function AppShell({
                               }`}
                             >
                               <div
-                                className={`w-7 h-7 rounded-full text-white text-xs font-medium flex items-center justify-center shrink-0 ${p.color}`}
+                                className={`w-7 h-7 rounded-full text-white text-xs font-medium flex items-center justify-center shrink-0 overflow-hidden ${p.color}`}
                               >
-                                {p.avatar}
+                                {p.avatarUrl ? (
+                                  <img
+                                    src={p.avatarUrl}
+                                    alt={p.name}
+                                    className="w-full h-full object-cover rounded-full"
+                                  />
+                                ) : (
+                                  p.avatar
+                                )}
                               </div>
                               <div className="flex-1 truncate">
                                 <div className="text-xs">{p.name}</div>
@@ -396,9 +429,12 @@ export function AppShell({
         {children}
       </main>
 
-      {/* Global Unified Veridex Site Footer on every page (with bottom space for mobile tab bar) */}
+      {/* Global Unified Veridex Site Footer on every page (3-col on Welcome Home /, 1-line minimal on inner workbench pages) */}
       <div className="pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0">
-        <SiteFooter onNavigatePath={(path) => navigate(path)} variant="subtle" />
+        <SiteFooter
+          onNavigatePath={(path) => navigate(path)}
+          variant={currentPath === '/' || currentPath === '/onboarding' ? 'light' : 'subtle'}
+        />
       </div>
 
       {/* Mobile Bottom-Center Circular Menu Button -> Expands into Elevated 4-Item Capsule Bar Above It (Positioned above the bottom-left Embarko badge) */}

@@ -4,6 +4,7 @@ import type { User, Contract, PayPalTransactionRecord } from '../types/domain.ts
 import { DeveloperFullProfileModal } from '../components/marketplace/DeveloperFullProfileModal.tsx';
 import { DeveloperAccordionShowcase } from '../components/marketplace/DeveloperAccordionShowcase.tsx';
 import {
+  DEFAULT_DEVELOPER_AVATARS,
   getAllRegisteredDeveloperProfiles,
   getDeveloperProfile,
   getInitials,
@@ -288,12 +289,18 @@ export function MarketplacePage({
 
   const toShowcaseProfile = (dev: DeveloperProfile): DeveloperShowcaseProfile => {
     const saved = registeredDevProfiles.find((p) => p.userId === dev.id);
-    if (saved) return saved;
+    if (saved) {
+      return {
+        ...saved,
+        avatarUrl: saved.avatarUrl || DEFAULT_DEVELOPER_AVATARS[dev.id],
+      };
+    }
     return {
       userId: dev.id,
       name: dev.name,
       email: `${dev.githubUser}@veridex.example`,
       avatar: dev.avatar,
+      avatarUrl: DEFAULT_DEVELOPER_AVATARS[dev.id],
       headline: dev.title,
       bio: dev.bio,
       location:
@@ -341,6 +348,87 @@ export function MarketplacePage({
     ),
     ...VETTED_DEVELOPERS.map(toShowcaseProfile),
   ];
+
+  // Score available developers against Client's Step 1 requirement keywords & generatedSpec.techStack
+  const activeScopeText = (
+    generatedSpec?.summary ||
+    generatedSpec?.title ||
+    unassignedContract?.description ||
+    unassignedContract?.title ||
+    promptInput ||
+    ''
+  ).toLowerCase();
+
+  const aiRecommendation = React.useMemo(() => {
+    if (!generatedSpec && !unassignedContract) return null;
+    const specSkills = (generatedSpec?.techStack ?? ['React', 'TypeScript', 'FastAPI']).map((s) =>
+      s.toLowerCase()
+    );
+    let bestDev = allShowcaseDevelopers[0];
+    let bestScore = -1;
+    let bestMatches: string[] = [];
+
+    for (const dev of allShowcaseDevelopers) {
+      let score = 0;
+      const matchedSkills: string[] = [];
+      for (const sk of dev.skills) {
+        const lowerSk = sk.toLowerCase();
+        if (activeScopeText.includes(lowerSk) || specSkills.includes(lowerSk)) {
+          score += 3;
+          matchedSkills.push(sk);
+        }
+      }
+      const bioAndHeadline = `${dev.headline} ${dev.bio}`.toLowerCase();
+      if (/mobile|flight|react native|ios|android/.test(activeScopeText) && /mobile|react native/.test(bioAndHeadline)) {
+        score += 5;
+      }
+      if (/ai|agent|llm|gemini|python|fastapi/.test(activeScopeText) && /ai|agent|python|fastapi/.test(bioAndHeadline)) {
+        score += 5;
+      }
+      if (/ui|frontend|design|react|tailwind|web/.test(activeScopeText) && /ui|react|full-stack/.test(bioAndHeadline)) {
+        score += 4;
+      }
+      if (/payment|oauth|security|auth|escrow|api/.test(activeScopeText) && /security|oauth|payment|systems/.test(bioAndHeadline)) {
+        score += 5;
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        bestDev = dev;
+        bestMatches = matchedSkills.length > 0 ? matchedSkills : dev.skills.slice(0, 3);
+      }
+    }
+
+    if (!bestDev) return null;
+    return {
+      developer: bestDev,
+      matchedSkills: bestMatches,
+      reason: `Matched on ${bestMatches.slice(0, 3).join(', ')} & ${bestDev.projects[0]?.title || 'verified portfolio'}`,
+    };
+  }, [generatedSpec, unassignedContract, activeScopeText, allShowcaseDevelopers]);
+
+  // Auto-select the AI recommended developer as soon as Step 1 completes (while allowing manual override)
+  useEffect(() => {
+    if ((generatedSpec || unassignedContract) && aiRecommendation && !hasPickedDeveloper) {
+      const rec = aiRecommendation.developer;
+      setSelectedDeveloper({
+        id: rec.userId,
+        name: rec.name,
+        title: rec.headline,
+        avatar: rec.avatar,
+        proofScore: 99,
+        completedMilestones: rec.projects.length,
+        testPassRate: 99.6,
+        avgDeliveryDelayHours: 0,
+        skills: rec.skills,
+        hourlyRateEquivalent: rec.hourlyRate || '₹950/hr',
+        bio: rec.bio,
+        verifiedBadges: ['AI Recommended'],
+        githubUser:
+          rec.githubUrl.replace(/^https?:\/\/github\.com\//i, '') || rec.name.toLowerCase(),
+        activeContracts: 0,
+      });
+    }
+  }, [generatedSpec, unassignedContract, aiRecommendation, hasPickedDeveloper]);
 
   // Real-time input validation
   const promptValidationErr = validateMeaningfulText(promptInput, {
@@ -1317,15 +1405,17 @@ export function MarketplacePage({
                   </section>
                 )}
 
-                {/* STEP 02: DEVELOPER DIRECTORY */}
-                <section className="bg-white rounded-3xl p-4 sm:p-6 lg:p-7 border border-[rgba(11,31,23,0.08)] shadow-sm space-y-5">
+                {/* STEP 02: DEVELOPER DIRECTORY (LOCKED UNTIL STEP 1 IS COMPLETE) */}
+                <section className="bg-white rounded-3xl p-4 sm:p-6 lg:p-7 border border-[rgba(11,31,23,0.08)] shadow-sm space-y-5 relative">
                   <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[rgba(11,31,23,0.06)] pb-4">
                     <div>
                       <h2 className="text-base sm:text-lg font-bold text-[#0b1f17]">
-                        Select Your Developer
+                        Step 2 · Select Your Developer
                       </h2>
                       <p className="text-xs text-[#3d5248]">
-                        Review verified engineering portfolios and click Select Developer.
+                        {isScopeDone
+                          ? 'AI matched your scope against verified engineer portfolios. Pick our recommendation or choose any engineer.'
+                          : 'Complete Step 1 above to unlock AI-recommended developer matching.'}
                       </p>
                     </div>
                     <span className="text-[11px] font-mono px-3 py-1 rounded-full bg-[#F8FAFC] text-[#0F172A] font-semibold border border-[#E2E8F0]">
@@ -1333,32 +1423,81 @@ export function MarketplacePage({
                     </span>
                   </div>
 
-                  <DeveloperAccordionShowcase
-                    developers={allShowcaseDevelopers}
-                    selectedDeveloperId={selectedDeveloper.id}
-                    onSelectDeveloper={(chosen) => {
-                      setHasPickedDeveloper(true);
-                      setSelectedDeveloper({
-                        id: chosen.userId,
-                        name: chosen.name,
-                        title: chosen.headline,
-                        avatar: chosen.avatar,
-                        proofScore: 98,
-                        completedMilestones: chosen.projects.length,
-                        testPassRate: 100,
-                        avgDeliveryDelayHours: 0,
-                        skills: chosen.skills,
-                        hourlyRateEquivalent: chosen.hourlyRate || 'Custom',
-                        bio: chosen.bio,
-                        verifiedBadges: ['Verified Profile'],
-                        githubUser:
-                          chosen.githubUrl.replace(/^https?:\/\/github\.com\//i, '') ||
-                          chosen.name.toLowerCase(),
-                        activeContracts: 0,
-                      });
-                    }}
-                    onOpenFullProfile={(devProfile) => setFullScreenProfile(devProfile)}
-                  />
+                  {!isScopeDone && (
+                    <div
+                      data-testid="step2-locked-banner"
+                      className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-950 text-xs font-semibold flex items-center justify-between gap-3"
+                    >
+                      <span>
+                        🔒 Complete Step 1 (Generate Milestones &amp; Confirm Scope) first to unlock Developer Selection
+                      </span>
+                      <span className="px-2.5 py-0.5 rounded-full bg-amber-200/70 text-amber-950 font-mono text-[10px] font-bold shrink-0">
+                        STEP 1 REQUIRED
+                      </span>
+                    </div>
+                  )}
+
+                  {isScopeDone && aiRecommendation && (
+                    <div className="p-3.5 rounded-2xl bg-[#f0fdf4] border border-[#059669]/30 flex flex-wrap items-center justify-between gap-3 text-xs">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="px-2.5 py-1 rounded-full bg-[#059669] text-white font-mono text-[10px] font-bold shrink-0">
+                          ⭐ AI Recommended for Your Scope
+                        </span>
+                        <span className="font-bold text-[#0F172A] truncate">
+                          {aiRecommendation.developer.name}
+                        </span>
+                        <span className="text-[#475569] hidden sm:inline truncate">
+                          &mdash; {aiRecommendation.reason}
+                        </span>
+                      </div>
+                      <span className="text-[11px] font-mono text-[#059669] font-semibold">
+                        You can also select any other engineer below
+                      </span>
+                    </div>
+                  )}
+
+                  <div
+                    className={
+                      !isScopeDone
+                        ? 'opacity-50 pointer-events-none select-none transition-opacity'
+                        : 'transition-opacity'
+                    }
+                  >
+                    <DeveloperAccordionShowcase
+                      developers={allShowcaseDevelopers}
+                      selectedDeveloperId={selectedDeveloper.id}
+                      recommendedDeveloperId={
+                        isScopeDone ? aiRecommendation?.developer.userId : undefined
+                      }
+                      recommendationReason={aiRecommendation?.reason}
+                      onSelectDeveloper={(chosen) => {
+                        if (!isScopeDone) return;
+                        setHasPickedDeveloper(true);
+                        setSelectedDeveloper({
+                          id: chosen.userId,
+                          name: chosen.name,
+                          title: chosen.headline,
+                          avatar: chosen.avatar,
+                          proofScore: 98,
+                          completedMilestones: chosen.projects.length,
+                          testPassRate: 100,
+                          avgDeliveryDelayHours: 0,
+                          skills: chosen.skills,
+                          hourlyRateEquivalent: chosen.hourlyRate || 'Custom',
+                          bio: chosen.bio,
+                          verifiedBadges: ['Verified Profile'],
+                          githubUser:
+                            chosen.githubUrl.replace(/^https?:\/\/github\.com\//i, '') ||
+                            chosen.name.toLowerCase(),
+                          activeContracts: 0,
+                        });
+                      }}
+                      onOpenFullProfile={(devProfile) => {
+                        if (!isScopeDone) return;
+                        setFullScreenProfile(devProfile);
+                      }}
+                    />
+                  </div>
                 </section>
 
                 <DeveloperFullProfileModal

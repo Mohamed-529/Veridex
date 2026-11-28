@@ -4,6 +4,8 @@ import type { DeveloperShowcaseProfile } from '../../utils/developerProfiles.ts'
 interface DeveloperAccordionShowcaseProps {
   developers: DeveloperShowcaseProfile[];
   selectedDeveloperId: string;
+  recommendedDeveloperId?: string;
+  recommendationReason?: string;
   onSelectDeveloper: (dev: DeveloperShowcaseProfile) => void;
   onOpenFullProfile: (dev: DeveloperShowcaseProfile) => void;
 }
@@ -19,7 +21,6 @@ interface CardTheme {
   avatarBg: string;
 }
 
-// Strong, bold, high-contrast card palette so every developer tab pops cleanly
 const CARD_THEMES: CardTheme[] = [
   {
     bg: 'bg-gradient-to-b from-[#1d4ed8] to-[#1e3a8a]',
@@ -88,24 +89,32 @@ const COLLAPSED_TAB_PX = 68;
 export function DeveloperAccordionShowcase({
   developers,
   selectedDeveloperId,
+  recommendedDeveloperId,
+  recommendationReason,
   onSelectDeveloper,
   onOpenFullProfile,
 }: DeveloperAccordionShowcaseProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [isHovered, setIsHovered] = useState(false);
 
-  // Anti-jitter refs: hover-intent debounce + transition lock prevents boundary oscillation
   const hoverIntentTimerRef = useRef<number | null>(null);
   const transitionLockUntilRef = useRef<number>(0);
 
-  // Keep activeIndex in bounds when developer list changes
+  // Auto-focus the AI-recommended developer card when recommendation updates
+  useEffect(() => {
+    if (!recommendedDeveloperId) return;
+    const recIdx = developers.findIndex((d) => d.userId === recommendedDeveloperId);
+    if (recIdx >= 0) {
+      setActiveIndex(recIdx);
+    }
+  }, [recommendedDeveloperId, developers]);
+
   useEffect(() => {
     if (activeIndex >= developers.length) {
       setActiveIndex(0);
     }
   }, [developers.length, activeIndex]);
 
-  // Clean up any pending hover timer on unmount
   useEffect(() => {
     return () => {
       if (hoverIntentTimerRef.current !== null) {
@@ -114,7 +123,6 @@ export function DeveloperAccordionShowcase({
     };
   }, []);
 
-  // Subtle auto-advance every 6s when idle (pauses on hover/touch)
   useEffect(() => {
     if (isHovered || developers.length <= 1) return;
     const timer = window.setInterval(() => {
@@ -144,7 +152,6 @@ export function DeveloperAccordionShowcase({
     }
     cancelPendingHover();
     const now = performance.now();
-    // If a slide transition is actively moving tabs under the pointer, ignore boundary bounce
     const remainingLock = Math.max(0, transitionLockUntilRef.current - now);
     const delayMs = remainingLock > 0 ? remainingLock + 40 : 85;
 
@@ -170,12 +177,13 @@ export function DeveloperAccordionShowcase({
       onTouchStart={() => setIsHovered(true)}
     >
       {/* ═══════════════════════════════════════════════════════════════════
-          DESKTOP / LAPTOP (md+): Zero-Jitter Swelling Colored Tabs Accordion
+          DESKTOP / LAPTOP (md+): Full-Bleed Engineer Portrait Accordion
       ═══════════════════════════════════════════════════════════════════ */}
-      <div className="hidden md:flex items-stretch gap-2.5 h-[410px] w-full select-none overflow-hidden">
+      <div className="hidden md:flex items-stretch gap-2.5 h-[420px] w-full select-none overflow-hidden">
         {developers.map((dev, idx) => {
           const isOpen = idx === activeIndex;
           const isMatched = dev.userId === selectedDeveloperId;
+          const isRecommended = dev.userId === recommendedDeveloperId;
           const theme = CARD_THEMES[idx % CARD_THEMES.length];
           const idxStr = String(idx + 1).padStart(2, '0');
 
@@ -206,17 +214,31 @@ export function DeveloperAccordionShowcase({
                 flexBasis: isOpen ? '0%' : `${COLLAPSED_TAB_PX}px`,
                 contain: 'layout paint',
               }}
-              className={`relative rounded-[26px] border overflow-hidden cursor-pointer transition-[flex-grow,flex-basis] duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] shadow-lg will-change-[flex-grow,flex-basis] ${theme.bg} ${theme.border}`}
+              className={`relative rounded-[26px] border overflow-hidden cursor-pointer transition-[flex-grow,flex-basis] duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] shadow-lg will-change-[flex-grow,flex-basis] ${theme.bg} ${
+                isRecommended ? 'border-[#c8f542] ring-2 ring-[#c8f542]/60' : theme.border
+              }`}
             >
-              {/* COLLAPSED SLIM TAB LAYER (Always mounted; crossfades cleanly without reflow) */}
+              {/* FULL-BLEED REALISTIC ENGINEER PHOTO BACKGROUND + DARK GRADIENT SCRIM */}
+              {dev.avatarUrl && (
+                <>
+                  <img
+                    src={dev.avatarUrl}
+                    alt={dev.name}
+                    className="absolute inset-0 w-full h-full object-cover object-center opacity-50 transition-transform duration-700"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-900/55 to-slate-900/30" />
+                </>
+              )}
+
+              {/* COLLAPSED SLIM TAB LAYER */}
               <div
                 aria-hidden={isOpen}
-                className={`absolute inset-0 w-[68px] py-5 px-2 flex flex-col items-center justify-between transition-opacity duration-200 ${
-                  isOpen ? 'opacity-0 pointer-events-none' : 'opacity-100'
+                className={`relative z-10 inset-0 w-[68px] h-full py-5 px-2 flex flex-col items-center justify-between transition-opacity duration-200 ${
+                  isOpen ? 'opacity-0 pointer-events-none hidden' : 'opacity-100'
                 }`}
               >
                 <div className="flex flex-col items-center gap-2">
-                  <span className={`text-[10px] font-mono opacity-75 ${theme.text}`}>
+                  <span className={`text-[10px] font-mono opacity-85 ${theme.text}`}>
                     {idxStr}
                   </span>
                   <span
@@ -231,26 +253,36 @@ export function DeveloperAccordionShowcase({
                 </div>
 
                 <div
-                  className={`w-10 h-10 rounded-full font-bold text-xs flex items-center justify-center shadow-md ring-2 ring-white/25 ${theme.avatarBg}`}
+                  className={`w-10 h-10 rounded-full font-bold text-xs flex items-center justify-center shadow-md ring-2 ring-white/35 overflow-hidden ${theme.avatarBg}`}
                   title={dev.name}
                 >
-                  {dev.avatar}
+                  {dev.avatarUrl ? (
+                    <img
+                      src={dev.avatarUrl}
+                      alt={dev.name}
+                      className="w-full h-full object-cover rounded-full"
+                    />
+                  ) : (
+                    dev.avatar
+                  )}
                 </div>
               </div>
 
-              {/* EXPANDED FULL CARD LAYER (Fixed min-width prevents text reflow jiggle during expansion!) */}
+              {/* EXPANDED FULL CARD LAYER */}
               <div
                 aria-hidden={!isOpen}
-                className={`h-full w-full min-w-[440px] lg:min-w-[520px] p-7 flex flex-col justify-between gap-4 transition-opacity duration-300 ${
+                className={`relative z-10 h-full w-full min-w-[440px] lg:min-w-[520px] p-7 flex flex-col justify-between gap-4 transition-opacity duration-300 ${
                   isOpen ? 'opacity-100 delay-100' : 'opacity-0 pointer-events-none'
                 }`}
               >
-                {/* Top Bar: Emblem + Counter + Status */}
+                {/* Top Bar: Emblem + AI Recommendation Badge + Status */}
                 <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5">
-                    <span className={`text-2xl leading-none font-serif opacity-80 ${theme.text}`}>
-                      ◈
-                    </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {isRecommended && (
+                      <span className="px-3 py-1 rounded-full bg-[#c8f542] text-[#0b1f17] text-[11px] font-mono font-extrabold shadow-sm">
+                        ⭐ AI Recommended for Your Scope
+                      </span>
+                    )}
                     <span
                       className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase tracking-wider whitespace-nowrap ${theme.badgeBg} ${theme.badgeText}`}
                     >
@@ -259,21 +291,23 @@ export function DeveloperAccordionShowcase({
                     </span>
                   </div>
 
-                  <span className={`text-xs font-mono opacity-80 shrink-0 ${theme.text}`}>
+                  <span className={`text-xs font-mono opacity-85 shrink-0 ${theme.text}`}>
                     {idxStr} / {totalStr}
                   </span>
                 </div>
 
                 {/* Center Story: Headline, Bio & Skills */}
-                <div className="space-y-3.5 my-auto min-w-0">
+                <div className="space-y-3 my-auto min-w-0">
                   <h3
                     className={`text-2xl lg:text-[26px] font-bold tracking-tight leading-snug line-clamp-2 ${theme.text}`}
                   >
                     {dev.headline || 'Full-Stack Software Engineer'}
                   </h3>
-                  <p className={`text-sm leading-relaxed line-clamp-3 ${theme.muted}`}>
-                    {dev.bio ||
-                      'Verified developer on Veridex ready to ship milestone-protected software with full portfolio transparency.'}
+                  <p className={`text-sm leading-relaxed line-clamp-2 ${theme.muted}`}>
+                    {isRecommended && recommendationReason
+                      ? recommendationReason
+                      : dev.bio ||
+                        'Verified developer on Veridex ready to ship milestone-protected software with full portfolio transparency.'}
                   </p>
 
                   {/* Skills + Project Count Pills */}
@@ -300,9 +334,17 @@ export function DeveloperAccordionShowcase({
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div
-                      className={`w-11 h-11 rounded-full font-bold text-xs flex items-center justify-center shadow-md ring-2 ring-white/25 shrink-0 ${theme.avatarBg}`}
+                      className={`w-11 h-11 rounded-full font-bold text-xs flex items-center justify-center shadow-md ring-2 ring-white/40 shrink-0 overflow-hidden ${theme.avatarBg}`}
                     >
-                      {dev.avatar}
+                      {dev.avatarUrl ? (
+                        <img
+                          src={dev.avatarUrl}
+                          alt={dev.name}
+                          className="w-full h-full object-cover rounded-full"
+                        />
+                      ) : (
+                        dev.avatar
+                      )}
                     </div>
                     <div className="min-w-0">
                       <div className={`text-sm font-bold truncate ${theme.text}`}>{dev.name}</div>
@@ -348,13 +390,14 @@ export function DeveloperAccordionShowcase({
       </div>
 
       {/* ═══════════════════════════════════════════════════════════════════
-          MOBILE (< md): Smooth Animated Colored Accordion (iOS Safari Native Feel!)
+          MOBILE (< md): Smooth Animated Portrait Accordion
       ═══════════════════════════════════════════════════════════════════ */}
       <div className="md:hidden flex flex-col gap-3 w-full">
-        {/* Quick-Tap Developer Avatar Rail (mirrors laptop tabs on iPhone) */}
+        {/* Quick-Tap Developer Avatar Rail */}
         <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 touch-pan-x">
           {developers.map((dev, idx) => {
             const isOpen = idx === activeIndex;
+            const isRecommended = dev.userId === recommendedDeveloperId;
             const theme = CARD_THEMES[idx % CARD_THEMES.length];
             return (
               <button
@@ -368,50 +411,83 @@ export function DeveloperAccordionShowcase({
                 }`}
               >
                 <span
-                  className={`w-6 h-6 rounded-full text-[10px] font-bold flex items-center justify-center ${
+                  className={`w-6 h-6 rounded-full text-[10px] font-bold flex items-center justify-center overflow-hidden ${
                     isOpen ? theme.avatarBg : 'bg-[#F1F5F9] text-[#0F172A]'
                   }`}
                 >
-                  {dev.avatar}
+                  {dev.avatarUrl ? (
+                    <img
+                      src={dev.avatarUrl}
+                      alt={dev.name}
+                      className="w-full h-full object-cover rounded-full"
+                    />
+                  ) : (
+                    dev.avatar
+                  )}
                 </span>
-                <span className="whitespace-nowrap">{dev.name.split(' ')[0]}</span>
+                <span className="whitespace-nowrap">
+                  {isRecommended ? `⭐ ${dev.name.split(' ')[0]}` : dev.name.split(' ')[0]}
+                </span>
               </button>
             );
           })}
         </div>
 
-        {/* Smoothly Expanding Colored Cards (CSS Grid-Row Transition + iOS Clip Fix) */}
+        {/* Smoothly Expanding Portrait Cards */}
         <div className="flex flex-col gap-2.5 w-full">
           {developers.map((dev, idx) => {
             const isOpen = idx === activeIndex;
             const isMatched = dev.userId === selectedDeveloperId;
+            const isRecommended = dev.userId === recommendedDeveloperId;
             const theme = CARD_THEMES[idx % CARD_THEMES.length];
             const idxStr = String(idx + 1).padStart(2, '0');
 
             return (
               <div
                 key={dev.userId}
-                className={`ios-clip-fix rounded-[22px] border overflow-hidden transition-all duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] shadow-md ${theme.bg} ${theme.border} ${
-                  isOpen ? 'shadow-lg' : 'opacity-95'
-                }`}
+                className={`relative ios-clip-fix rounded-[22px] border overflow-hidden transition-all duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] shadow-md ${theme.bg} ${
+                  isRecommended ? 'border-[#c8f542] ring-2 ring-[#c8f542]/60' : theme.border
+                } ${isOpen ? 'shadow-lg' : 'opacity-95'}`}
               >
+                {dev.avatarUrl && (
+                  <>
+                    <img
+                      src={dev.avatarUrl}
+                      alt={dev.name}
+                      className="absolute inset-0 w-full h-full object-cover object-center opacity-45"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-900/60 to-slate-900/40" />
+                  </>
+                )}
+
                 <button
                   type="button"
                   aria-expanded={isOpen}
                   onClick={() => setActiveIndex(idx)}
-                  className="w-full px-4 py-3.5 min-h-[60px] flex items-center justify-between gap-3 text-left cursor-pointer active:opacity-90 transition"
+                  className="relative z-10 w-full px-4 py-3.5 min-h-[60px] flex items-center justify-between gap-3 text-left cursor-pointer active:opacity-90 transition"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div
-                      className={`w-10 h-10 rounded-full font-bold text-xs flex items-center justify-center shadow-sm ring-2 ring-white/25 shrink-0 transition-transform duration-300 ${theme.avatarBg} ${
+                      className={`w-10 h-10 rounded-full font-bold text-xs flex items-center justify-center shadow-sm ring-2 ring-white/35 shrink-0 overflow-hidden transition-transform duration-300 ${theme.avatarBg} ${
                         isOpen ? 'scale-105' : 'scale-100'
                       }`}
                     >
-                      {dev.avatar}
+                      {dev.avatarUrl ? (
+                        <img
+                          src={dev.avatarUrl}
+                          alt={dev.name}
+                          className="w-full h-full object-cover rounded-full"
+                        />
+                      ) : (
+                        dev.avatar
+                      )}
                     </div>
                     <div className="min-w-0">
-                      <div className={`text-sm font-bold truncate ${theme.text}`}>{dev.name}</div>
+                      <div className={`text-sm font-bold truncate ${theme.text}`}>
+                        {dev.name}
+                      </div>
                       <div className={`text-[11px] truncate ${theme.muted}`}>
+                        {isRecommended ? '⭐ AI Recommended · ' : ''}
                         {dev.hourlyRate || 'Flexible Rate'} &middot; {dev.projects.length}{' '}
                         {dev.projects.length === 1 ? 'Project' : 'Projects'}
                       </div>
@@ -432,9 +508,8 @@ export function DeveloperAccordionShowcase({
                   </div>
                 </button>
 
-                {/* Always-Mounted Animated Expandable Container (Zero Snap on iOS Safari!) */}
                 <div
-                  className={`grid transition-all duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  className={`relative z-10 grid transition-all duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                     isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
                   }`}
                 >
@@ -445,17 +520,26 @@ export function DeveloperAccordionShowcase({
                       }`}
                     >
                       <div className="space-y-1.5">
-                        <span
-                          className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold ${theme.badgeBg} ${theme.badgeText}`}
-                        >
-                          {dev.isRegisteredUser ? 'NEW MEMBER' : 'VETTED'} &middot;{' '}
-                          {dev.availability}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {isRecommended && (
+                            <span className="px-2.5 py-0.5 rounded-full bg-[#c8f542] text-[#0b1f17] text-[10px] font-mono font-extrabold">
+                              ⭐ AI Recommended for Your Scope
+                            </span>
+                          )}
+                          <span
+                            className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold ${theme.badgeBg} ${theme.badgeText}`}
+                          >
+                            {dev.isRegisteredUser ? 'NEW MEMBER' : 'VETTED'} &middot;{' '}
+                            {dev.availability}
+                          </span>
+                        </div>
                         <h3 className={`text-lg font-bold leading-snug ${theme.text}`}>
                           {dev.headline || 'Full-Stack Software Engineer'}
                         </h3>
                         <p className={`text-xs leading-relaxed ${theme.muted}`}>
-                          {dev.bio || 'Tap Full Profile to view complete details and past projects.'}
+                          {isRecommended && recommendationReason
+                            ? recommendationReason
+                            : dev.bio || 'Tap Full Profile to view complete details and past projects.'}
                         </p>
                       </div>
 

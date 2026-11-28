@@ -234,8 +234,10 @@ import { PublicLandingPage } from './components/landing/PublicLandingPage.tsx';
 import { EagleOrbitLoader } from './components/brand/EagleOrbitLoader.tsx';
 import { EagleLostRoutePage } from './components/brand/EagleLostRoutePage.tsx';
 import {
+  getUserFullProfile,
   isDemoSandboxUser,
   resolveBilateralContractBanking,
+  saveUserFullProfile,
 } from './utils/developerProfiles.ts';
 import {
   assignDeveloperToLocalContract,
@@ -246,8 +248,14 @@ import {
   isSeedContractId,
   markContractSettled,
   patchLocalMilestoneState,
+  purgeDemoSandboxLocalClutter,
   type StoredMilestoneWorkflow,
 } from './utils/localWorkflowStore.ts';
+import {
+  validateBankAccountNumber,
+  validateIfscCode,
+  validateUpiId,
+} from './utils/inputValidation.ts';
 import { runStrictDeepCodeVerification } from './utils/deepCodeVerifier.ts';
 import { ProjectLiveChatModal } from './components/chat/ProjectLiveChatModal.tsx';
 import { hydrateCrossDeviceWorkspace } from './utils/cloudSyncAndResilience.ts';
@@ -881,6 +889,39 @@ function AppContent() {
   const [showSearch, setShowSearch] = useState<boolean>(false);
   const [showCreateProject, setShowCreateProject] = useState<boolean>(false);
 
+  // Post-Login Banking & UPI Onboarding Modal State (with Skip for now persistence)
+  const [showBankingModal, setShowBankingModal] = useState<boolean>(false);
+  const [modalUpiId, setModalUpiId] = useState<string>('');
+  const [modalBankAccount, setModalBankAccount] = useState<string>('');
+  const [modalIfscCode, setModalIfscCode] = useState<string>('');
+  const [modalBankingError, setModalBankingError] = useState<string>('');
+
+  useEffect(() => {
+    if (!currentUser || !token || isDemoSandboxUser(currentUser)) {
+      setShowBankingModal(false);
+      return;
+    }
+    const skipKey = `veridex_skip_banking_onboarding_${currentUser.id}`;
+    if (typeof window !== 'undefined' && window.sessionStorage.getItem(skipKey) === '1') {
+      setShowBankingModal(false);
+      return;
+    }
+    const prof = getUserFullProfile(currentUser);
+    const hasCompleteBanking =
+      Boolean(prof?.upiId && prof.upiId.trim()) &&
+      Boolean(prof?.bankAccountNumber && prof.bankAccountNumber.trim()) &&
+      Boolean(prof?.ifscCode && prof.ifscCode.trim());
+    if (!hasCompleteBanking) {
+      setModalUpiId(prof?.upiId || '');
+      setModalBankAccount(prof?.bankAccountNumber || '');
+      setModalIfscCode(prof?.ifscCode || '');
+      setModalBankingError('');
+      setShowBankingModal(true);
+    } else {
+      setShowBankingModal(false);
+    }
+  }, [currentUser, token]);
+
   // Global keyboard shortcut: / or Ctrl+K triggers Search
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -948,6 +989,9 @@ function AppContent() {
   // 1. Switch Persona / Role Handler for active user persona (production-compatible)
   const switchPersona = useCallback(
     async (userId: string, targetRoute?: string) => {
+      // Purge duplicate or stale local demo contracts for Elena & Marcus so sandbox starts with 1 clean contract
+      purgeDemoSandboxLocalClutter();
+
       const auth = await authenticateDemoAccount(userId);
       // Backend unreachable (pure static host): graceful offline fallback without error flash
       const resolvedUser = auth?.user ?? fallbackUsers[userId] ?? fallbackUsers['client_01'];
@@ -978,14 +1022,15 @@ function AppContent() {
     [navigate, currentPath]
   );
 
-  // Un-gated deep links: opening /reviews, /dashboard, etc. without a session boots the sandbox
-  const deepLinkBootedRef = useRef(false);
+  // Strict Authentication Route Guard:
+  // If a user is NOT logged in (!token || !currentUser), visiting ANY protected route
+  // redirects them to the Landing/Sign-In view instead of silently logging into a demo account.
   useEffect(() => {
     if (token && currentUser) return;
-    if (deepLinkBootedRef.current || !DEEP_LINK_ROUTES.has(currentPath)) return;
-    deepLinkBootedRef.current = true;
-    void switchPersona('client_01', currentPath);
-  }, [token, currentUser, currentPath, switchPersona]);
+    if (DEEP_LINK_ROUTES.has(currentPath) || currentPath === '/profile' || currentPath === '/settings') {
+      navigate('/');
+    }
+  }, [token, currentUser, currentPath, navigate]);
 
   // 2. Comprehensive Data Refresh Provider
   const refreshAllData = useCallback(
@@ -2426,7 +2471,8 @@ function AppContent() {
   };
 
   // Scope contracts strictly to the active user:
-  // Demo sandbox users (Elena / Marcus) see seed demo contracts; newly registered users start empty until a contract is created/assigned.
+  // Demo sandbox users (Elena / Marcus) see strictly ONE clean active seed demo contract (contract_seed_01);
+  // newly registered users start empty until a contract is created/assigned.
   // Unassigned contracts (unassigned_open_bidding) NEVER appear in any Developer workspace until explicitly assigned by the Client.
   const scopedContracts =
     currentUser && !isDemoSandboxUser(currentUser)
@@ -2435,13 +2481,10 @@ function AppContent() {
             !isSeedContractId(c.id) &&
             (c.clientId === currentUser.id || c.developerId === currentUser.id)
         )
-      : contracts;
+      : contracts.filter((c) => c.id === 'contract_seed_01');
 
   const scopedContractIds = new Set(scopedContracts.map((c) => c.id));
-  const scopedLedgerRows =
-    currentUser && !isDemoSandboxUser(currentUser)
-      ? ledgerRows.filter((row) => scopedContractIds.has(row.contractId))
-      : ledgerRows;
+  const scopedLedgerRows = ledgerRows.filter((row) => scopedContractIds.has(row.contractId));
 
   // Enforce 1 unassigned project rule & redirect all "+ Create Project" / "+ New Project" actions to /marketplace
   const handleOpenCreateProject = useCallback(() => {
@@ -2764,13 +2807,8 @@ function AppContent() {
     );
   }
 
-  // GATEWAY: Deep links boot the sandbox workspace instead of bouncing to the landing page
-  if ((!currentUser || !token) && DEEP_LINK_ROUTES.has(currentPath)) {
-    return <WorkspaceLoader />;
-  }
-
-  // GATEWAY: Public Hero Landing Page (1-scroll + 30s auto-play video) opens first.
-  // Clicking Sign in / Sign up transitions into the GitHub-style Split-Screen Auth Portal.
+  // GATEWAY: Strict Authentication Route Guard.
+  // Unauthenticated users visiting any route see the Public Hero Landing Page or Sign-In Portal.
   if (!currentUser || !token) {
     if (unauthView === 'LANDING') {
       return (
@@ -2912,6 +2950,177 @@ function AppContent() {
               }}
             />
           </Suspense>
+        )}
+
+        {/* Post-Login Payout & Escrow Setup Popup Modal with "Skip for now →" */}
+        {showBankingModal && currentUser && !isDemoSandboxUser(currentUser) && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="post-login-banking-modal-title"
+          >
+            <div className="w-full max-w-md max-h-[92dvh] overflow-y-auto rounded-2xl bg-white border border-slate-200 shadow-2xl p-4 sm:p-6">
+              <div className="flex items-center justify-between flex-wrap gap-2 mb-3">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-50 border border-emerald-200 text-[11px] font-bold uppercase tracking-wider text-emerald-800">
+                  ⚡ Escrow & Payout Setup
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (typeof window !== 'undefined') {
+                      window.sessionStorage.setItem(
+                        `veridex_skip_banking_onboarding_${currentUser.id}`,
+                        '1'
+                      );
+                    }
+                    setShowBankingModal(false);
+                  }}
+                  className="text-xs font-semibold text-slate-500 hover:text-slate-800 px-2 py-1 rounded"
+                >
+                  Skip for now →
+                </button>
+              </div>
+
+              <h3
+                id="post-login-banking-modal-title"
+                className="text-lg font-bold text-slate-900 tracking-tight mb-1.5"
+              >
+                Complete Your Escrow & UPI Coordinates
+              </h3>
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed mb-4">
+                Welcome to Veridex! Kindly complete your UPI ID, Bank Account Number, and IFSC Code now so you can freeze escrow holds or receive instant milestone payouts once work is verified.
+              </p>
+
+              {modalBankingError && (
+                <div className="mb-3 rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-xs font-medium text-red-700">
+                  {modalBankingError}
+                </div>
+              )}
+
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    UPI ID {currentUser.role === 'DEVELOPER' ? '(for instant milestone payouts)' : '(for escrow hold & refunds)'}
+                  </label>
+                  <input
+                    type="text"
+                    value={modalUpiId}
+                    onChange={(e) => setModalUpiId(e.target.value)}
+                    placeholder="yourname@okaxis"
+                    className="w-full min-w-0 max-w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base sm:text-sm text-slate-900 font-mono focus:outline-none focus:border-emerald-600"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Bank Account Number (9–18 digits)
+                    </label>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={modalBankAccount}
+                      onChange={(e) => setModalBankAccount(e.target.value.replace(/\D/g, '').slice(0, 18))}
+                      placeholder="9 to 18 digits"
+                      className="w-full min-w-0 max-w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base sm:text-sm text-slate-900 font-mono focus:outline-none focus:border-emerald-600"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      IFSC Code (11 chars)
+                    </label>
+                    <input
+                      type="text"
+                      value={modalIfscCode}
+                      onChange={(e) => setModalIfscCode(e.target.value.toUpperCase().slice(0, 11))}
+                      placeholder="HDFC0001234"
+                      className="w-full min-w-0 max-w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base sm:text-sm text-slate-900 font-mono uppercase focus:outline-none focus:border-emerald-600"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-5 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (typeof window !== 'undefined') {
+                      window.sessionStorage.setItem(
+                        `veridex_skip_banking_onboarding_${currentUser.id}`,
+                        '1'
+                      );
+                    }
+                    setShowBankingModal(false);
+                  }}
+                  className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold text-center whitespace-normal sm:whitespace-nowrap transition-colors"
+                >
+                  Skip for now →
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const upiErr = validateUpiId(modalUpiId, true);
+                    if (upiErr) {
+                      setModalBankingError(upiErr);
+                      return;
+                    }
+                    const bankErr = validateBankAccountNumber(modalBankAccount, true);
+                    if (bankErr) {
+                      setModalBankingError(bankErr);
+                      return;
+                    }
+                    const ifscErr = validateIfscCode(modalIfscCode, true);
+                    if (ifscErr) {
+                      setModalBankingError(ifscErr);
+                      return;
+                    }
+                    const normalizedUpi = modalUpiId.trim();
+                    const normalizedBank = modalBankAccount.replace(/\s+/g, '').trim();
+                    const normalizedIfsc = modalIfscCode.trim().toUpperCase();
+                    const existing = getUserFullProfile(currentUser);
+                    saveUserFullProfile({
+                      userId: existing?.userId ?? currentUser.id,
+                      role: existing?.role ?? currentUser.role,
+                      name: existing?.name ?? currentUser.name,
+                      email: existing?.email ?? currentUser.email,
+                      avatarUrl: existing?.avatarUrl,
+                      headline:
+                        existing?.headline ??
+                        (currentUser.role === 'DEVELOPER'
+                          ? 'Full-Stack & AI Software Engineer'
+                          : 'Software Project Client'),
+                      bio: existing?.bio ?? '',
+                      location: existing?.location ?? 'India',
+                      phone: existing?.phone ?? '',
+                      companyName: existing?.companyName ?? '',
+                      hourlyRate: existing?.hourlyRate ?? '₹1,200/hr',
+                      yearsExperience: existing?.yearsExperience ?? '4+ Years',
+                      availability: existing?.availability ?? 'Available Now',
+                      skills: existing?.skills ?? ['TypeScript', 'React', 'Node.js'],
+                      githubUrl: existing?.githubUrl ?? '',
+                      portfolioUrl: existing?.portfolioUrl ?? '',
+                      upiId: normalizedUpi,
+                      bankAccountNumber: normalizedBank,
+                      ifscCode: normalizedIfsc,
+                      paypalEmail: existing?.paypalEmail ?? currentUser.email,
+                      preferredCurrency: existing?.preferredCurrency ?? 'INR',
+                      projects: existing?.projects ?? [],
+                      updatedAt: new Date().toISOString(),
+                    });
+                    setShowBankingModal(false);
+                    setStatusBanner({
+                      type: 'success',
+                      message: `✓ Escrow & UPI banking details (${normalizedUpi}) saved to your profile.`,
+                    });
+                  }}
+                  className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-lg bg-[#059669] hover:bg-[#047857] text-white text-xs sm:text-sm font-bold text-center whitespace-normal sm:whitespace-nowrap shadow-sm transition-colors"
+                >
+                  Save Banking Details
+                </button>
+              </div>
+            </div>
+          </div>
         )}
       </AppShell>
     </Suspense>

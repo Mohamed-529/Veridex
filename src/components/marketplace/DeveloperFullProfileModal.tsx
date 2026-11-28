@@ -54,8 +54,16 @@ export function DeveloperFullProfileModal({
         <section className="rounded-3xl bg-[#0d1117] text-white p-6 sm:p-8 shadow-xl border border-[#30363d]">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
             <div className="flex items-start sm:items-center gap-4 sm:gap-5">
-              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white text-xl sm:text-2xl font-bold flex items-center justify-center shadow-lg shrink-0">
-                {profile.avatar}
+              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-white text-xl sm:text-2xl font-bold flex items-center justify-center shadow-lg shrink-0 overflow-hidden ring-2 ring-white/25">
+                {profile.avatarUrl ? (
+                  <img
+                    src={profile.avatarUrl}
+                    alt={profile.name}
+                    className="w-full h-full object-cover rounded-full"
+                  />
+                ) : (
+                  profile.avatar
+                )}
               </div>
               <div className="space-y-1.5 min-w-0">
                 <div className="flex flex-wrap items-center gap-2">

@@ -3,13 +3,10 @@ import type { User } from '../../types/domain.ts';
 import { SiteFooter } from '../layout/SiteFooter.tsx';
 import { VeridexLogo } from '../brand/VeridexLogo.tsx';
 import {
-  validateBankAccountNumber,
   validateEmailAddress,
   validateFullName,
-  validateIfscCode,
   validatePhoneNumber,
   validateStrongPassword,
-  validateUpiId,
 } from '../../utils/inputValidation.ts';
 import {
   checkRateLimit,
@@ -160,9 +157,6 @@ export function FullScreenLoginPage({
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
   const [username, setUsername] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
-  const [upiId, setUpiId] = useState('');
-  const [bankAccountNumber, setBankAccountNumber] = useState('');
-  const [ifscCode, setIfscCode] = useState('');
   const [country, setCountry] = useState('India');
   const [emailUpdates, setEmailUpdates] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -220,10 +214,6 @@ export function FullScreenLoginPage({
   const phoneError = authMode === 'CREATE_ACCOUNT' ? validatePhoneNumber(phoneNumber, true) : null;
   const resetMobileError =
     authMode === 'FORGOT_PASSWORD' ? validatePhoneNumber(resetMobileNumber, true) : null;
-  const upiError = authMode === 'CREATE_ACCOUNT' ? validateUpiId(upiId, true) : null;
-  const bankAccountError =
-    authMode === 'CREATE_ACCOUNT' ? validateBankAccountNumber(bankAccountNumber, true) : null;
-  const ifscError = authMode === 'CREATE_ACCOUNT' ? validateIfscCode(ifscCode, true) : null;
 
   const resetForgotPasswordFlow = () => {
     setResetStep('MOBILE');
@@ -550,9 +540,6 @@ export function FullScreenLoginPage({
       password: true,
       username: true,
       phone: true,
-      upiId: true,
-      bankAccountNumber: true,
-      ifscCode: true,
     });
 
     const normalizedEmail = email.trim().toLowerCase();
@@ -574,18 +561,6 @@ export function FullScreenLoginPage({
       }
       if (phoneError) {
         setErrorMsg(phoneError);
-        return;
-      }
-      if (upiError) {
-        setErrorMsg(upiError);
-        return;
-      }
-      if (bankAccountError) {
-        setErrorMsg(bankAccountError);
-        return;
-      }
-      if (ifscError) {
-        setErrorMsg(ifscError);
         return;
       }
     } else if (passwordError) {
@@ -614,7 +589,7 @@ export function FullScreenLoginPage({
         const hasJson = contentType.includes('application/json');
 
         if (res.ok && hasJson) {
-          // Real backend registration succeeded -> persist full profile with UPI & Bank details and redirect to Sign In
+          // Real backend registration succeeded -> persist initial profile (banking details collected post-login) and redirect to Sign In
           const regData = await res.json().catch(() => ({}));
           const createdUserId = regData?.user?.id || `${selectedRole.toLowerCase()}_${Date.now().toString(36)}`;
           saveUserFullProfile({
@@ -636,9 +611,9 @@ export function FullScreenLoginPage({
             skills: selectedRole === 'DEVELOPER' ? ['React', 'TypeScript', 'Node.js'] : ['Product Scope'],
             githubUrl: '',
             portfolioUrl: '',
-            upiId: upiId.trim(),
-            bankAccountNumber: bankAccountNumber.replace(/\s+/g, '').trim(),
-            ifscCode: ifscCode.trim().toUpperCase(),
+            upiId: '',
+            bankAccountNumber: '',
+            ifscCode: '',
             paypalEmail: normalizedEmail,
             preferredCurrency: 'INR',
             projects: [],
@@ -647,7 +622,7 @@ export function FullScreenLoginPage({
           setPassword('');
           setAuthMode('SIGN_IN');
           setSuccessMsg(
-            `Account created for ${normalizedEmail} with verified UPI & Bank details! Please sign in to continue.`
+            `Account created for ${normalizedEmail}! Please sign in to continue.`
           );
           return;
         }
@@ -700,9 +675,9 @@ export function FullScreenLoginPage({
           skills: newAccount.role === 'DEVELOPER' ? ['React', 'TypeScript', 'Node.js'] : ['Product Scope'],
           githubUrl: '',
           portfolioUrl: '',
-          upiId: upiId.trim(),
-          bankAccountNumber: bankAccountNumber.replace(/\s+/g, '').trim(),
-          ifscCode: ifscCode.trim().toUpperCase(),
+          upiId: '',
+          bankAccountNumber: '',
+          ifscCode: '',
           paypalEmail: newAccount.email,
           preferredCurrency: 'INR',
           projects: [],
@@ -1635,104 +1610,6 @@ export function FullScreenLoginPage({
               </div>
             )}
 
-            {/* Mandatory UPI & Bank Settlement Coordinates (Sign Up only) */}
-            {authMode === 'CREATE_ACCOUNT' && (
-              <div className="p-3.5 rounded-[10px] bg-[#f8fafc] border border-[#e2e8f0] space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-1.5">
-                  <span className="text-xs font-semibold text-[#0f172a]">
-                    Escrow UPI &amp; Bank Coordinates <span className="text-[#cf222e]">*</span>
-                  </span>
-                  <span className="text-[11px] font-mono text-[#059669]">INR (₹) Required</span>
-                </div>
-
-                <div className="space-y-1">
-                  <label htmlFor="veridex-upi" className="block text-xs font-medium text-[#1f2328]">
-                    UPI ID<span className="text-[#cf222e] ml-0.5">*</span>
-                  </label>
-                  <input
-                    id="veridex-upi"
-                    type="text"
-                    required
-                    value={upiId}
-                    onChange={(e) => {
-                      setUpiId(e.target.value);
-                      setTouched((prev) => ({ ...prev, upiId: true }));
-                    }}
-                    placeholder="yourname@okaxis or name@upi"
-                    className={`w-full px-3 py-2 text-sm font-mono rounded-md border bg-white text-[#1f2328] placeholder:text-[#8c959f] focus:outline-none transition ${
-                      (touched.upiId || upiId.length > 0) && upiError
-                        ? 'border-[#cf222e] focus:border-[#cf222e] focus:ring-2 focus:ring-[#cf222e]/20'
-                        : 'border-[#d0d7de] focus:border-[#059669] focus:ring-2 focus:ring-[#059669]/20'
-                    }`}
-                  />
-                  {(touched.upiId || upiId.length > 0) && upiError && (
-                    <p className="text-[11px] font-medium text-[#cf222e] pt-0.5">{upiError}</p>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <div className="space-y-1">
-                    <label htmlFor="veridex-bank-acc" className="block text-xs font-medium text-[#1f2328]">
-                      Bank Account Number<span className="text-[#cf222e] ml-0.5">*</span>
-                    </label>
-                    <input
-                      id="veridex-bank-acc"
-                      type="text"
-                      inputMode="numeric"
-                      maxLength={18}
-                      required
-                      value={bankAccountNumber}
-                      onChange={(e) => {
-                        setBankAccountNumber(e.target.value.replace(/\D/g, '').slice(0, 18));
-                        setTouched((prev) => ({ ...prev, bankAccountNumber: true }));
-                      }}
-                      placeholder="9–18 digits"
-                      className={`w-full px-3 py-2 text-sm font-mono rounded-md border bg-white text-[#1f2328] placeholder:text-[#8c959f] focus:outline-none transition ${
-                        (touched.bankAccountNumber || bankAccountNumber.length > 0) && bankAccountError
-                          ? 'border-[#cf222e] focus:border-[#cf222e] focus:ring-2 focus:ring-[#cf222e]/20'
-                          : 'border-[#d0d7de] focus:border-[#059669] focus:ring-2 focus:ring-[#059669]/20'
-                      }`}
-                    />
-                    {(touched.bankAccountNumber || bankAccountNumber.length > 0) && bankAccountError && (
-                      <p className="text-[11px] font-medium text-[#cf222e] pt-0.5">{bankAccountError}</p>
-                    )}
-                  </div>
-
-                  <div className="space-y-1">
-                    <label htmlFor="veridex-ifsc" className="block text-xs font-medium text-[#1f2328]">
-                      IFSC Code<span className="text-[#cf222e] ml-0.5">*</span>
-                    </label>
-                    <input
-                      id="veridex-ifsc"
-                      type="text"
-                      maxLength={11}
-                      required
-                      value={ifscCode}
-                      onChange={(e) => {
-                        setIfscCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 11));
-                        setTouched((prev) => ({ ...prev, ifscCode: true }));
-                      }}
-                      placeholder="HDFC0001234"
-                      className={`w-full px-3 py-2 text-sm font-mono uppercase rounded-md border bg-white text-[#1f2328] placeholder:text-[#8c959f] focus:outline-none transition ${
-                        (touched.ifscCode || ifscCode.length > 0) && ifscError
-                          ? 'border-[#cf222e] focus:border-[#cf222e] focus:ring-2 focus:ring-[#cf222e]/20'
-                          : 'border-[#d0d7de] focus:border-[#059669] focus:ring-2 focus:ring-[#059669]/20'
-                      }`}
-                    />
-                    {(touched.ifscCode || ifscCode.length > 0) && ifscError && (
-                      <p className="text-[11px] font-medium text-[#cf222e] pt-0.5">{ifscError}</p>
-                    )}
-                  </div>
-                </div>
-
-                <p className="text-[11px] text-[#59636e] leading-snug">
-                  {selectedRole === 'DEVELOPER'
-                    ? 'Verified milestones settle directly to your registered UPI ID / Bank Account after client sign-off.'
-                    : 'Used for INR escrow authorization holds and instant refunds if a milestone is rejected.'}
-                </p>
-              </div>
-            )}
-
             {/* Country/Region (Sign Up only) */}
             {authMode === 'CREATE_ACCOUNT' && (
               <div className="space-y-1">
@@ -1752,7 +1629,7 @@ export function FullScreenLoginPage({
                   ))}
                 </select>
                 <p className="text-[11px] text-[#59636e] leading-snug pt-0.5">
-                  For compliance reasons, we&apos;re required to collect country information for contract jurisdiction and PayPal settlement routing.
+                  You can configure your UPI ID &amp; Bank coordinates anytime after signing in.
                 </p>
               </div>
             )}
@@ -1809,7 +1686,7 @@ export function FullScreenLoginPage({
       </div>
 
       {/* Unified Site Footer on Auth Page */}
-      <SiteFooter onNavigateAuth={(mode) => switchMode(mode)} variant="subtle" />
+      <SiteFooter onNavigateAuth={(mode) => switchMode(mode)} variant="light" />
     </div>
   );
 }
