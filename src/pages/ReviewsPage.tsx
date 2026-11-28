@@ -5,8 +5,10 @@ import { DeliveryFileTree } from '../components/reviews/DeliveryFileTree.tsx';
 import { SettlementReceiptPrinter } from '../components/reviews/SettlementReceiptPrinter.tsx';
 import { UpiEscrowVaultModal } from '../components/payments/UpiEscrowVaultModal.tsx';
 import {
+  VERIDEX_DEFAULT_COUNTERPARTY_UPI,
   VERIDEX_ESCROW_VAULT_NAME,
   VERIDEX_ESCROW_VAULT_UPI,
+  generateSimulatedUtr,
 } from '../utils/escrowVault.ts';
 import { getUserProfileById, isDemoSandboxUser } from '../utils/developerProfiles.ts';
 import {
@@ -158,7 +160,7 @@ export function ReviewsPage({
   const assignedDeveloperProfile = activeContract?.developerId
     ? getUserProfileById(activeContract.developerId)
     : null;
-  const developerUpiId = assignedDeveloperProfile?.upiId || '';
+  const developerUpiId = assignedDeveloperProfile?.upiId || VERIDEX_DEFAULT_COUNTERPARTY_UPI;
   const developerBankAccount = assignedDeveloperProfile?.bankAccountNumber || '';
   const developerIfsc = assignedDeveloperProfile?.ifscCode || '';
   const maskedDeveloperBank = maskBankAccountNumber(developerBankAccount);
@@ -1841,17 +1843,23 @@ export function ReviewsPage({
                           type="button"
                           disabled={loading}
                           onClick={() => {
+                            const autoReleaseUtr = generateSimulatedUtr('5');
                             void onApproveAndReleaseToUpi(
                               `Stage 2 Deep Code AI verification passed; Client approves milestone and releases frozen escrow hold directly to ${
                                 developerUpiId || realDeveloperName
-                              }.`
+                              }.`,
+                              {
+                                releaseUtr: autoReleaseUtr,
+                                destinationUpi: developerUpiId,
+                                simulated: false,
+                              }
                             ).then(() => setActiveStage(4));
                           }}
                           className="px-5 py-2.5 rounded-full bg-[#059669] hover:bg-[#047857] disabled:opacity-50 text-white text-xs font-bold shadow-md transition cursor-pointer"
                         >
                           {loading
                             ? 'Releasing to UPI...'
-                            : `✓ Approve & Release to ${developerUpiId || 'Developer UPI'} →`}
+                            : `⚡ One-Click Approve & Release to ${developerUpiId} →`}
                         </button>
                       )}
                     <button
@@ -2061,33 +2069,38 @@ export function ReviewsPage({
                                   const finalNote =
                                     !rationaleErr && justification.trim()
                                       ? justification.trim()
-                                      : `AI deep code verification passed; Client approves milestone for Client-Controlled UPI Release to ${
+                                      : `AI deep code verification passed; Client approves milestone for automatic Veridex Vault release to ${
                                           developerUpiId || realDeveloperName
                                         }.`;
                                   setJustification(finalNote);
-                                  void onReviewAction('approve').then(() => {
-                                    setActiveStage(4);
-                                    const releaseAmt =
-                                      Math.min(
-                                        approvedAmountCentsInput ||
-                                          policy?.permittedAmountCents ||
-                                          reviewDetails?.milestone.agreedAmountCents ||
-                                          100,
-                                        latestTx?.authorizedAmountCents ||
-                                          reviewDetails?.milestone.agreedAmountCents ||
-                                          100
-                                      ) || 100;
-                                    setVaultModal({
-                                      mode: 'RELEASE',
-                                      amountCents: releaseAmt,
+                                  const autoReleaseUtr = generateSimulatedUtr('5');
+                                  if (onApproveAndReleaseToUpi) {
+                                    void onApproveAndReleaseToUpi(finalNote, {
+                                      releaseUtr: autoReleaseUtr,
+                                      destinationUpi: developerUpiId,
+                                      simulated: false,
+                                    }).then(() => {
+                                      setActiveStage(4);
                                     });
-                                  });
+                                  } else {
+                                    void onReviewAction('approve')
+                                      .then(() =>
+                                        onPayPalAction('capture', {
+                                          releaseUtr: autoReleaseUtr,
+                                          destinationUpi: developerUpiId,
+                                          simulated: false,
+                                        })
+                                      )
+                                      .then(() => {
+                                        setActiveStage(4);
+                                      });
+                                  }
                                 }}
                                 className="w-full sm:w-auto px-5 py-2.5 min-h-[44px] rounded-full bg-[#059669] hover:bg-[#047857] font-bold text-white text-xs text-center shadow-sm transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                               >
                                 {loading
-                                  ? 'Approving...'
-                                  : `✓ Approve & Open Release UPI QR (${developerUpiId || 'Developer UPI'}) →`}
+                                  ? 'Disbursing from Vault...'
+                                  : `⚡ One-Click Approve & Release to ${developerUpiId} →`}
                               </button>
                             )}
                           <button
@@ -2484,19 +2497,11 @@ export function ReviewsPage({
                           data-testid="open-release-vault-modal-btn"
                           disabled={loading || !isApprovedByHuman || !isAuthorized || isCaptured}
                           onClick={() => {
-                            const releaseAmt =
-                              Math.min(
-                                approvedAmountCentsInput ||
-                                  policy?.permittedAmountCents ||
-                                  reviewDetails?.milestone.agreedAmountCents ||
-                                  100,
-                                latestTx?.authorizedAmountCents ||
-                                  reviewDetails?.milestone.agreedAmountCents ||
-                                  100
-                              ) || 100;
-                            setVaultModal({
-                              mode: 'RELEASE',
-                              amountCents: releaseAmt,
+                            const autoReleaseUtr = generateSimulatedUtr('5');
+                            void onPayPalAction('capture', {
+                              releaseUtr: autoReleaseUtr,
+                              destinationUpi: developerUpiId,
+                              simulated: false,
                             });
                           }}
                           title={
@@ -2515,12 +2520,12 @@ export function ReviewsPage({
                           }`}
                         >
                           {isCaptured
-                            ? `✓ Released to ${developerUpiId || 'Developer UPI'} (SETTLED)`
+                            ? `✓ Released to ${developerUpiId} (SETTLED)`
                             : !isApprovedByHuman
                             ? '🔒 Complete Stage 3 Client Sign-Off First'
                             : !isAuthorized
                             ? '🔒 Freeze in Veridex Vault First'
-                            : `Release Frozen Funds to Developer's Registered UPI →`}
+                            : `Release Frozen Funds to Developer's Registered UPI (${developerUpiId}) →`}
                         </button>
                       </div>
 

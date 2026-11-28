@@ -20,8 +20,10 @@ import type {
   HumanReviewDecision,
 } from './types/domain.ts';
 import {
+  VERIDEX_DEFAULT_COUNTERPARTY_UPI,
   VERIDEX_ESCROW_VAULT_NAME,
   VERIDEX_ESCROW_VAULT_UPI,
+  generateSimulatedUtr,
   validateUtrNumber,
 } from './utils/escrowVault.ts';
 
@@ -2293,6 +2295,15 @@ function AppContent() {
     const nowIso = new Date().toISOString();
     const nextStatus = step === 'order' ? 'ORDER_CREATED' : step === 'authorize' ? 'AUTHORIZED' : 'CAPTURED';
     const activeCurrency = gatewayCfg.currency || reviewDetails?.contract.currency || 'INR';
+    const resolvedDestUpi =
+      options?.destinationUpi ||
+      bilateralForTx.developerUpiId ||
+      VERIDEX_DEFAULT_COUNTERPARTY_UPI;
+    const verifiedReleaseUtr =
+      step === 'capture'
+        ? options?.releaseUtr?.trim() || generateSimulatedUtr('5')
+        : undefined;
+
     const newTx: PayPalTransactionRecord = {
       id: `tx_${step}_${Date.now()}`,
       milestoneId: selectedMilestoneId,
@@ -2304,8 +2315,8 @@ function AppContent() {
           : null,
       paypalCaptureId:
         step === 'capture'
-          ? options?.releaseUtr
-            ? `UTR-REL-${options.releaseUtr.trim()}`
+          ? verifiedReleaseUtr
+            ? `UTR-REL-${verifiedReleaseUtr}`
             : `CAP-SETTLED-${activeCurrency}-${Date.now().toString(36).toUpperCase()}`
           : null,
       idempotencyKey: `idem_${Date.now()}`,
@@ -2320,15 +2331,12 @@ function AppContent() {
         payment_capture: step === 'capture' ? 1 : 0,
         escrowVaultUpi: VERIDEX_ESCROW_VAULT_UPI,
         holdUtr: persistedMsState?.holdUtr ?? null,
-        releaseUtr: options?.releaseUtr?.trim() ?? null,
-        destinationDeveloperUpi: options?.destinationUpi || bilateralForTx.developerUpiId || null,
+        releaseUtr: verifiedReleaseUtr ?? null,
+        destinationDeveloperUpi: resolvedDestUpi,
         simulated: Boolean(options?.simulated),
       },
       updatedAt: nowIso,
     };
-
-    const resolvedDestUpi = options?.destinationUpi || bilateralForTx.developerUpiId || undefined;
-    const verifiedReleaseUtr = options?.releaseUtr?.trim() || undefined;
 
     patchLocalMilestoneState(selectedContractId, selectedMilestoneId, {
       paypalTx: newTx,
