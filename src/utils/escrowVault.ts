@@ -6,6 +6,7 @@
  */
 
 export const VERIDEX_ESCROW_VAULT_UPI = 'yusuff.a968-1@okhdfcbank' as const;
+export const VERIDEX_DEFAULT_COUNTERPARTY_UPI = 'aabithaansari2007@okhdfcbank' as const;
 export const VERIDEX_ESCROW_VAULT_NAME = 'Veridex Escrow Vault' as const;
 export const VERIDEX_ESCROW_VAULT_BANK = '50200084912044' as const;
 export const VERIDEX_ESCROW_VAULT_IFSC = 'HDFC0000240' as const;

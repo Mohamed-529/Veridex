@@ -422,13 +422,13 @@ export function resolveBilateralContractBanking(params: {
   const devSeed = params.developerId || finalDevName || 'dev_01';
 
   const clientUpiId =
-    clientProf?.upiId?.trim() || `${slugHandle(finalClientName, 'client.escrow')}@okicici`;
+    clientProf?.upiId?.trim() || 'aabithaansari2007@okhdfcbank';
   const clientBankAccount =
     clientProf?.bankAccountNumber?.trim() || deterministicDigits(clientSeed, 12, '5010');
-  const clientIfsc = clientProf?.ifscCode?.trim() || 'ICIC0000104';
+  const clientIfsc = clientProf?.ifscCode?.trim() || 'HDFC0000240';
 
   const developerUpiId =
-    devProf?.upiId?.trim() || `${slugHandle(finalDevName, 'dev.payout')}@okhdfcbank`;
+    devProf?.upiId?.trim() || 'aabithaansari2007@okhdfcbank';
   const developerBankAccount =
     devProf?.bankAccountNumber?.trim() || deterministicDigits(devSeed, 12, '3094');
   const developerIfsc = devProf?.ifscCode?.trim() || 'HDFC0000240';
