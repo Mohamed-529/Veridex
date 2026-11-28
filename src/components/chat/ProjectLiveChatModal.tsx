@@ -305,62 +305,86 @@ export function ProjectLiveChatModal({
         </button>
       )}
 
-      {/* EXPANDED STATE: Single-Column WhatsApp-Style Messaging Interface */}
+      {/* EXPANDED STATE: Modern Veridex Chatbox UI matching reference design */}
       {isOpen && (
         <div
           role="dialog"
           aria-modal="true"
           aria-label="Project Live Chat"
-          className="fixed inset-0 sm:inset-auto sm:bottom-6 sm:right-6 sm:w-[400px] sm:h-[560px] z-50 bg-[#EFEAE2] sm:rounded-2xl flex flex-col overflow-hidden shadow-2xl border border-black/10 animate-fadeIn"
+          className="fixed inset-0 sm:inset-auto sm:bottom-6 sm:right-6 sm:w-[400px] sm:h-[580px] z-50 bg-white sm:rounded-3xl flex flex-col overflow-hidden shadow-[0_24px_60px_rgba(15,23,42,0.28)] border border-slate-200/90 animate-fadeIn"
         >
-          {/* Top WhatsApp Header Bar */}
-          <div className="bg-[#075E54] text-white px-4 py-3 flex items-center justify-between gap-3 shrink-0">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-full bg-emerald-700 text-white font-bold text-xs flex items-center justify-center overflow-hidden shrink-0 ring-2 ring-white/20">
-                {counterpartyAvatarUrl ? (
-                  <img
-                    src={counterpartyAvatarUrl}
-                    alt={counterpartyName}
-                    className="w-full h-full object-cover rounded-full"
+          {/* Top White Header with Avatar, Name + Online Dot, Close X, and Mint Contract Stage Pill */}
+          <div className="bg-white px-4 pt-3.5 pb-3 border-b border-slate-200/80 shrink-0">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-11 h-11 rounded-full bg-slate-200 text-slate-800 font-bold text-xs flex items-center justify-center overflow-hidden shrink-0 ring-2 ring-slate-100 shadow-xs">
+                  {counterpartyAvatarUrl ? (
+                    <img
+                      src={counterpartyAvatarUrl}
+                      alt={counterpartyName}
+                      className="w-full h-full object-cover rounded-full"
+                    />
+                  ) : (
+                    getInitials(counterpartyName)
+                  )}
+                </div>
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="text-[17px] font-bold text-[#0F172A] tracking-tight truncate">
+                    {counterpartyName}
+                  </span>
+                  <span
+                    className="w-2.5 h-2.5 rounded-full bg-[#059669] shrink-0"
+                    title={`${counterpartyRoleLabel} • Online`}
                   />
-                ) : (
-                  getInitials(counterpartyName)
-                )}
-              </div>
-              <div className="min-w-0">
-                <div className="text-sm font-bold text-white truncate">
-                  {counterpartyName}
-                </div>
-                <div className="flex items-center gap-1.5 text-[11px] text-emerald-100 truncate">
-                  <span>{counterpartyRoleLabel}</span>
-                  <span>&middot;</span>
-                  <span className="text-[#4ADE80] font-semibold">● Online</span>
                 </div>
               </div>
+
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close chat"
+                className="min-w-[40px] min-h-[40px] rounded-full hover:bg-slate-100 text-slate-500 hover:text-slate-800 flex items-center justify-center transition cursor-pointer shrink-0"
+              >
+                <svg
+                  className="w-5 h-5"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                >
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
             </div>
 
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close chat"
-              className="min-w-[40px] min-h-[40px] rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center text-sm font-bold transition cursor-pointer shrink-0"
-            >
-              ✕
-            </button>
+            {/* Mint Green Contract & Stage Pill */}
+            <div className="mt-2.5">
+              <div className="w-full rounded-lg bg-[#D1FAE5]/75 border border-[#6EE7B7] px-3 py-1.5 text-center">
+                <span className="text-xs font-medium text-[#065F46] truncate block">
+                  {activeContract.title.replace(/\s+Contract$/i, '')} &bull;{' '}
+                  {selectedMilestoneId
+                    ? `Stage ${
+                        (activeContract.milestones?.findIndex(
+                          (m) => m.id === selectedMilestoneId
+                        ) ?? 0) + 1
+                      }`
+                    : 'Stage 1'}
+                </span>
+              </div>
+            </div>
           </div>
 
-          {/* Contract Context Pill */}
-          <div className="bg-[#E2DDD5] px-3 py-1.5 text-center border-b border-black/5 shrink-0">
-            <span className="text-[11px] font-mono text-[#475569] truncate block">
-              🔒 {activeContract.title}
-            </span>
-          </div>
-
-          {/* Message Stream */}
-          <div className="flex-1 overflow-y-auto p-3.5 space-y-2.5">
+          {/* Message Stream with Security & Developer Line-Art Pattern Background */}
+          <div
+            className="flex-1 overflow-y-auto px-4 py-4 space-y-3 bg-[#F4F6F9]"
+            style={{
+              backgroundImage: `url("data:image/svg+xml,%3Csvg width='120' height='120' viewBox='0 0 120 120' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%23CBD5E1' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round' opacity='0.55'%3E%3Cpath d='M28 16l14 5v11c0 9-6 16-14 19-8-3-14-10-14-19V21l14-5z'/%3E%3Cpath d='M23 30l3.5 3.5L34 26'/%3E%3Crect x='66' y='16' width='34' height='26' rx='3'/%3E%3Cpath d='M66 23h34M75 31l-4 3 4 3M85 31l4 3-4 3M81 30l-3 8'/%3E%3Crect x='16' y='72' width='26' height='22' rx='3'/%3E%3Cpath d='M21 72v-5a8 8 0 0116 0v5'/%3E%3Ccircle cx='29' cy='82' r='2'/%3E%3Ccircle cx='68' cy='68' r='3'/%3E%3Ccircle cx='68' cy='96' r='3'/%3E%3Ccircle cx='86' cy='82' r='3'/%3E%3Cpath d='M68 71v22M68 76c0 4 6 6 15 6'/%3E%3C/g%3E%3C/svg%3E")`,
+              backgroundRepeat: 'repeat',
+            }}
+          >
             {messages.length === 0 ? (
               <div className="h-full flex flex-col items-center justify-center text-center px-4">
-                <span className="px-3 py-1.5 rounded-xl bg-white/85 text-[#54656F] text-xs shadow-2xs">
+                <span className="px-3.5 py-2 rounded-xl bg-white/95 border border-slate-200 text-slate-600 text-xs font-medium shadow-xs">
                   Send a message or screenshot to {counterpartyName}
                 </span>
               </div>
@@ -372,32 +396,35 @@ export function ProjectLiveChatModal({
                   hour: '2-digit',
                   minute: '2-digit',
                 });
+                const isRead =
+                  currentUser.role === 'CLIENT' ? msg.seenByDeveloper : msg.seenByClient;
+
                 return (
                   <div
                     key={msg.id}
                     className={`flex flex-col ${isMine ? 'items-end' : 'items-start'}`}
                   >
                     <div
-                      className={`max-w-[84%] px-3.5 py-2 shadow-2xs break-words ${
+                      className={`min-w-[116px] max-w-[82%] px-4 py-2.5 break-words ${
                         isMine
-                          ? 'bg-[#D9FDD3] text-[#111B21] rounded-2xl rounded-tr-xs'
-                          : 'bg-white text-[#111B21] rounded-2xl rounded-tl-xs'
+                          ? 'bg-[#0F172A] text-white rounded-2xl shadow-md'
+                          : 'bg-[#EAEEF3] text-[#0F172A] rounded-2xl shadow-xs border border-slate-200/80'
                       }`}
                     >
                       {msg.isRevisionRequest && (
-                        <div className="mb-1 inline-block px-2 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-mono font-bold">
+                        <div className="mb-1.5 inline-block px-2 py-0.5 rounded bg-amber-400/20 text-amber-200 border border-amber-400/30 text-[10px] font-mono font-bold">
                           🔧 Revision Request
                         </div>
                       )}
 
                       {msg.imageAttachments.length > 0 && (
-                        <div className="grid grid-cols-1 gap-1.5 mb-1.5">
+                        <div className="grid grid-cols-1 gap-1.5 mb-2">
                           {msg.imageAttachments.map((att) => (
                             <button
                               key={att.id}
                               type="button"
                               onClick={() => setPreviewLightboxUrl(att.dataUrl)}
-                              className="rounded-xl overflow-hidden border border-black/10 bg-black/5 cursor-pointer"
+                              className="rounded-xl overflow-hidden border border-white/15 bg-black/10 cursor-pointer"
                             >
                               <img
                                 src={att.dataUrl}
@@ -409,17 +436,30 @@ export function ProjectLiveChatModal({
                         </div>
                       )}
 
-                      <p className="text-[13px] whitespace-pre-wrap break-words leading-snug">
+                      <p
+                        className={`text-[15px] font-medium whitespace-pre-wrap break-words leading-snug ${
+                          isMine ? 'text-white' : 'text-[#0F172A]'
+                        }`}
+                      >
                         {msg.text}
                       </p>
 
-                      <div className="flex items-center justify-end gap-1 mt-1 text-[10px] text-[#667781] select-none">
+                      <div
+                        className={`flex items-center gap-1 mt-1 text-[11px] select-none ${
+                          isMine ? 'text-slate-300' : 'text-slate-500'
+                        }`}
+                      >
                         <span>{timeStr}</span>
-                        {isMine && (
-                          <span className="text-[#53BDEB] font-bold">✓✓</span>
-                        )}
+                        {isMine && <span>✓</span>}
                       </div>
                     </div>
+
+                    {isMine && (
+                      <div className="mt-1 mr-1 flex items-center gap-1 text-[11px] text-slate-500 font-medium select-none">
+                        <span>✓</span>
+                        <span>{isRead ? 'Read' : 'Sent'}</span>
+                      </div>
+                    )}
                   </div>
                 );
               })
@@ -429,11 +469,11 @@ export function ProjectLiveChatModal({
 
           {/* Pending Attachments Preview Strip */}
           {attachments.length > 0 && (
-            <div className="px-3 py-2 bg-[#F0F2F5] border-t border-black/5 flex items-center gap-2 overflow-x-auto shrink-0">
+            <div className="px-3.5 py-2 bg-slate-50 border-t border-slate-200 flex items-center gap-2 overflow-x-auto shrink-0">
               {attachments.map((att) => (
                 <div
                   key={att.id}
-                  className="relative w-14 h-14 rounded-lg overflow-hidden border border-black/15 shrink-0"
+                  className="relative w-14 h-14 rounded-lg overflow-hidden border border-slate-300 shrink-0"
                 >
                   <img src={att.dataUrl} alt={att.name} className="w-full h-full object-cover" />
                   <button
@@ -441,7 +481,7 @@ export function ProjectLiveChatModal({
                     onClick={() =>
                       setAttachments((prev) => prev.filter((x) => x.id !== att.id))
                     }
-                    className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/75 text-white text-[9px] flex items-center justify-center cursor-pointer"
+                    className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-slate-900/80 text-white text-[9px] flex items-center justify-center cursor-pointer"
                   >
                     ✕
                   </button>
@@ -451,7 +491,7 @@ export function ProjectLiveChatModal({
           )}
 
           {emailSentToast && (
-            <div className="px-3 py-1.5 bg-emerald-50 text-[#065F46] text-[11px] font-medium flex items-center justify-between border-t border-emerald-200 shrink-0">
+            <div className="px-3.5 py-1.5 bg-emerald-50 text-[#065F46] text-[11px] font-medium flex items-center justify-between border-t border-emerald-200 shrink-0">
               <span className="truncate">✓ {emailSentToast}</span>
               <button
                 type="button"
@@ -464,15 +504,15 @@ export function ProjectLiveChatModal({
           )}
 
           {chatError && (
-            <div className="px-3 py-1.5 bg-rose-50 text-rose-800 text-[11px] font-medium border-t border-rose-200 shrink-0">
+            <div className="px-3.5 py-1.5 bg-rose-50 text-rose-800 text-[11px] font-medium border-t border-rose-200 shrink-0">
               {chatError}
             </div>
           )}
 
-          {/* Bottom WhatsApp Input Bar */}
+          {/* Bottom Clean White Input Bar with Paperclip, Rounded Input Box, and Circular Green Send Button */}
           <form
             onSubmit={handleSendMessage}
-            className="bg-[#F0F2F5] px-2.5 py-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] sm:pb-2 flex items-center gap-2 shrink-0"
+            className="bg-white px-3.5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3 border-t border-slate-200/80 flex items-center gap-2.5 shrink-0"
           >
             <input
               ref={fileInputRef}
@@ -491,7 +531,7 @@ export function ProjectLiveChatModal({
               onClick={() => fileInputRef.current?.click()}
               title="Attach screenshot"
               aria-label="Attach image"
-              className="w-10 h-10 rounded-full hover:bg-black/5 text-[#54656F] flex items-center justify-center shrink-0 cursor-pointer"
+              className="w-10 h-10 rounded-full hover:bg-slate-100 text-slate-500 hover:text-slate-800 flex items-center justify-center shrink-0 cursor-pointer transition-colors"
             >
               <svg
                 className="w-5 h-5"
@@ -514,16 +554,16 @@ export function ProjectLiveChatModal({
               onChange={(e) => setDraftText(e.target.value)}
               onPaste={handlePaste}
               placeholder="Type a message..."
-              className="flex-1 min-w-0 px-4 py-2.5 rounded-full bg-white text-base sm:text-sm text-[#111B21] placeholder:text-[#667781] focus:outline-none shadow-2xs"
+              className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-[#F3F4F6] border border-slate-300/80 text-base sm:text-sm text-[#0F172A] placeholder:text-slate-500 focus:outline-none focus:bg-white focus:border-[#059669] transition-colors"
             />
 
             <button
               type="submit"
               aria-label="Send message"
-              className="w-10 h-10 rounded-full bg-[#00A884] hover:bg-[#02906f] text-white flex items-center justify-center shrink-0 shadow-xs cursor-pointer"
+              className="w-11 h-11 rounded-full bg-[#058C65] hover:bg-[#047857] text-white flex items-center justify-center shrink-0 shadow-md cursor-pointer transition-colors"
             >
               <svg
-                className="w-4 h-4 translate-x-0.5"
+                className="w-5 h-5 translate-x-0.5"
                 viewBox="0 0 24 24"
                 fill="currentColor"
               >
