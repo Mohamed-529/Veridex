@@ -403,7 +403,10 @@ export function DeveloperAccordionShowcase({
               <button
                 key={`pill-${dev.userId}`}
                 type="button"
-                onClick={() => setActiveIndex(idx)}
+                onClick={() => {
+                  setActiveIndex(idx);
+                  onSelectDeveloper(dev);
+                }}
                 className={`shrink-0 flex items-center gap-2 px-3 py-1.5 min-h-[40px] rounded-full border text-xs font-semibold transition-all duration-300 cursor-pointer ${
                   isOpen
                     ? `${theme.bg} ${theme.text} ${theme.border} shadow-md scale-[1.03]`
@@ -463,7 +466,10 @@ export function DeveloperAccordionShowcase({
                 <button
                   type="button"
                   aria-expanded={isOpen}
-                  onClick={() => setActiveIndex(idx)}
+                  onClick={() => {
+                    setActiveIndex(idx);
+                    onSelectDeveloper(dev);
+                  }}
                   className="relative z-10 w-full px-4 py-3.5 min-h-[60px] flex items-center justify-between gap-3 text-left cursor-pointer active:opacity-90 transition"
                 >
                   <div className="flex items-center gap-3 min-w-0">

@@ -10,7 +10,11 @@ import {
   VERIDEX_ESCROW_VAULT_UPI,
   generateSimulatedUtr,
 } from '../utils/escrowVault.ts';
-import { getUserProfileById, isDemoSandboxUser } from '../utils/developerProfiles.ts';
+import {
+  getUserProfileById,
+  isDemoSandboxUser,
+  resolveBilateralContractBanking,
+} from '../utils/developerProfiles.ts';
 import {
   acceptLocalContract,
   getContractPartyNames,
@@ -157,12 +161,29 @@ export function ReviewsPage({
     partyNames?.developerName ||
     (currentUser?.role === 'DEVELOPER' ? currentUser.name : 'Assigned Developer');
 
+  const [privacyBlur, setPrivacyBlur] = useState(false);
+
   const assignedDeveloperProfile = activeContract?.developerId
     ? getUserProfileById(activeContract.developerId)
     : null;
-  const developerUpiId = assignedDeveloperProfile?.upiId || VERIDEX_DEFAULT_COUNTERPARTY_UPI;
-  const developerBankAccount = assignedDeveloperProfile?.bankAccountNumber || '';
-  const developerIfsc = assignedDeveloperProfile?.ifscCode || '';
+  const bilateralBanking = resolveBilateralContractBanking({
+    contractId: activeContract?.id,
+    clientId: activeContract?.clientId,
+    clientName: realClientName,
+    developerId: activeContract?.developerId,
+    developerName: realDeveloperName,
+    currentUser,
+  });
+  const clientUpiId = bilateralBanking.clientUpiId;
+  const clientBankAccount = bilateralBanking.clientBankAccount;
+  const clientIfsc = bilateralBanking.clientIfsc;
+  const developerUpiId =
+    assignedDeveloperProfile?.upiId ||
+    bilateralBanking.developerUpiId ||
+    VERIDEX_DEFAULT_COUNTERPARTY_UPI;
+  const developerBankAccount =
+    assignedDeveloperProfile?.bankAccountNumber || bilateralBanking.developerBankAccount || '';
+  const developerIfsc = assignedDeveloperProfile?.ifscCode || bilateralBanking.developerIfsc || '';
   const maskedDeveloperBank = maskBankAccountNumber(developerBankAccount);
 
   const [devAcceptedLocal, setDevAcceptedLocal] = useState(false);
@@ -1933,16 +1954,26 @@ export function ReviewsPage({
                       {formatUsdCents(policy?.permittedAmountCents ?? 250000)}
                     </span>
                   </div>
-                  <div className="pt-2.5 border-t border-[rgba(11,31,23,0.08)] flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                    <span className="text-[#6b7f75]">
-                      Developer Payout Destination ({realDeveloperName}):
-                    </span>
-                    <span className="font-semibold text-[#059669]">
-                      UPI: {developerUpiId || 'Pending Profile Setup'}
-                      {maskedDeveloperBank || developerIfsc
-                        ? ` · Bank: ${[maskedDeveloperBank, developerIfsc].filter(Boolean).join(' / ')}`
-                        : ''}
-                    </span>
+                  <div className="pt-2.5 border-t border-[rgba(11,31,23,0.08)] space-y-1.5 text-[11px]">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[#6b7f75]">
+                        Client Payer ({realClientName}):
+                      </span>
+                      <span className="font-semibold text-[#0b1f17]">
+                        UPI: {clientUpiId} &middot; Acct {clientBankAccount} ({clientIfsc})
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[#6b7f75]">
+                        Developer Payout Destination ({realDeveloperName}):
+                      </span>
+                      <span className="font-semibold text-[#059669]">
+                        UPI: {developerUpiId}
+                        {developerBankAccount || developerIfsc
+                          ? ` · Acct ${[developerBankAccount || maskedDeveloperBank, developerIfsc ? `(${developerIfsc})` : ''].filter(Boolean).join(' ')}`
+                          : ''}
+                      </span>
+                    </div>
                   </div>
                 </div>
 
@@ -2301,50 +2332,84 @@ export function ReviewsPage({
                     <div className="flex items-center gap-2 min-w-0">
                       <span className="w-2 h-2 rounded-full bg-[#4cc38a] shrink-0" />
                       <span className="text-xs font-mono text-[#ededed] font-medium truncate">
-                        {VERIDEX_ESCROW_VAULT_NAME} · {VERIDEX_ESCROW_VAULT_UPI}
+                        Bilateral UPI / IMPS Bank Payment Exchange Ledger
                       </span>
                     </div>
-                    <span
-                      className={`px-2.5 py-0.5 rounded-[6px] text-xs font-mono font-medium shrink-0 ${
-                        isCaptured
-                          ? 'bg-[#4cc38a]/20 text-[#4cc38a] border border-[#4cc38a]/30'
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        data-testid="stage4-blur-video-toggle"
+                        onClick={() => setPrivacyBlur((prev) => !prev)}
+                        className="px-2.5 py-1 rounded-[6px] bg-[#232325] hover:bg-[#2e2e32] border border-white/[0.12] text-[11px] font-mono text-[#ededed] transition cursor-pointer"
+                      >
+                        {privacyBlur ? '👁️ Show Bank Details' : '🔒 Blur Bank Details (Video Mode)'}
+                      </button>
+                      <span
+                        className={`px-2.5 py-0.5 rounded-[6px] text-xs font-mono font-medium shrink-0 ${
+                          isCaptured
+                            ? 'bg-[#4cc38a]/20 text-[#4cc38a] border border-[#4cc38a]/30'
+                            : isAuthorized
+                            ? 'bg-amber-400 text-[#171717]'
+                            : 'bg-[#232325] text-[#a1a1a6] border border-white/[0.08]'
+                        }`}
+                      >
+                        {isCaptured
+                          ? '✓ PAYMENT EXCHANGED & CREDITED'
                           : isAuthorized
-                          ? 'bg-amber-400 text-[#171717]'
-                          : 'bg-[#232325] text-[#a1a1a6] border border-white/[0.08]'
-                      }`}
-                    >
-                      {isCaptured
-                        ? 'SETTLED'
-                        : isAuthorized
-                        ? 'ESCROW FROZEN (HELD IN VERIDEX VAULT)'
-                        : latestTx?.status ?? reviewDetails?.milestone.paymentStatus ?? 'NOT_READY'}
-                    </span>
+                          ? 'ESCROW FROZEN (HELD IN VERIDEX VAULT)'
+                          : latestTx?.status ?? reviewDetails?.milestone.paymentStatus ?? 'NOT_READY'}
+                      </span>
+                    </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 font-mono text-xs">
-                    <div className="bg-[#19191b] p-3.5 rounded-[10px] border border-white/[0.08]">
-                      <span className="text-[#85858b] block text-[11px]">Fixed Veridex Vault</span>
-                      <span className="font-medium text-[#4cc38a] break-all block mt-0.5">
+                  {/* 3-Party Bilateral Exchange Cards */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 font-mono text-xs" data-testid="bilateral-exchange-ledger">
+                    <div className="bg-[#19191b] p-3.5 rounded-[10px] border border-white/[0.08] space-y-1">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-[#85858b] text-[10px]">1. PAYER CLIENT DEBIT</span>
+                        <span className="text-amber-400 font-bold text-[11px]">
+                          -{formatUsdCents(policy?.permittedAmountCents ?? reviewDetails?.milestone.agreedAmountCents ?? 100)}
+                        </span>
+                      </div>
+                      <div className="font-bold text-[#ededed] truncate">{realClientName}</div>
+                      <div className={`text-[11px] text-[#a1a1a6] break-all ${privacyBlur ? 'blur-[4px] select-none' : ''}`}>
+                        {clientUpiId}
+                      </div>
+                      <div className={`text-[10px] text-[#85858b] break-all ${privacyBlur ? 'blur-[4px] select-none' : ''}`}>
+                        Acct {clientBankAccount} &middot; {clientIfsc}
+                      </div>
+                    </div>
+
+                    <div className="bg-[#19191b] p-3.5 rounded-[10px] border border-white/[0.08] space-y-1">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-[#85858b] text-[10px]">2. ESCROW CLEARING BRIDGE</span>
+                        <span className="text-[#4cc38a] font-bold text-[10px]">NPCI UPI</span>
+                      </div>
+                      <div className="font-bold text-[#4cc38a] truncate">{VERIDEX_ESCROW_VAULT_NAME}</div>
+                      <div className={`text-[11px] text-[#ededed] break-all ${privacyBlur ? 'blur-[4px] select-none' : ''}`}>
                         {VERIDEX_ESCROW_VAULT_UPI}
-                      </span>
-                    </div>
-                    <div className="bg-[#19191b] p-3.5 rounded-[10px] border border-white/[0.08]">
-                      <span className="text-[#85858b] block text-[11px]">Developer Destination UPI</span>
-                      <span className="font-medium text-[#ededed] break-all block mt-0.5">
-                        {developerUpiId || 'Pending Profile UPI'}
-                      </span>
-                    </div>
-                    <div className="bg-[#19191b] p-3.5 rounded-[10px] border border-white/[0.08]">
-                      <span className="text-[#85858b] block text-[11px]">Hold UTR (Step 1)</span>
-                      <span className="font-medium text-[#4cc38a] truncate block mt-0.5">
-                        {verifiedHoldUtr ?? latestTx?.paypalAuthorizationId ?? '—'}
-                      </span>
-                    </div>
-                    <div className="bg-[#19191b] p-3.5 rounded-[10px] border border-white/[0.08]">
-                      <span className="text-[#85858b] block text-[11px]">Release UTR (Step 3)</span>
-                      <span className="font-medium text-[#ededed] truncate block mt-0.5">
+                      </div>
+                      <div className="text-[10px] text-[#85858b] truncate">
+                        Hold UTR: {verifiedHoldUtr ?? latestTx?.paypalAuthorizationId ?? '—'} &middot; Rel UTR:{' '}
                         {verifiedReleaseUtr ?? latestTx?.paypalCaptureId ?? (isCaptured ? 'SETTLED' : '—')}
-                      </span>
+                      </div>
+                    </div>
+
+                    <div className="bg-[#19191b] p-3.5 rounded-[10px] border border-[#4cc38a]/30 space-y-1">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-[#85858b] text-[10px]">3. PAYEE DEVELOPER CREDIT</span>
+                        <span className="text-[#4cc38a] font-bold text-[11px]">
+                          +{formatUsdCents(policy?.permittedAmountCents ?? reviewDetails?.milestone.agreedAmountCents ?? 100)}{' '}
+                          {isCaptured ? 'CREDITED' : ''}
+                        </span>
+                      </div>
+                      <div className="font-bold text-[#ededed] truncate">{realDeveloperName}</div>
+                      <div className={`text-[11px] text-[#4cc38a] break-all ${privacyBlur ? 'blur-[4px] select-none' : ''}`}>
+                        {developerUpiId}
+                      </div>
+                      <div className={`text-[10px] text-[#85858b] break-all ${privacyBlur ? 'blur-[4px] select-none' : ''}`}>
+                        Acct {developerBankAccount} &middot; {developerIfsc}
+                      </div>
                     </div>
                   </div>
 
@@ -2433,6 +2498,10 @@ export function ReviewsPage({
                       : latestTx?.status ?? reviewDetails?.milestone.paymentStatus ?? 'NOT_READY'
                   }
                   isSettled={isCaptured}
+                  clientName={realClientName}
+                  clientUpiId={clientUpiId}
+                  clientBankAccount={clientBankAccount}
+                  clientIfsc={clientIfsc}
                   developerName={realDeveloperName}
                   developerUpiId={developerUpiId}
                   developerBankAccount={developerBankAccount}
@@ -2440,6 +2509,8 @@ export function ReviewsPage({
                   vaultUpiId={VERIDEX_ESCROW_VAULT_UPI}
                   holdUtr={verifiedHoldUtr}
                   releaseUtr={verifiedReleaseUtr}
+                  privacyBlur={privacyBlur}
+                  onTogglePrivacyBlur={() => setPrivacyBlur((prev) => !prev)}
                 />
 
                 {/* Role Specific Actions */}
