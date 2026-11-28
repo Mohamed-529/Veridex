@@ -34,13 +34,13 @@ const JURY_PRESETS: JuryPreset[] = [
   {
     id: 'valid',
     testId: 'sandbox-chip-valid',
-    label: '✓ 100% Working Match (Mohamed-529/TrustChain)',
+    label: '✓ 100% Working Match (Mohamed-529/Veridex)',
     requirements: [
       'Multi-agent GitHub PR & commit verification engine',
       'Deterministic settlement policy & human approval gate',
       'Non-custodial INR UPI escrow hold & thermal receipt',
     ],
-    repoUrl: 'https://github.com/Mohamed-529/TrustChain',
+    repoUrl: 'https://github.com/Mohamed-529/Veridex',
     specText:
       'Production escrow platform verifying real GitHub PR commits, running deterministic settlement policy checks with human sign-off, and printing a bilateral INR UPI escrow receipt.',
   },
@@ -53,7 +53,7 @@ const JURY_PRESETS: JuryPreset[] = [
       'Deterministic settlement policy & human approval gate',
       'Real-time WebRTC video conferencing & screen recording room',
     ],
-    repoUrl: 'https://github.com/Mohamed-529/TrustChain',
+    repoUrl: 'https://github.com/Mohamed-529/Veridex',
     specText:
       'Milestone requires escrow verification, deterministic settlement approval, AND a real-time WebRTC video conferencing room with screen recording.',
   },

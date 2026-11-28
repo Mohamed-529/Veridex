@@ -5,24 +5,36 @@ import path from 'node:path';
 const CHROME_BIN = '/ms-playwright/chrome-headless-shell-linux64/chrome-headless-shell';
 const BASE_URL = 'http://localhost:3000';
 const CDP_PORT = 9231;
-const WIDTH = 1920;
-const HEIGHT = 1080;
+
+// STRICT MOBILE-ONLY SMARTPHONE VIEWPORT: 390x844 @ 2x DPR -> 780x1688 Retina vertical MP4
+const WIDTH = 390;
+const HEIGHT = 844;
+const DPR = 2;
+const OUT_WIDTH = WIDTH * DPR;   // 780
+const OUT_HEIGHT = HEIGHT * DPR; // 1688
 const FPS = 30;
+const TOTAL_SEC = 180;
+
 const FRAMES_DIR = '/tmp/veridex-brag-frames';
 const PROFILE_DIR = '/tmp/veridex-brag-profile';
 const OUT_BRAG = path.resolve('brag-output/brag.mp4');
 const OUT_PUBLIC = path.resolve('public/brag.mp4');
-const SAMPLE_SCREENSHOT_PATH = path.resolve('public/assets/aistudio/image_ff5cac07.png');
 
-// Exact 7-chapter 120-second storyboard (Total = 120.00s)
+// Exact 13-scene / 4-act 180-second (3-minute) mobile storyboard (Total = 180.00s)
 const SCENE_TARGETS = [
-  { id: 1, start: 0, end: 15, label: '0:00 – 0:15 · MINIMAL KINETIC HERO' },
-  { id: 2, start: 15, end: 35, label: '0:15 – 0:35 · 3-STEP INTAKE & MATCH' },
-  { id: 3, start: 35, end: 52, label: '0:35 – 0:52 · VERIDEX VAULT ESCROW FREEZE' },
-  { id: 4, start: 52, end: 65, label: '0:52 – 1:05 · LIVE CHAT & CODE DELIVERY' },
-  { id: 5, start: 65, end: 88, label: '1:05 – 1:28 · TRI-AGENT DEEP CODE AUDIT' },
-  { id: 6, start: 88, end: 110, label: '1:28 – 1:50 · CLIENT RELEASE & RECEIPT' },
-  { id: 7, start: 110, end: 120, label: '1:50 – 2:00 · VERIDEX · EMBARKO' },
+  { id: 1,  start: 0,   end: 10,  label: 'ACT 1 · S1 (0:00–0:10) · MOBILE HERO & 3D MESH' },
+  { id: 2,  start: 10,  end: 22,  label: 'ACT 1 · S2 (0:10–0:22) · NEGATIVE: 0/3 BLOCKED' },
+  { id: 3,  start: 22,  end: 35,  label: 'ACT 1 · S3 (0:22–0:35) · NEGATIVE: 2/3 BLOCKED' },
+  { id: 4,  start: 35,  end: 50,  label: 'ACT 1 · S4 (0:35–0:50) · POSITIVE: 3/3 RECEIPT' },
+  { id: 5,  start: 50,  end: 65,  label: 'ACT 2 · S5 (0:50–1:05) · BANKING VALIDATION' },
+  { id: 6,  start: 65,  end: 78,  label: 'ACT 2 · S6 (1:05–1:18) · SCOPE & MATCH' },
+  { id: 7,  start: 78,  end: 90,  label: 'ACT 2 · S7 (1:18–1:30) · VAULT HOLD FREEZE' },
+  { id: 8,  start: 90,  end: 102, label: 'ACT 3 · S8 (1:30–1:42) · DEV STAGE 1 DELIVERY' },
+  { id: 9,  start: 102, end: 118, label: 'ACT 3 · S9 (1:42–1:58) · NEGATIVE AI AUDIT' },
+  { id: 10, start: 118, end: 135, label: 'ACT 3 · S10 (1:58–2:15) · POSITIVE AI AUDIT' },
+  { id: 11, start: 135, end: 148, label: 'ACT 4 · S11 (2:15–2:28) · STAGE 3 SIGN-OFF' },
+  { id: 12, start: 148, end: 165, label: 'ACT 4 · S12 (2:28–2:45) · BILATERAL RELEASE' },
+  { id: 13, start: 165, end: 180, label: 'ACT 4 · S13 (2:45–3:00) · UNLOCK & LEDGER' },
 ];
 
 function sleep(ms) {
@@ -34,17 +46,20 @@ function cleanDir(dir) {
   fs.mkdirSync(dir, { recursive: true });
 }
 
-// Persistent overlay injected on every document load: animated cursor + emerald click ripple + bottom caption pill
+// Persistent mobile-optimized overlay injected on every document load:
+// - Tactile touch-dot indicator + emerald tap ripple
+// - Compact top-pinned floating caption bar (never obscures mobile bottom-sheet modals or thumb-zone nav)
 const OVERLAY_INIT_SCRIPT = `
 (() => {
   if (window.__bragOverlayInstalled) return;
   window.__bragOverlayInstalled = true;
 
   window.__bragState = window.__bragState || {
-    x: 960,
-    y: 540,
-    sceneTag: '0:00 – 0:15 · MINIMAL KINETIC HERO',
-    caption: 'Veridex — Autonomous Software Escrow & Deep Code Verification',
+    x: 195,
+    y: 420,
+    sceneTag: 'ACT 1 · S1 (0:00–0:10) · MOBILE HERO & 3D MESH',
+    caption: 'Veridex 390×844 Mobile Walkthrough — Negative & Positive Escrow Proof',
+    tone: 'emerald',
     hideOverlay: false,
   };
 
@@ -58,90 +73,95 @@ const OVERLAY_INIT_SCRIPT = `
           position: fixed;
           top: 0;
           left: 0;
-          width: 28px;
-          height: 28px;
+          width: 22px;
+          height: 22px;
+          margin-left: -11px;
+          margin-top: -11px;
+          border-radius: 9999px;
+          background: rgba(16, 185, 129, 0.22);
+          border: 2.5px solid rgba(5, 150, 105, 0.95);
+          box-shadow: 0 2px 10px rgba(15, 23, 42, 0.28), inset 0 0 0 2px rgba(255, 255, 255, 0.7);
           pointer-events: none;
           z-index: 2147483647;
-          transform: translate3d(960px, 540px, 0);
-          transition: transform 360ms cubic-bezier(0.22, 1, 0.36, 1), opacity 250ms ease;
-          filter: drop-shadow(0 4px 10px rgba(15, 23, 42, 0.35));
+          transform: translate3d(195px, 420px, 0);
+          transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
           will-change: transform;
         }
-        #brag-cursor.clicking svg {
-          transform: scale(0.84);
-        }
-        #brag-cursor svg {
-          transition: transform 120ms ease;
+        #brag-cursor.clicking {
+          background: rgba(16, 185, 129, 0.55);
+          box-shadow: 0 0 0 6px rgba(16, 185, 129, 0.22);
         }
         .brag-ripple {
           position: fixed;
-          width: 18px;
-          height: 18px;
-          margin-left: -9px;
-          margin-top: -9px;
+          width: 16px;
+          height: 16px;
+          margin-left: -8px;
+          margin-top: -8px;
           border-radius: 9999px;
-          border: 3px solid rgba(5, 150, 105, 0.85);
-          background: rgba(16, 185, 129, 0.28);
+          border: 2.5px solid rgba(5, 150, 105, 0.9);
+          background: rgba(16, 185, 129, 0.30);
           pointer-events: none;
           z-index: 2147483646;
-          animation: bragRippleAnim 580ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+          animation: bragRippleAnim 520ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
         }
         @keyframes bragRippleAnim {
           0% { transform: scale(0.5); opacity: 0.95; }
-          100% { transform: scale(3.4); opacity: 0; }
+          100% { transform: scale(3.0); opacity: 0; }
         }
         #brag-caption {
           position: fixed;
-          bottom: 24px;
-          left: 50%;
-          transform: translateX(-50%);
+          top: 6px;
+          left: 8px;
+          right: 8px;
           z-index: 2147483645;
           pointer-events: none;
           display: flex;
-          align-items: center;
-          gap: 14px;
-          max-width: 1320px;
-          padding: 12px 22px;
-          border-radius: 9999px;
+          flex-direction: column;
+          gap: 2px;
+          padding: 7px 11px;
+          border-radius: 12px;
           background: rgba(15, 23, 42, 0.92);
-          backdrop-filter: blur(14px);
-          -webkit-backdrop-filter: blur(14px);
+          backdrop-filter: blur(12px);
+          -webkit-backdrop-filter: blur(12px);
           border: 1px solid rgba(255, 255, 255, 0.16);
-          box-shadow: 0 14px 36px rgba(15, 23, 42, 0.30);
+          box-shadow: 0 8px 24px rgba(15, 23, 42, 0.28);
           color: #FFFFFF;
           font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-          transition: opacity 260ms ease;
+          transition: opacity 240ms ease;
+        }
+        #brag-caption-row {
+          display: flex;
+          align-items: center;
+          gap: 6px;
         }
         #brag-caption-dot {
-          width: 9px;
-          height: 9px;
+          width: 7px;
+          height: 7px;
           border-radius: 9999px;
           background: #10B981;
-          box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.25);
+          box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.25);
           flex-shrink: 0;
         }
         #brag-caption-tag {
           font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
-          font-size: 12px;
+          font-size: 9px;
           font-weight: 700;
-          letter-spacing: 0.06em;
+          letter-spacing: 0.05em;
           color: #6EE7B7;
-          white-space: nowrap;
-          padding-right: 12px;
-          border-right: 1px solid rgba(255, 255, 255, 0.22);
-        }
-        #brag-caption-text {
-          font-size: 15px;
-          font-weight: 600;
-          letter-spacing: -0.01em;
-          color: #F8FAFC;
           white-space: nowrap;
           overflow: hidden;
           text-overflow: ellipsis;
         }
-        #root {
-          transition: transform 950ms cubic-bezier(0.22, 1, 0.36, 1);
-          transform-origin: center center;
+        #brag-caption-text {
+          font-size: 11px;
+          font-weight: 600;
+          line-height: 1.28;
+          letter-spacing: -0.01em;
+          color: #F8FAFC;
+          display: -webkit-box;
+          -webkit-line-clamp: 2;
+          -webkit-box-orient: vertical;
+          overflow: hidden;
         }
       \`;
       document.head.appendChild(style);
@@ -150,11 +170,6 @@ const OVERLAY_INIT_SCRIPT = `
     if (!document.getElementById('brag-cursor')) {
       const cur = document.createElement('div');
       cur.id = 'brag-cursor';
-      cur.innerHTML = \`
-        <svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M4.5 3.5L11.8 23.2L15.1 15.6L22.8 12.4L4.5 3.5Z" fill="#0F172A" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round"/>
-        </svg>
-      \`;
       document.body.appendChild(cur);
     }
 
@@ -162,8 +177,10 @@ const OVERLAY_INIT_SCRIPT = `
       const cap = document.createElement('div');
       cap.id = 'brag-caption';
       cap.innerHTML = \`
-        <span id="brag-caption-dot"></span>
-        <span id="brag-caption-tag"></span>
+        <div id="brag-caption-row">
+          <span id="brag-caption-dot"></span>
+          <span id="brag-caption-tag"></span>
+        </div>
         <span id="brag-caption-text"></span>
       \`;
       document.body.appendChild(cap);
@@ -178,9 +195,18 @@ const OVERLAY_INIT_SCRIPT = `
     if (cap) {
       cap.style.opacity = window.__bragState.hideOverlay ? '0' : '1';
     }
+    const dot = document.getElementById('brag-caption-dot');
     const tag = document.getElementById('brag-caption-tag');
     const txt = document.getElementById('brag-caption-text');
-    if (tag) tag.textContent = window.__bragState.sceneTag;
+    const isNeg = window.__bragState.tone === 'negative';
+    if (dot) {
+      dot.style.background = isNeg ? '#F43F5E' : '#10B981';
+      dot.style.boxShadow = isNeg ? '0 0 0 3px rgba(244, 63, 94, 0.28)' : '0 0 0 3px rgba(16, 185, 129, 0.25)';
+    }
+    if (tag) {
+      tag.textContent = window.__bragState.sceneTag;
+      tag.style.color = isNeg ? '#FDA4AF' : '#6EE7B7';
+    }
     if (txt) txt.textContent = window.__bragState.caption;
   }
 
@@ -206,24 +232,15 @@ const OVERLAY_INIT_SCRIPT = `
     r.style.left = x + 'px';
     r.style.top = y + 'px';
     document.body.appendChild(r);
-    setTimeout(() => r.remove(), 620);
+    setTimeout(() => r.remove(), 560);
   };
 
-  window.__bragCaption = (sceneTag, caption) => {
+  window.__bragCaption = (sceneTag, caption, tone = 'emerald') => {
     ensureOverlay();
     window.__bragState.sceneTag = sceneTag;
     window.__bragState.caption = caption;
-    const tag = document.getElementById('brag-caption-tag');
-    const txt = document.getElementById('brag-caption-text');
-    if (tag) tag.textContent = sceneTag;
-    if (txt) txt.textContent = caption;
-  };
-
-  window.__bragSetCamera = (transformCss) => {
-    const root = document.getElementById('root');
-    if (root) {
-      root.style.transform = transformCss || 'none';
-    }
+    window.__bragState.tone = tone;
+    ensureOverlay();
   };
 
   window.__bragHideOverlay = (hidden) => {
@@ -296,7 +313,7 @@ async function createCdpClient(wsUrl) {
 }
 
 async function main() {
-  console.log('=== VERIDEX 120s /BRAG AUTOMATED ESCROW VAULT SHOWCASE ===');
+  console.log(`=== VERIDEX 180s (3-MINUTE) MOBILE-ONLY (${WIDTH}x${HEIGHT} @ ${DPR}x = ${OUT_WIDTH}x${OUT_HEIGHT}) /BRAG-SLIM SHOWCASE ===`);
   cleanDir(FRAMES_DIR);
   cleanDir(PROFILE_DIR);
   fs.mkdirSync(path.dirname(OUT_BRAG), { recursive: true });
@@ -311,7 +328,7 @@ async function main() {
       '--disable-dev-shm-usage',
       '--disable-gpu',
       `--window-size=${WIDTH},${HEIGHT}`,
-      '--force-device-scale-factor=1',
+      `--force-device-scale-factor=${DPR}`,
       '--hide-scrollbars',
       `--user-data-dir=${PROFILE_DIR}`,
       'about:blank',
@@ -353,8 +370,14 @@ async function main() {
     await cdp.send('Emulation.setDeviceMetricsOverride', {
       width: WIDTH,
       height: HEIGHT,
-      deviceScaleFactor: 1,
-      mobile: false,
+      deviceScaleFactor: DPR,
+      mobile: true,
+      screenWidth: WIDTH,
+      screenHeight: HEIGHT,
+    });
+    await cdp.send('Emulation.setTouchEmulationEnabled', {
+      enabled: true,
+      maxTouchPoints: 5,
     });
 
     await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
@@ -379,7 +402,7 @@ async function main() {
       try {
         const { data } = await cdp.send('Page.captureScreenshot', {
           format: 'jpeg',
-          quality: 92,
+          quality: 90,
         });
         if (!recording) return;
         const now = Date.now() - captureStartMs;
@@ -393,74 +416,67 @@ async function main() {
 
     let heartbeatTimer = null;
 
-    const setCaption = async (sceneNum, text) => {
-      const tag = SCENE_TARGETS[sceneNum - 1]?.label || `SCENE ${sceneNum} / 7`;
-      await cdp.evalJs(`window.__bragCaption(${JSON.stringify(tag)}, ${JSON.stringify(text)})`);
+    const setCaption = async (sceneNum, text, tone = 'emerald') => {
+      const tag = SCENE_TARGETS[sceneNum - 1]?.label || `SCENE ${sceneNum} / 13`;
+      await cdp.evalJs(`window.__bragCaption(${JSON.stringify(tag)}, ${JSON.stringify(text)}, ${JSON.stringify(tone)})`);
     };
 
-    const startScene = async (sceneNum, captionText) => {
+    const startScene = async (sceneNum, captionText, tone = 'emerald') => {
       const now = Date.now() - captureStartMs;
       if (sceneNum > 1 && sceneBounds[sceneNum - 1] && sceneBounds[sceneNum - 1].endMs == null) {
         sceneBounds[sceneNum - 1].endMs = now;
       }
       currentSceneId = sceneNum;
       sceneBounds[sceneNum] = { startMs: now, endMs: null };
-      console.log(`>>> [Scene ${sceneNum}] ${captionText} (@ ${(now / 1000).toFixed(1)}s)`);
-      await setCaption(sceneNum, captionText);
+      console.log(`>>> [Scene ${sceneNum}/13] ${captionText} (@ ${(now / 1000).toFixed(1)}s)`);
+      await setCaption(sceneNum, captionText, tone);
     };
 
-    const moveTo = async (x, y, waitMs = 360) => {
-      await cdp.evalJs(`window.__bragMove(${Math.round(x)}, ${Math.round(y)})`);
+    const moveTo = async (x, y, waitMs = 260) => {
+      const cx = Math.max(12, Math.min(WIDTH - 12, Math.round(x)));
+      const cy = Math.max(12, Math.min(HEIGHT - 12, Math.round(y)));
+      await cdp.evalJs(`window.__bragMove(${cx}, ${cy})`);
       await cdp.send('Input.dispatchMouseEvent', {
         type: 'mouseMoved',
-        x: Math.round(x),
-        y: Math.round(y),
+        x: cx,
+        y: cy,
       });
       if (waitMs > 0) await sleep(waitMs);
     };
 
-    const clickAt = async (x, y, pauseAfterMs = 380) => {
-      await moveTo(x, y, 320);
-      await cdp.evalJs(`window.__bragClickRipple(${Math.round(x)}, ${Math.round(y)})`);
+    const clickAt = async (x, y, pauseAfterMs = 300) => {
+      const cx = Math.max(12, Math.min(WIDTH - 12, Math.round(x)));
+      const cy = Math.max(12, Math.min(HEIGHT - 12, Math.round(y)));
+      await moveTo(cx, cy, 240);
+      await cdp.evalJs(`window.__bragClickRipple(${cx}, ${cy})`);
       await cdp.send('Input.dispatchMouseEvent', {
         type: 'mousePressed',
-        x: Math.round(x),
-        y: Math.round(y),
+        x: cx,
+        y: cy,
         button: 'left',
         clickCount: 1,
       });
-      await sleep(70);
+      await sleep(60);
       await cdp.send('Input.dispatchMouseEvent', {
         type: 'mouseReleased',
-        x: Math.round(x),
-        y: Math.round(y),
+        x: cx,
+        y: cy,
         button: 'left',
         clickCount: 1,
       });
       if (pauseAfterMs > 0) await sleep(pauseAfterMs);
     };
 
+    // Scroll any ancestor scroll container OR window so mobile bottom-sheet modals also scroll cleanly!
     const findElementRect = async (finderFnSource) => {
-      const scrolled = await cdp.evalJs(`new Promise((resolve) => {
+      const found = await cdp.evalJs(`new Promise((resolve) => {
         const el = (${finderFnSource})();
         if (!el) return resolve(false);
-        const r = el.getBoundingClientRect();
-        const targetY = Math.max(0, window.scrollY + r.top - (window.innerHeight / 2) + (r.height / 2));
-        const startY = window.scrollY;
-        if (Math.abs(targetY - startY) < 8) return resolve(true);
-        const duration = 360;
-        const t0 = performance.now();
-        function step(t) {
-          const p = Math.min(1, (t - t0) / duration);
-          const ease = 1 - Math.pow(1 - p, 3);
-          window.scrollTo(0, startY + (targetY - startY) * ease);
-          if (p < 1) requestAnimationFrame(step);
-          else resolve(true);
-        }
-        requestAnimationFrame(step);
+        el.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+        setTimeout(() => resolve(true), 320);
       })`);
-      if (!scrolled) return null;
-      await sleep(90);
+      if (!found) return null;
+      await sleep(80);
       return cdp.evalJs(`(() => {
         const el = (${finderFnSource})();
         if (!el) return null;
@@ -475,13 +491,13 @@ async function main() {
       while (Date.now() < deadline) {
         const rect = await findElementRect(finderFnSource);
         if (rect) return rect;
-        await sleep(220);
+        await sleep(200);
       }
       return null;
     };
 
     const clickByText = async (textSubstr, opts = {}) => {
-      const { selector = 'button, a, [role="button"]', exact = false, index = 0, pauseAfterMs = 480, optional = false } = opts;
+      const { selector = 'button, a, [role="button"], summary', exact = false, index = 0, pauseAfterMs = 420, optional = false } = opts;
       const finder = `() => {
         const els = Array.from(document.querySelectorAll(${JSON.stringify(selector)}))
           .filter((el) => {
@@ -499,7 +515,7 @@ async function main() {
         if (optional) return false;
         throw new Error(`Could not find clickable element matching "${textSubstr}"`);
       }
-      await moveTo(rect.x, rect.y, 320);
+      await moveTo(rect.x, rect.y, 260);
       await cdp.evalJs(`window.__bragClickRipple(${Math.round(rect.x)}, ${Math.round(rect.y)})`);
       const clickInfo = await cdp.evalJs(`(() => {
         const el = (${finder})();
@@ -514,15 +530,17 @@ async function main() {
         el.click();
         return info;
       })()`);
-      console.log(`  [click] "${textSubstr}" -> <${clickInfo.tag}> "${clickInfo.text}" (disabled=${clickInfo.disabled})`);
+      console.log(`  [tap] "${textSubstr}" -> <${clickInfo.tag}> "${clickInfo.text}" (disabled=${clickInfo.disabled})`);
       if (pauseAfterMs > 0) await sleep(pauseAfterMs);
       return true;
     };
 
-    const clickBySelector = async (cssSelector, pauseAfterMs = 480, optional = false) => {
+    const clickBySelector = async (cssSelector, pauseAfterMs = 440, optional = false) => {
       const finder = `() => {
         const el = document.querySelector(${JSON.stringify(cssSelector)});
         if (!el) return null;
+        const st = window.getComputedStyle(el);
+        if (st.display === 'none' || st.visibility === 'hidden') return null;
         const r = el.getBoundingClientRect();
         return r.width > 0 && r.height > 0 ? el : null;
       }`;
@@ -531,19 +549,19 @@ async function main() {
         if (optional) return false;
         throw new Error(`Could not find selector "${cssSelector}"`);
       }
-      await moveTo(rect.x, rect.y, 320);
+      await moveTo(rect.x, rect.y, 260);
       await cdp.evalJs(`window.__bragClickRipple(${Math.round(rect.x)}, ${Math.round(rect.y)})`);
       await cdp.evalJs(`(() => {
         const el = (${finder})();
         if (el) { el.focus?.(); el.click(); }
       })()`);
-      console.log(`  [click] selector "${cssSelector}"`);
+      console.log(`  [tap] selector "${cssSelector}"`);
       if (pauseAfterMs > 0) await sleep(pauseAfterMs);
       return true;
     };
 
     const fillInput = async (finderFnSource, value, opts = {}) => {
-      const { pauseAfterMs = 180, fast = false, timeoutMs = 6000, optional = false } = opts;
+      const { pauseAfterMs = 150, fast = false, timeoutMs = 6000, optional = false } = opts;
       const rect = await waitForElement(finderFnSource, optional ? 1800 : timeoutMs);
       if (!rect) {
         if (!optional) {
@@ -551,7 +569,7 @@ async function main() {
         }
         return false;
       }
-      await clickAt(rect.x, rect.y, 100);
+      await clickAt(rect.x, rect.y, 80);
       await cdp.evalJs(`(() => {
         const el = (${finderFnSource})();
         if (!el) return;
@@ -562,7 +580,7 @@ async function main() {
         el.dispatchEvent(new Event('input', { bubbles: true }));
       })()`);
 
-      const chunks = fast || value.length > 30 ? value.match(/.{1,8}/g) || [value] : value.split('');
+      const chunks = fast || value.length > 26 ? value.match(/.{1,10}/g) || [value] : value.split('');
       let acc = '';
       for (const chunk of chunks) {
         acc += chunk;
@@ -575,11 +593,14 @@ async function main() {
           else el.value = ${JSON.stringify(acc)};
           el.dispatchEvent(new Event('input', { bubbles: true }));
         })()`);
-        await sleep(16);
+        await sleep(14);
       }
       await cdp.evalJs(`(() => {
         const el = (${finderFnSource})();
-        if (el) el.dispatchEvent(new Event('change', { bubbles: true }));
+        if (el) {
+          el.dispatchEvent(new Event('change', { bubbles: true }));
+          el.dispatchEvent(new Event('blur', { bubbles: true }));
+        }
       })()`);
       if (pauseAfterMs > 0) await sleep(pauseAfterMs);
       return true;
@@ -587,10 +608,16 @@ async function main() {
 
     const byPlaceholder = (substr) => `() => {
       const els = Array.from(document.querySelectorAll('input, textarea'));
-      return els.find((el) => (el.getAttribute('placeholder') || '').toLowerCase().includes(${JSON.stringify(substr.toLowerCase())})) || null;
+      return els.find((el) => {
+        const st = window.getComputedStyle(el);
+        if (st.display === 'none' || st.visibility === 'hidden') return false;
+        const r = el.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0) return false;
+        return (el.getAttribute('placeholder') || '').toLowerCase().includes(${JSON.stringify(substr.toLowerCase())});
+      }) || null;
     }`;
 
-    const smoothScroll = async (deltaY, durationMs = 600) => {
+    const smoothScroll = async (deltaY, durationMs = 520) => {
       await cdp.evalJs(`new Promise((resolve) => {
         const startY = window.scrollY;
         const targetY = Math.max(0, startY + ${deltaY});
@@ -606,16 +633,24 @@ async function main() {
       })`);
     };
 
-    const scrollTop = async () => {
-      await cdp.evalJs('window.scrollTo({ top: 0, behavior: "smooth" })');
-      await sleep(380);
+    const scrollToSelector = async (cssSelector, waitAfterMs = 500) => {
+      await cdp.evalJs(`(() => {
+        const el = document.querySelector(${JSON.stringify(cssSelector)});
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      })()`);
+      if (waitAfterMs > 0) await sleep(waitAfterMs);
     };
 
-    const waitTransition = async (ms = 1300) => {
+    const scrollTop = async () => {
+      await cdp.evalJs('window.scrollTo({ top: 0, behavior: "smooth" })');
+      await sleep(340);
+    };
+
+    const waitTransition = async (ms = 1200) => {
       await sleep(ms);
     };
 
-    const waitForCondition = async (jsPredicate, timeoutMs = 20000, pollMs = 250) => {
+    const waitForCondition = async (jsPredicate, timeoutMs = 24000, pollMs = 250) => {
       const deadline = Date.now() + timeoutMs;
       while (Date.now() < deadline) {
         const ok = await cdp.evalJs(`Boolean((${jsPredicate})())`).catch(() => false);
@@ -625,66 +660,96 @@ async function main() {
       return false;
     };
 
+    // Mobile-safe sign-out (clicks the compact avatar dropdown button containing "▾" in <header>)
+    const signOutMobile = async () => {
+      await scrollTop();
+      const clickedDropdown = await clickByText('▾', { selector: 'header button', pauseAfterMs: 360, optional: true });
+      if (!clickedDropdown) {
+        await clickBySelector('header button', 360, true);
+      }
+      await clickByText('Sign Out', { selector: 'button', pauseAfterMs: 560 });
+    };
+
+    // Mobile-safe bottom navigation tab click
+    const tapMobileNav = async (label) => {
+      await clickByText(label, {
+        selector: 'nav[aria-label="Mobile Workflow Navigation"] a',
+        pauseAfterMs: 420,
+      });
+      await waitTransition(1100);
+    };
+
     const registerAndSignIn = async ({ roleButtonText, email, password, name, phone, upi, bank, ifsc }) => {
-      await clickByText(roleButtonText, { optional: true, pauseAfterMs: 280 });
-      await fillInput(`() => document.getElementById('veridex-email')`, email, { fast: true, pauseAfterMs: 80 });
-      await fillInput(`() => document.getElementById('veridex-password')`, password, { fast: true, pauseAfterMs: 80 });
-      await fillInput(byPlaceholder('Username or Full Name'), name, { fast: true, pauseAfterMs: 80 });
-      await fillInput(byPlaceholder('9876543210'), phone, { fast: true, pauseAfterMs: 80 });
-      await fillInput(byPlaceholder('yourname@okaxis'), upi, { fast: true, pauseAfterMs: 80 });
-      await fillInput(byPlaceholder('9–18 digits'), bank, { fast: true, pauseAfterMs: 80 });
-      await fillInput(byPlaceholder('HDFC0001234'), ifsc, { fast: true, pauseAfterMs: 200 });
-      await clickBySelector('button[type="submit"]', 750);
-      await sleep(500);
+      await clickByText(roleButtonText, { optional: true, pauseAfterMs: 260 });
+      await fillInput(`() => document.getElementById('veridex-email')`, email, { fast: true, pauseAfterMs: 60 });
+      await fillInput(`() => document.getElementById('veridex-password')`, password, { fast: true, pauseAfterMs: 60 });
+      await fillInput(byPlaceholder('Username or Full Name'), name, { fast: true, pauseAfterMs: 60 });
+      await fillInput(byPlaceholder('9876543210'), phone, { fast: true, pauseAfterMs: 60 });
+      await fillInput(byPlaceholder('yourname@okaxis'), upi, { fast: true, pauseAfterMs: 60 });
+      await fillInput(byPlaceholder('9–18 digits'), bank, { fast: true, pauseAfterMs: 60 });
+      await fillInput(byPlaceholder('HDFC0001234'), ifsc, { fast: true, pauseAfterMs: 180 });
+      await clickBySelector('button[type="submit"]', 700);
+      await sleep(450);
 
       const stillOnCreate = await cdp.evalJs(`document.body.innerText.includes('already exists')`);
       if (stillOnCreate) {
-        await clickByText('Sign in', { selector: 'button', optional: true, pauseAfterMs: 380 });
+        await clickByText('Sign in', { selector: 'button', optional: true, pauseAfterMs: 340 });
       }
-      await fillInput(`() => document.getElementById('veridex-email')`, email, { fast: true, pauseAfterMs: 80, optional: true });
-      await fillInput(`() => document.getElementById('veridex-password')`, password, { fast: true, pauseAfterMs: 180 });
-      await clickBySelector('button[type="submit"]', 650);
-      await waitTransition(1350);
+      await fillInput(`() => document.getElementById('veridex-email')`, email, { fast: true, pauseAfterMs: 60, optional: true });
+      await fillInput(`() => document.getElementById('veridex-password')`, password, { fast: true, pauseAfterMs: 160 });
+      await clickBySelector('button[type="submit"]', 600);
+      await waitTransition(1250);
     };
 
     const signInExisting = async (email, password) => {
-      await clickByText('Sign in', { selector: 'header button, button', optional: true, pauseAfterMs: 420 });
+      const onLanding = await cdp.evalJs(`Boolean(document.querySelector('[data-testid="launch-jury-speed-demo-btn"]'))`);
+      if (onLanding) {
+        await clickByText('Sign in', { selector: 'header button, button', optional: true, pauseAfterMs: 420 });
+      }
       const isCreateMode = await cdp.evalJs(`Boolean(document.querySelector('input[placeholder="Username or Full Name"]'))`);
       if (isCreateMode) {
-        await clickByText('Sign in', { selector: 'button', optional: true, pauseAfterMs: 380 });
+        await clickByText('Sign in', { selector: 'button', optional: true, pauseAfterMs: 360 });
       }
-      await fillInput(`() => document.getElementById('veridex-email')`, email, { fast: true, pauseAfterMs: 100 });
-      await fillInput(`() => document.getElementById('veridex-password')`, password, { fast: true, pauseAfterMs: 220 });
-      await clickBySelector('button[type="submit"]', 650);
-      await waitTransition(1350);
+      await fillInput(`() => document.getElementById('veridex-email')`, email, { fast: true, pauseAfterMs: 80 });
+      await fillInput(`() => document.getElementById('veridex-password')`, password, { fast: true, pauseAfterMs: 180 });
+      await clickBySelector('button[type="submit"]', 600);
+      await waitTransition(1250);
     };
 
-    // Real Identities & UPI IDs specified for the Automated /brag Run
+    // Real Identities & UPI IDs specified for the Automated /brag-slim Run
     const runTag = String(Date.now()).slice(-4);
     const DEV_EMAIL = `yusuf.${runTag}@veridex.in`;
     const DEV_PASS = 'VeridexYusuf!2026';
     const DEV_NAME = 'Yusuf';
     const DEV_UPI = 'yusuff.a968-1@okhdfcbank';
-    const DEV_GITHUB = 'https://github.com';
+    const DEV_GITHUB = 'https://github.com/Mohamed-529';
 
     const CLIENT_EMAIL = `aabitha.${runTag}@veridex.in`;
     const CLIENT_PASS = 'VeridexAabitha!2026';
     const CLIENT_NAME = 'Aabitha';
     const CLIENT_UPI = 'aabithaansari2007@okhdfcbank';
 
+    const REAL_REPO = 'https://github.com/Mohamed-529/Veridex';
+    const REAL_PR = 'https://github.com/Mohamed-529/Veridex/pull/1';
+    const REAL_SHA = '3e4e90ce6cee';
+    const MISMATCH_REPO = 'https://github.com/octocat/Hello-World';
+    const MISMATCH_PR = 'https://github.com/octocat/Hello-World/pull/1';
+    const MISMATCH_SHA = '7fd1a60b01f9';
+
     // =========================================================================
-    // PRE-FLIGHT SETUP (OFF-CAMERA): Register Yusuf (Dev) & Aabitha (Client)
-    // so Yusuf is published in Developer Directory and 0:00 opens cleanly on Hero!
+    // PRE-FLIGHT SETUP (OFF-CAMERA): Register Developer (Yusuf) & publish his
+    // Developer Directory portfolio so Client (Aabitha) can hire him in Scene 6.
+    // Client (Aabitha) is intentionally NOT registered yet so Scene 5 records
+    // live Indian banking onboarding + negative IFSC/UPI validation on camera!
     // =========================================================================
-    console.log('Pre-flight: Registering Developer (Yusuf) & Client (Aabitha) off-camera...');
+    console.log('Pre-flight: Registering Developer (Yusuf) off-camera on 390x844 mobile...');
     await cdp.send('Page.navigate', { url: `${BASE_URL}/#/` });
     await sleep(1200);
     await cdp.evalJs(`localStorage.clear(); sessionStorage.clear();`);
     await cdp.send('Page.reload', { ignoreCache: true });
-    await sleep(1300);
+    await sleep(1200);
 
-    // 1. Register Yusuf & publish portfolio to Developer Directory
-    await clickByText('Start Escrow', { pauseAfterMs: 500 });
+    await clickByText('Start Escrow', { pauseAfterMs: 480 });
     await registerAndSignIn({
       roleButtonText: 'Developer (Building)',
       email: DEV_EMAIL,
@@ -696,316 +761,407 @@ async function main() {
       ifsc: 'HDFC0001234',
     });
 
-    await fillInput(byPlaceholder('Full-Stack React Native'), 'Principal Full-Stack & Veridex Escrow Engineer', { fast: true, pauseAfterMs: 80 });
-    await fillInput(byPlaceholder('₹950/hr'), '₹1,200/hr', { fast: true, pauseAfterMs: 80 });
-    await fillInput(byPlaceholder('4+ Years'), '6+ Years', { fast: true, pauseAfterMs: 80 });
-    await fillInput(byPlaceholder('Chennai, India'), 'Chennai, India', { fast: true, pauseAfterMs: 80 });
-    await fillInput(byPlaceholder('https://github.com/your-username'), DEV_GITHUB, { fast: true, pauseAfterMs: 80 });
-    await fillInput(byPlaceholder('React Native, TypeScript'), 'React, TypeScript, Node.js, UPI Escrow, SQLite, AI Agents', { fast: true, pauseAfterMs: 80 });
-    await fillInput(byPlaceholder('Summarize your engineering'), 'Building auditable software escrow systems, GitHub PR verification engines, and INR UPI settlement flows.', { fast: true, pauseAfterMs: 180 });
-    await clickByText('Save & Publish Profile', { selector: 'button[type="submit"], button', pauseAfterMs: 700 });
-    await sleep(500);
+    await fillInput(byPlaceholder('Full-Stack React Native'), 'Principal Full-Stack & Veridex Escrow Engineer', { fast: true, pauseAfterMs: 60 });
+    await fillInput(byPlaceholder('₹950/hr'), '₹1,200/hr', { fast: true, pauseAfterMs: 60 });
+    await fillInput(byPlaceholder('4+ Years'), '6+ Years', { fast: true, pauseAfterMs: 60 });
+    await fillInput(byPlaceholder('Chennai, India'), 'Chennai, India', { fast: true, pauseAfterMs: 60 });
+    await fillInput(byPlaceholder('https://github.com/your-username'), DEV_GITHUB, { fast: true, pauseAfterMs: 60 });
+    await fillInput(byPlaceholder('React Native, TypeScript'), 'React, TypeScript, Node.js, UPI Escrow, SQLite, AI Agents', { fast: true, pauseAfterMs: 60 });
+    await fillInput(byPlaceholder('Summarize your engineering'), 'Building auditable software escrow systems, GitHub PR verification engines, and INR UPI settlement flows.', { fast: true, pauseAfterMs: 160 });
+    await clickByText('Save & Publish Profile', { selector: 'button[type="submit"], button', pauseAfterMs: 650 });
+    await sleep(450);
 
-    // Sign out Yusuf
-    await scrollTop();
-    await clickByText('Yusuf', { selector: 'header button', pauseAfterMs: 350 });
-    await clickByText('Sign Out', { pauseAfterMs: 600 });
-
-    // 2. Register Aabitha (Client) off-camera, then sign out so 0:00 opens on fresh Hero!
-    await clickByText('Start Escrow', { optional: true, pauseAfterMs: 450 });
-    await registerAndSignIn({
-      roleButtonText: 'Client (Hiring)',
-      email: CLIENT_EMAIL,
-      password: CLIENT_PASS,
-      name: CLIENT_NAME,
-      phone: '9840123456',
-      upi: CLIENT_UPI,
-      bank: '55001122334499',
-      ifsc: 'HDFC0000412',
-    });
-    await scrollTop();
-    await clickByText('Aabitha', { selector: 'header button', pauseAfterMs: 350 });
-    await clickByText('Sign Out', { pauseAfterMs: 600 });
-
-    // Reload clean Public Landing Hero so letter-by-letter animation plays fresh at 0:00!
+    // Sign out Yusuf and reload clean Mobile Landing Page so Scene 1 starts crisp at 0:00
+    await signOutMobile();
     await cdp.send('Page.navigate', { url: `${BASE_URL}/#/` });
-    await sleep(320);
+    await sleep(450);
 
-    // START RECORDING!
+    // =========================================================================
+    // START STRICT 390x844 MOBILE SCREENCAST RECORDING (780x1688 @ 2x DPR)
+    // =========================================================================
     captureStartMs = Date.now();
     recording = true;
     await cdp.send('Page.startScreencast', {
       format: 'jpeg',
-      quality: 92,
-      maxWidth: WIDTH,
-      maxHeight: HEIGHT,
+      quality: 90,
+      maxWidth: OUT_WIDTH,
+      maxHeight: OUT_HEIGHT,
       everyNthFrame: 1,
     });
     heartbeatTimer = setInterval(() => {
       void heartbeatCapture();
-    }, 160);
+    }, 170);
 
     // =========================================================================
-    // SCENE 1 (0:00 – 0:15) | Minimal Kinetic Hero & Client (Aabitha) Sign-In
+    // ACT 1 (0:00 – 0:50 | 50s): THE 45-SECOND JURY SPEED DEMO
     // =========================================================================
-    await startScene(1, 'Minimal Kinetic Hero — Letter-by-Letter Tagline & 3D Verification Mesh (DRAG TO ROTATE)');
+
+    // SCENE 1 (0:00 – 0:10): Mobile Landing Page (390x844)
+    await startScene(1, 'Mobile Landing Page (390×844) — Minimal Kinetic Hero & Interactive 3D Node Mesh');
     await heartbeatCapture();
-    // Let the 25ms-per-letter tagline animation play out completely (~2.2s)
-    await sleep(2600);
+    await sleep(2300);
 
-    // Drag-rotate the 3D Interactive Verification Node Mesh cleanly
+    // Scroll gently to showcase 3D Verification Node Mesh & drag-rotate on mobile
+    await scrollToSelector('canvas', 450);
     const canvasRect = await findElementRect(`() => document.querySelector('canvas')`);
     if (canvasRect) {
-      await moveTo(canvasRect.x - 50, canvasRect.y, 350);
+      await moveTo(canvasRect.x - 45, canvasRect.y, 240);
       await cdp.send('Input.dispatchMouseEvent', {
         type: 'mousePressed',
-        x: Math.round(canvasRect.x - 50),
+        x: Math.round(canvasRect.x - 45),
         y: Math.round(canvasRect.y),
         button: 'left',
         clickCount: 1,
       });
-      for (let step = 1; step <= 18; step++) {
-        const nx = Math.round(canvasRect.x - 50 + step * 11);
-        const ny = Math.round(canvasRect.y - Math.sin(step / 5) * 20);
+      for (let step = 1; step <= 14; step++) {
+        const nx = Math.round(canvasRect.x - 45 + step * 7);
+        const ny = Math.round(canvasRect.y - Math.sin(step / 4) * 14);
         await cdp.evalJs(`window.__bragMove(${nx}, ${ny})`);
         await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: nx, y: ny });
-        await sleep(50);
+        await sleep(45);
       }
       await cdp.send('Input.dispatchMouseEvent', {
         type: 'mouseReleased',
-        x: Math.round(canvasRect.x + 148),
+        x: Math.round(canvasRect.x + 53),
         y: Math.round(canvasRect.y),
         button: 'left',
         clickCount: 1,
       });
     }
+    await sleep(900);
+
+    await setCaption(1, 'Tapping ⚡ 45-Sec Jury Live Test — Zero-Login Live GitHub Audit & Instant Receipt');
+    await clickBySelector('[data-testid="launch-jury-speed-demo-btn"]', 700);
+    await waitForElement(`() => document.querySelector('[data-testid="zero-login-proof-sandbox"]')`, 6000);
+    await sleep(700);
+
+    // SCENE 2 (0:10 – 0:22) [NEGATIVE TEST 1 — 0/3 Complete Scope Mismatch]
+    await startScene(2, 'NEGATIVE TEST 1 (0/3 Scope Mismatch): Testing octocat/Hello-World → Must Block ₹0.00', 'negative');
+    await clickBySelector('[data-testid="sandbox-chip-mismatch"]', 550);
+    await waitForCondition(
+      `() => {
+        const v = document.querySelector('[data-testid="sandbox-audit-verdict"]');
+        return Boolean(v && v.innerText.includes('0/3'));
+      }`,
+      20000
+    );
+    await sleep(900);
+
+    await setCaption(2, '✗ PAYOUT BLOCKED (₹0.00 PERMITTED) — 0/3 Requirements Verified · 0 Source Files', 'negative');
+    await scrollToSelector('[data-testid="sandbox-audit-verdict"]', 650);
+    await sleep(1600);
+    await scrollToSelector('[data-testid="sandbox-failure-keypoints"]', 600);
+    await sleep(1500);
+    await scrollToSelector('[data-testid="sandbox-receipt-locked"]', 600);
+    await setCaption(2, '🔒 Receipt Locked — ₹0.00 Released Until Every Requirement Is Verified In Code', 'negative');
+    await sleep(1600);
+
+    // SCENE 3 (0:22 – 0:35) [NEGATIVE TEST 2 — 2/3 Half-Finished / Partial Match]
+    await startScene(3, 'NEGATIVE TEST 2 (2/3 Half-Finished): Req 1 & 2 Pass, Missing WebRTC Req 3 → Blocked', 'negative');
+    await scrollTop();
+    await clickBySelector('[data-testid="sandbox-chip-partial"]', 550);
+    await waitForCondition(
+      `() => {
+        const v = document.querySelector('[data-testid="sandbox-audit-verdict"]');
+        return Boolean(v && v.innerText.includes('2/3'));
+      }`,
+      20000
+    );
+    await sleep(900);
+
+    await scrollToSelector('[data-testid="sandbox-audit-verdict"]', 600);
+    await setCaption(3, '✗ PAYOUT BLOCKED (₹0.00) — 2/3 Pass Is Not Enough (100% Completion Required)', 'negative');
     await sleep(1400);
+    await scrollToSelector('[data-testid="requirement-result-0"]', 550);
+    await sleep(1200);
+    await scrollToSelector('[data-testid="requirement-result-2"]', 600);
+    await setCaption(3, 'Req 3 (WebRTC Video Room) ✗ FAILED / MISSING IN CODE — Escrow Stays Locked', 'negative');
+    await sleep(1800);
 
-    await setCaption(1, 'Client Sign-In — Aabitha (aabithaansari2007@okhdfcbank) Enters Veridex Workspace');
-    await signInExisting(CLIENT_EMAIL, CLIENT_PASS);
-    await sleep(1000);
+    // SCENE 4 (0:35 – 0:50) [POSITIVE TEST — 3/3 Working Match & Instant Receipt]
+    await startScene(4, 'POSITIVE TEST (3/3 Working Match): Inspecting Mohamed-529/Veridex Real Source Files', 'emerald');
+    await scrollTop();
+    await clickBySelector('[data-testid="sandbox-chip-valid"]', 550);
+    await waitForCondition(
+      `() => Boolean(document.querySelector('[data-testid="sandbox-thermal-receipt"]'))`,
+      20000
+    );
+    await sleep(900);
+
+    await scrollToSelector('[data-testid="sandbox-audit-verdict"]', 600);
+    await setCaption(4, '✓ 3/3 REQUIREMENTS & WORKFLOWS VERIFIED (100% MATCH) — ESCROW PAYOUT RELEASED', 'emerald');
+    await sleep(1500);
+
+    await scrollToSelector('[data-testid="vault-upi-id"]', 600);
+    await setCaption(4, '0ms Native SVG UPI QR (yusuff.a968-1@okhdfcbank) + Open GPay / PhonePe (₹1.00)', 'emerald');
+    await sleep(1800);
+
+    await scrollToSelector('[data-testid="receipt-blur-video-toggle"]', 600);
+    await setCaption(4, 'Thermal Settlement Receipt (HOLD & RELEASE UTRs) — Tapping 🔒 Blur for Video Privacy', 'emerald');
+    await sleep(1400);
+    await clickBySelector('[data-testid="receipt-blur-video-toggle"]', 650);
+    await sleep(1800);
 
     // =========================================================================
-    // SCENE 2 (0:15 – 0:35) | 3-Step Project Intake & Developer Match (Yusuf)
+    // ACT 2 (0:50 – 1:30 | 40s): ONBOARDING + PRE-WORK INR ESCROW FREEZE
     // =========================================================================
-    await startScene(2, 'Step 1: Project Scope Intake — Generating 5 Functional Milestones (Frontend, Backend, DB, AI, Security)');
-    await clickByText('Developer Directory', { selector: 'header nav a', pauseAfterMs: 450 });
+
+    // SCENE 5 (0:50 – 1:05): Full Sign-Up & Mandatory Indian Banking Onboarding (Negative -> Positive)
+    await startScene(5, 'Full Client Onboarding — Mandatory Indian UPI, Bank Account & IFSC Verification', 'emerald');
+    await scrollTop();
+    await clickByText('Start Full Client/Developer Contract', { selector: 'button', pauseAfterMs: 650 });
+    await sleep(500);
+
+    await clickByText('Client (Hiring)', { optional: true, pauseAfterMs: 260 });
+    await fillInput(`() => document.getElementById('veridex-email')`, CLIENT_EMAIL, { fast: true, pauseAfterMs: 70 });
+    await fillInput(`() => document.getElementById('veridex-password')`, CLIENT_PASS, { fast: true, pauseAfterMs: 70 });
+    await fillInput(byPlaceholder('Username or Full Name'), CLIENT_NAME, { fast: true, pauseAfterMs: 70 });
+    await fillInput(byPlaceholder('9876543210'), '9840123456', { fast: true, pauseAfterMs: 70 });
+
+    // NEGATIVE VALIDATION FIRST: Invalid UPI + Invalid IFSC
+    await setCaption(5, 'NEGATIVE CHECK: Catching Malformed UPI ID & Invalid IFSC Code Inline Before Sign-Up', 'negative');
+    await fillInput(byPlaceholder('yourname@okaxis'), 'invalid-upi-id', { fast: true, pauseAfterMs: 120 });
+    await fillInput(byPlaceholder('9–18 digits'), '55001122334499', { fast: true, pauseAfterMs: 80 });
+    await fillInput(byPlaceholder('HDFC0001234'), 'BADIFSC99', { fast: true, pauseAfterMs: 200 });
+    await clickBySelector('button[type="submit"]', 650);
+    await sleep(1800);
+
+    // POSITIVE FIX: Valid Client UPI + HDFC IFSC
+    await setCaption(5, 'POSITIVE FIX: Valid Client Banking (aabithaansari2007@okhdfcbank · HDFC0000412)', 'emerald');
+    await fillInput(byPlaceholder('yourname@okaxis'), CLIENT_UPI, { fast: true, pauseAfterMs: 100 });
+    await fillInput(byPlaceholder('HDFC0001234'), 'HDFC0000412', { fast: true, pauseAfterMs: 200 });
+    await clickBySelector('button[type="submit"]', 700);
+    await sleep(450);
+
+    // Sign in with newly created Client account
+    await fillInput(`() => document.getElementById('veridex-email')`, CLIENT_EMAIL, { fast: true, pauseAfterMs: 60, optional: true });
+    await fillInput(`() => document.getElementById('veridex-password')`, CLIENT_PASS, { fast: true, pauseAfterMs: 180 });
+    await clickBySelector('button[type="submit"]', 650);
     await waitTransition(1300);
+
+    // SCENE 6 (1:05 – 1:18): Client Marketplace & Scope Confirmation on Mobile
+    await startScene(6, 'Mobile Marketplace — AI Milestone Scoping, ₹1 Live Test Budget & Developer Match', 'emerald');
+    await tapMobileNav('Directory');
 
     await fillInput(
       byPlaceholder('Describe the application or feature'),
       'Build a full-stack Escrow Payment Verification & Payout Ledger Dashboard with Frontend UI, Backend API, Database schema, AI Audit Agent, and Security Deployment',
-      { fast: true, pauseAfterMs: 350 }
+      { fast: true, pauseAfterMs: 280 }
     );
     await clickByText('Generate Milestones & Budget', { pauseAfterMs: 850 });
+    await clickByText('Confirm with Recommended Default Layers', { optional: true, pauseAfterMs: 800 });
+    await sleep(900);
 
-    // Confirm recommended engineering layers if prompt card appears
-    const confirmedScope = await clickByText('Confirm with Recommended Default Layers', {
-      optional: true,
-      pauseAfterMs: 850,
-    });
-    if (!confirmedScope) {
-      await sleep(700);
-    }
-
-    await setCaption(2, 'Budget & Milestones — Setting ₹1 Live Escrow Test Across Clean Functional Layers');
-    await sleep(1600);
-    await clickByText('Set ₹1 Live Test', { pauseAfterMs: 800 });
-    await sleep(1200);
-
-    await setCaption(2, 'Step 2: Developer Match — Selecting Yusuf (yusuff.a968-1@okhdfcbank) & Locking Contract');
-    const clickedYusuf = await clickByText('Yusuf', { selector: 'button', pauseAfterMs: 650, optional: true });
-    if (!clickedYusuf) {
-      await clickByText('Select Developer', { selector: 'button', pauseAfterMs: 600, optional: true });
-    }
+    await setCaption(6, 'Setting ₹1 Live Escrow Test & Assigning Verified Developer Yusuf', 'emerald');
+    await clickByText('Set ₹1 Live Test', { pauseAfterMs: 700 });
     await sleep(800);
 
-    await clickByText('Confirm & Finalize Contract', { selector: 'button', pauseAfterMs: 850 });
+    const clickedYusuf = await clickByText('Yusuf', { selector: 'button', pauseAfterMs: 550, optional: true });
+    if (!clickedYusuf) {
+      await clickByText('Select Developer', { selector: 'button', pauseAfterMs: 550, optional: true });
+    }
+    await sleep(600);
+    await clickByText('Confirm & Finalize Contract', { selector: 'button', pauseAfterMs: 750 });
+    await sleep(700);
+    await clickByText('Yes, Finalize & Lock Contract', { selector: 'button', pauseAfterMs: 950 });
     await sleep(900);
-    await clickByText('Yes, Finalize & Lock Contract', { selector: 'button', pauseAfterMs: 1100 });
-    await sleep(1200);
 
-    // =========================================================================
-    // SCENE 3 (0:35 – 0:52) | Mandatory Pre-Work Escrow Freeze into Fixed Vault
-    // =========================================================================
-    await startScene(3, 'Mandatory Step 1: Freeze ₹1 into Fixed Veridex Escrow Vault (yusuff.a968-1@okhdfcbank)');
-    await sleep(900);
-
-    // Open Veridex Escrow Vault UPI QR Modal
-    const openedHold = await clickBySelector('[data-testid="marketplace-open-hold-modal-btn"]', 900, true);
+    // SCENE 7 (1:18 – 1:30): Pre-Work Money Freeze (Mobile Bottom-Sheet Modal + Negative UTR -> Valid 12-Digit UTR)
+    await startScene(7, 'Pre-Work Escrow Freeze — Mobile Bottom-Sheet Vault QR (yusuff.a968-1@okhdfcbank)', 'emerald');
+    const openedHold = await clickBySelector('[data-testid="marketplace-open-hold-modal-btn"]', 850, true);
     if (!openedHold) {
-      await clickBySelector('[data-testid="marketplace-open-1inr-hold-modal-btn"]', 900, true);
+      await clickBySelector('[data-testid="marketplace-open-1inr-hold-modal-btn"]', 850, true);
     }
+    await sleep(1700);
 
-    await setCaption(3, 'Live Scannable UPI QR (yusuff.a968-1@okhdfcbank) + GPay / PhonePe / Paytm Deep Link');
-    // Pause comfortably so viewers can see the live QR code, Fixed Vault badge, and deep link!
-    await sleep(3400);
+    // NEGATIVE CHECK: Enter <12 digits UTR
+    await setCaption(7, 'NEGATIVE CHECK: Rejecting Short (<12-Digit) UTR Before Vault Lock Can Proceed', 'negative');
+    await fillInput(`() => document.querySelector('[data-testid="hold-utr-input"]')`, '123456', { fast: true, pauseAfterMs: 350 });
+    await clickBySelector('[data-testid="confirm-hold-utr-btn"]', 550, true);
+    await sleep(1500);
 
-    await setCaption(3, 'Verifying 12-Digit Hold UTR via Simulate Hold (Demo Mode) — Locking ₹1 in Vault');
-    await clickBySelector('[data-testid="simulate-hold-demo-btn"]', 1200);
-    await sleep(1400);
-    await clickBySelector('[data-testid="confirm-hold-utr-btn"]', 1100);
-
-    await setCaption(3, 'ESCROW FROZEN (₹1 HELD IN VERIDEX VAULT) — Verified 12-Digit Hold UTR Recorded');
-    await sleep(3200);
-
-    // =========================================================================
-    // SCENE 4 (0:52 – 1:05) | Live Project Chat & Developer Code Submission
-    // =========================================================================
-    await startScene(4, 'Full-Page Live Project Chat — Client & Developer Real-Time Screenshot Sync');
-    await clickBySelector('button[aria-label="Open Full-Page Live Project Chat"]', 850);
+    // POSITIVE FIX: Simulate Hold (Demo Mode) -> 12-digit UTR -> Confirm & Freeze
+    await setCaption(7, 'POSITIVE FIX: Valid 12-Digit Hold UTR Confirmed → 29-Day Escrow Frozen In Vault', 'emerald');
+    await clickBySelector('[data-testid="simulate-hold-demo-btn"]', 900);
     await sleep(900);
-
-    const screenshotB64 = fs.existsSync(SAMPLE_SCREENSHOT_PATH)
-      ? fs.readFileSync(SAMPLE_SCREENSHOT_PATH).toString('base64')
-      : '';
-    if (screenshotB64) {
-      await cdp.evalJs(`(async () => {
-        const b64 = ${JSON.stringify(screenshotB64)};
-        const bin = atob(b64);
-        const bytes = new Uint8Array(bin.length);
-        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-        const file = new File([bytes], 'escrow-dashboard-ui-preview.png', { type: 'image/png' });
-        const dt = new DataTransfer();
-        dt.items.add(file);
-        const input = document.querySelector('input[type="file"]');
-        if (input) {
-          input.files = dt.files;
-          input.dispatchEvent(new Event('change', { bubbles: true }));
-        }
-      })()`);
-      await sleep(700);
-    }
-
-    await fillInput(
-      `() => Array.from(document.querySelectorAll('textarea, input')).find((el) => (el.getAttribute('placeholder') || '').toLowerCase().includes('send delivery') || (el.getAttribute('placeholder') || '').toLowerCase().includes('share ui screenshots'))`,
-      '₹1 frozen in Veridex Escrow Vault (yusuff.a968-1@okhdfcbank) — please push TrustChain PR #1!',
-      { fast: true, pauseAfterMs: 300 }
-    );
-    await clickByText('Send Message', { selector: 'button[type="submit"], button', pauseAfterMs: 850 });
+    await clickBySelector('[data-testid="confirm-hold-utr-btn"]', 1000);
     await sleep(1600);
-    await clickByText('Close Chat', { selector: 'button', optional: true, pauseAfterMs: 500 });
 
-    // Switch to Developer (Yusuf) & submit GitHub Repo, PR #1, Commit SHA a6e9d99
-    await setCaption(4, 'Switching to Developer (Yusuf) — Submitting Mohamed-529/TrustChain PR #1 · SHA a6e9d99');
-    await scrollTop();
-    await clickByText('Aabitha', { selector: 'header button', pauseAfterMs: 350 });
-    await clickByText('Sign Out', { pauseAfterMs: 550 });
+    // =========================================================================
+    // ACT 3 (1:30 – 2:15 | 45s): DEVELOPER STAGE 1 & STAGE 2 AI AUDIT (NEG -> POS)
+    // =========================================================================
+
+    // SCENE 8 (1:30 – 1:42): Developer Mobile Workspace (Stage 1 Validation -> Mismatched Submission)
+    await startScene(8, 'Developer Workspace (Yusuf) — Vault Funds Verified, Accepting Contract On Mobile', 'emerald');
+    await signOutMobile();
     await signInExisting(DEV_EMAIL, DEV_PASS);
 
     const acceptedHome = await clickByText('Accept Contract & Start', { optional: true, pauseAfterMs: 650 });
+    await tapMobileNav('Deliver');
     if (!acceptedHome) {
-      await clickByText('Submit Delivery', { selector: 'header nav a', pauseAfterMs: 400 });
-      await waitTransition(1100);
       await clickByText('Accept Contract & Start', { optional: true, pauseAfterMs: 650 });
-    } else {
-      await clickByText('Submit Delivery', { selector: 'header nav a', pauseAfterMs: 400 });
-      await waitTransition(1100);
     }
+    await sleep(600);
 
-    await fillInput(`() => document.querySelector('input[placeholder="https://github.com/my-name/flight-booking-system"]')`, 'https://github.com/Mohamed-529/TrustChain', { fast: true, pauseAfterMs: 90 });
-    await fillInput(`() => document.querySelector('input[placeholder="https://github.com/my-name/flight-booking-system/pull/1"]')`, 'https://github.com/Mohamed-529/TrustChain/pull/1', { fast: true, pauseAfterMs: 90 });
-    await fillInput(`() => document.querySelector('input[placeholder="7c4e21a93d8b1f52"]')`, 'a6e9d99', { fast: true, pauseAfterMs: 90 });
-    await fillInput(`() => document.querySelector('input[placeholder="main"]')`, 'main', { fast: true, pauseAfterMs: 90 });
-    await fillInput(`() => document.querySelector('input[placeholder="https://veridex.embarko.app"]')`, 'https://veridex.embarko.app', { fast: true, pauseAfterMs: 90, optional: true });
+    // NEGATIVE VALIDATION: Malformed repo URL & short Commit SHA
+    await setCaption(8, 'NEGATIVE CHECK: Stage 1 Inline Validation Rejects Malformed Repo URL & Short SHA', 'negative');
+    await fillInput(`() => document.querySelector('input[placeholder="https://github.com/my-name/flight-booking-system"]')`, 'not-a-valid-github-url', { fast: true, pauseAfterMs: 90 });
+    await fillInput(`() => document.querySelector('input[placeholder="7c4e21a93d8b1f52"]')`, 'abc', { fast: true, pauseAfterMs: 250 });
+    await sleep(1400);
+
+    // Submit mismatched public repo (octocat/Hello-World) to demonstrate Negative Stage 2 AI Audit in Scene 9
+    await setCaption(8, 'Submitting Mismatched Repo (octocat/Hello-World) To Prove Zero-Tolerance AI Gate', 'negative');
+    await fillInput(`() => document.querySelector('input[placeholder="https://github.com/my-name/flight-booking-system"]')`, MISMATCH_REPO, { fast: true, pauseAfterMs: 70 });
+    await fillInput(`() => document.querySelector('input[placeholder="https://github.com/my-name/flight-booking-system/pull/1"]')`, MISMATCH_PR, { fast: true, pauseAfterMs: 70 });
+    await fillInput(`() => document.querySelector('input[placeholder="7c4e21a93d8b1f52"]')`, MISMATCH_SHA, { fast: true, pauseAfterMs: 70 });
+    await fillInput(`() => document.querySelector('input[placeholder="main"]')`, 'master', { fast: true, pauseAfterMs: 70 });
     await fillInput(
       `() => document.querySelector('input[placeholder="Describe how the milestone deliverables were implemented and tested..."]')`,
-      'Delivered complete Veridex Escrow Verification & Payout Ledger implementation on TrustChain PR #1 (commit a6e9d99).',
-      { fast: true, pauseAfterMs: 250 }
+      'Testing mismatched repository submission against strict Veridex AI code gate.',
+      { fast: true, pauseAfterMs: 200 }
     );
-    await clickByText('Ingest & Submit Code Deliverables', { pauseAfterMs: 900 });
+    await clickByText('Ingest & Submit Code Deliverables', { pauseAfterMs: 850 });
     await sleep(700);
 
-    // =========================================================================
-    // SCENE 5 (1:05 – 1:28) | 3-Layer Parallel Tri-Agent Deep Code Audit (Camera Zoom/Tilt)
-    // =========================================================================
-    await startScene(5, 'Stage 2 Deep Source Code Verification — 3-Layer Parallel Tri-Agent Audit');
-    const clickedRun = await clickByText('Run AI Evaluation', { optional: true, pauseAfterMs: 700 });
-    if (!clickedRun) {
-      await clickByText('Re-Run AI Evaluation', { optional: true, pauseAfterMs: 700 });
+    // SCENE 9 (1:42 – 1:58) [NEGATIVE AI AUDIT]: Stage 2 Tri-Agent Flags Mismatch & Blocks Payout
+    await startScene(9, 'NEGATIVE AI AUDIT (Stage 2): Running Tri-Agent Deep Code Check On octocat/Hello-World', 'negative');
+    const ranNeg = await clickByText('Run AI Evaluation', { optional: true, pauseAfterMs: 650 });
+    if (!ranNeg) {
+      await clickByText('Re-Run AI Evaluation', { optional: true, pauseAfterMs: 650 });
     }
-
     await waitForCondition(
-      `() => !document.body.innerText.includes('Evaluating Repo...') && (document.body.innerText.includes('Show Raw Agent Logs') || document.body.innerText.includes('CODE VERIFIED') || document.body.innerText.includes('Evidence Agent'))`,
+      `() => !document.body.innerText.includes('Evaluating Repo...') && (document.body.innerText.includes('Return to Stage 1') || document.body.innerText.includes('REJECT') || document.body.innerText.includes('FAIL'))`,
       22000
+    );
+    await sleep(1400);
+
+    await setCaption(9, '✗ FAIL (₹0.00 Permitted) — Evidence, Risk & Policy Agents Block Stage 3 Payout', 'negative');
+    await smoothScroll(240, 600);
+    await sleep(2200);
+    await smoothScroll(260, 600);
+    await setCaption(9, '🔒 Stage 3 Client Approval Locked — Mismatched Repository Cannot Unlock Escrow', 'negative');
+    await sleep(2400);
+
+    // SCENE 10 (1:58 – 2:15) [POSITIVE AI AUDIT]: Re-submit Mohamed-529/Veridex -> 3 Green Cards + Raw Logs
+    await startScene(10, 'POSITIVE AI AUDIT: Returning To Stage 1 & Submitting Complete Mohamed-529/Veridex', 'emerald');
+    const clickedReturn = await clickByText('Return to Stage 1', { optional: true, pauseAfterMs: 600 });
+    if (!clickedReturn) {
+      await clickByText('Deliver', { selector: 'div[aria-label="Mobile Stage Switcher"] button', pauseAfterMs: 600 });
+    }
+    await sleep(450);
+
+    await fillInput(`() => document.querySelector('input[placeholder="https://github.com/my-name/flight-booking-system"]')`, REAL_REPO, { fast: true, pauseAfterMs: 70 });
+    await fillInput(`() => document.querySelector('input[placeholder="https://github.com/my-name/flight-booking-system/pull/1"]')`, REAL_PR, { fast: true, pauseAfterMs: 70 });
+    await fillInput(`() => document.querySelector('input[placeholder="7c4e21a93d8b1f52"]')`, REAL_SHA, { fast: true, pauseAfterMs: 70 });
+    await fillInput(`() => document.querySelector('input[placeholder="main"]')`, 'main', { fast: true, pauseAfterMs: 70 });
+    await fillInput(`() => document.querySelector('input[placeholder="https://veridex.embarko.app"]')`, 'https://veridex.embarko.app', { fast: true, pauseAfterMs: 70, optional: true });
+    await fillInput(
+      `() => document.querySelector('input[placeholder="Describe how the milestone deliverables were implemented and tested..."]')`,
+      'Delivered complete Veridex Escrow Verification & Payout Ledger implementation on Mohamed-529/Veridex PR #1 (commit 3e4e90ce6cee).',
+      { fast: true, pauseAfterMs: 180 }
+    );
+    await clickByText('Ingest & Submit Code Deliverables', { pauseAfterMs: 850 });
+    await sleep(600);
+
+    await setCaption(10, 'Running Tri-Agent Deep Code Verification On Mohamed-529/Veridex (commit 3e4e90ce6cee)', 'emerald');
+    const ranPos = await clickByText('Re-Run AI Evaluation', { optional: true, pauseAfterMs: 650 });
+    if (!ranPos) {
+      await clickByText('Run AI Evaluation', { optional: true, pauseAfterMs: 650 });
+    }
+    await waitForCondition(
+      `() => !document.body.innerText.includes('Evaluating Repo...') && document.body.innerText.includes('Show Raw Agent Logs') && (document.body.innerText.includes('PASS') || document.body.innerText.includes('CODE VERIFIED') || document.body.innerText.includes('100%'))`,
+      24000
     );
     await sleep(1200);
 
-    await setCaption(5, '✓ 100% CODE VERIFIED — Inspecting Evidence Agent, Risk Agent & Policy Engine (Source Still Locked)');
-    await smoothScroll(230, 650);
-    await sleep(1000);
+    await setCaption(10, '✓ ALL 3 TRI-AGENT CARDS GREEN — PASS · 0 Critical CVEs · 100% Permitted Payout Cap', 'emerald');
+    await smoothScroll(240, 580);
+    await sleep(1800);
 
-    // Dynamic cinematic camera zoom & tilt across Evidence Agent -> Risk Agent -> Policy Engine!
-    await cdp.evalJs(`window.__bragSetCamera('perspective(1600px) scale(1.07) translate3d(28px, -10px, 0) rotateY(2.2deg) rotateX(1deg)')`);
-    await sleep(2800);
-
-    await setCaption(5, 'Risk & Security Agent — Zero Critical CVEs · Dependency & Secret Hygiene Passed');
-    await cdp.evalJs(`window.__bragSetCamera('perspective(1600px) scale(1.08) translate3d(0px, -16px, 0) rotateY(0deg) rotateX(1.6deg)')`);
-    await sleep(2800);
-
-    await setCaption(5, 'Deterministic Policy Engine — 100% Eligible · GitHub Source Code Still Locked Until Settled');
-    await cdp.evalJs(`window.__bragSetCamera('perspective(1600px) scale(1.07) translate3d(-28px, -10px, 0) rotateY(-2.2deg) rotateX(1deg)')`);
-    await sleep(2800);
-
-    // Smoothly reset camera before opening raw logs & moving to Scene 6
-    await cdp.evalJs(`window.__bragSetCamera('none')`);
-    await sleep(1100);
-    await clickByText('Show Raw Agent Logs', { optional: true, pauseAfterMs: 700 });
-    await smoothScroll(210, 600);
+    await clickByText('Show Raw Agent Logs', { optional: true, pauseAfterMs: 650 });
+    await smoothScroll(240, 580);
+    await setCaption(10, 'Mobile Technical File Audit Expanded — Real Repo File Paths & Line Counts Verified', 'emerald');
     await sleep(2200);
 
     // =========================================================================
-    // SCENE 6 (1:28 – 1:50) | Client-Controlled Release, Thermal Receipt & Source Unlock
+    // ACT 4 (2:15 – 3:00 | 45s): STAGE 3 SIGN-OFF, STAGE 4 RELEASE & GOVERNANCE
     // =========================================================================
-    await startScene(6, 'Switching to Client (Aabitha) — Human Sign-Off & Client-Controlled Release Gate');
-    await scrollTop();
-    await clickByText('Yusuf', { selector: 'header button', pauseAfterMs: 350 });
-    await clickByText('Sign Out', { pauseAfterMs: 550 });
+
+    // SCENE 11 (2:15 – 2:28): Stage 3 Human Fiduciary Gate on Mobile
+    await startScene(11, 'Stage 3 Human Fiduciary Gate — Client (Aabitha) Reviews AI Verdict On Mobile', 'emerald');
+    await signOutMobile();
     await signInExisting(CLIENT_EMAIL, CLIENT_PASS);
+    await tapMobileNav('Escrow');
 
-    await clickByText('Escrow & Payouts', { selector: 'header nav a', pauseAfterMs: 450 });
-    await waitTransition(1200);
+    await clickByText('Sign-Off', { selector: 'div[aria-label="Mobile Stage Switcher"] button', optional: true, pauseAfterMs: 600 });
+    await sleep(700);
 
-    // Stage 3 Human Fiduciary Approval -> Opens Release UPI QR Modal!
-    await clickByText('Fiduciary Approval Gate', { optional: true, pauseAfterMs: 550 });
     await fillInput(
       `() => document.querySelector('textarea[placeholder*="rationale"], input[placeholder*="rationale"]')`,
-      'Deep AI audit passed 100% on TrustChain commit a6e9d99. Approving Client-Controlled ₹1 release to Yusuf.',
-      { fast: true, pauseAfterMs: 250, optional: true }
+      'Deep AI audit passed 100% on Mohamed-529/Veridex commit 3e4e90ce6cee. Approving Client-Controlled ₹1 release to Yusuf.',
+      { fast: true, pauseAfterMs: 260, optional: true }
     );
+    await setCaption(11, 'Tapping ⚡ One-Click Approve & Release To Developer UPI → Opens Mobile Release Sheet', 'emerald');
+    await sleep(1100);
 
-    const clickedApproveAndOpen = await clickBySelector(
-      '[data-testid="stage3-approve-and-open-release-btn"]',
-      900,
-      true
-    );
+    const clickedApproveAndOpen = await clickBySelector('[data-testid="stage3-approve-and-open-release-btn"]', 900, true);
     if (!clickedApproveAndOpen) {
       await clickByText('Approve Payout', { optional: true, pauseAfterMs: 750 });
-      await clickByText('PayPal Settlement', { optional: true, pauseAfterMs: 600 });
+      await clickByText('Settlement', { selector: 'div[aria-label="Mobile Stage Switcher"] button', optional: true, pauseAfterMs: 600 });
       await clickBySelector('[data-testid="open-release-vault-modal-btn"]', 900, true);
     }
+    await sleep(800);
 
-    await setCaption(6, 'Client-Controlled Release QR — From yusuff.a968-1@okhdfcbank → Developer Yusuf (yusuff.a968-1@okhdfcbank)');
-    await sleep(2600);
+    // SCENE 12 (2:28 – 2:45): Stage 4 Bilateral UPI Release, 3-Party Exchange & Blur Toggle
+    await startScene(12, 'Stage 4 Mobile Bottom-Sheet Release — Targeting Developer UPI (yusuff.a968-1@okhdfcbank)', 'emerald');
+    await sleep(1800);
 
-    // Trigger Simulate Release (Demo Mode) & Confirm Release UTR
-    await clickBySelector('[data-testid="simulate-release-demo-btn"]', 1100);
-    await sleep(1200);
-    await clickBySelector('[data-testid="confirm-release-utr-btn"]', 1100);
+    await setCaption(12, 'Confirming 12-Digit Release UTR — Executing Bilateral Client → Vault → Developer Exchange', 'emerald');
+    await clickBySelector('[data-testid="simulate-release-demo-btn"]', 950);
+    await sleep(950);
+    await clickBySelector('[data-testid="confirm-release-utr-btn"]', 1050);
 
     await waitForCondition(
       `() => document.body.innerText.includes('45-Day Support Active') || document.body.innerText.includes('Unlocked Source Code') || document.body.innerText.includes('RELEASE UTR')`,
       10000
     );
+    await sleep(1000);
 
-    await setCaption(6, 'SETTLED · Thermal Receipt Printed (Hold & Release UTRs) · GitHub Unlocked · 45-Day Support Active');
-    await smoothScroll(260, 650);
-    await sleep(4500);
+    await setCaption(12, '3-Party Exchange Ledger & Thermal Receipt — Tapping 🔒 Blur for Video Privacy Toggle', 'emerald');
+    await scrollToSelector('[data-testid="receipt-blur-video-toggle"]', 650);
+    await sleep(1500);
+    await clickBySelector('[data-testid="receipt-blur-video-toggle"]', 700, true);
+    await sleep(2200);
 
-    // =========================================================================
-    // SCENE 7 (1:50 – 2:00) | Clean Editorial Final CTA Outro
-    // =========================================================================
-    await startScene(7, 'VERIDEX — Live on https://embarko.app · #DeployWithEmbarko');
+    // SCENE 13 (2:45 – 3:00): Unlocked Source Code, 45-Day Support, Evidence Passport & AG Grid / Gantt
+    await startScene(13, 'Post-Settlement Delivery — 🔓 Unlocked Source Code & 🛡️ 45-Day Warranty Active', 'emerald');
+    await scrollTop();
+    await smoothScroll(180, 500);
+    await sleep(1800);
+
+    // Navigate to Cryptographic Evidence Passport (/trust) on mobile
+    await setCaption(13, 'Cryptographic Evidence Passport (SHA-256 Sealed) — Auditable Delivery & Settlement Proof', 'emerald');
+    const clickedPassportTab = await clickByText('Passport', {
+      selector: 'nav[aria-label="Mobile Workflow Navigation"] a, a',
+      pauseAfterMs: 420,
+      optional: true,
+    });
+    if (!clickedPassportTab) {
+      await cdp.evalJs(`window.location.hash = '#/trust'`);
+      await waitTransition(1100);
+    }
+    await smoothScroll(240, 550);
+    await sleep(1900);
+
+    // Navigate to Contracts Dashboard (/dashboard) on mobile for AG Grid Financial Ledger & Bryntum Gantt
+    await setCaption(13, 'Mobile Financial Governance — AG Grid Settlement Ledger & Bryntum Gantt Timeline', 'emerald');
+    await tapMobileNav('Contracts');
+    await smoothScroll(260, 550);
+    await sleep(1900);
+    await smoothScroll(320, 550);
+    await sleep(1700);
+
+    // Clean Mobile Vertical Outro Card (final 2.5 seconds of Scene 13)
     await cdp.evalJs(`window.__bragHideOverlay(true)`);
     await cdp.evalJs(`(() => {
       const outro = document.createElement('div');
@@ -1014,37 +1170,37 @@ async function main() {
         'position:fixed',
         'inset:0',
         'z-index:2147483640',
-        'background:radial-gradient(circle at 50% 35%, #1E293B 0%, #0F172A 65%, #020617 100%)',
+        'background:radial-gradient(circle at 50% 30%, #1E293B 0%, #0F172A 65%, #020617 100%)',
         'display:flex',
         'flex-direction:column',
         'align-items:center',
         'justify-content:center',
         'text-align:center',
-        'padding:64px',
+        'padding:32px 24px',
         'color:#FFFFFF',
         'font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif',
         'opacity:0',
-        'transition:opacity 750ms ease'
+        'transition:opacity 550ms ease'
       ].join(';');
       outro.innerHTML = \`
-        <div style="display:flex;align-items:center;gap:14px;margin-bottom:28px;">
-          <div style="width:14px;height:14px;border-radius:9999px;background:#10B981;box-shadow:0 0 24px rgba(16,185,129,0.75);"></div>
-          <span style="font-family:'JetBrains Mono',monospace;font-size:15px;letter-spacing:0.24em;text-transform:uppercase;color:#6EE7B7;font-weight:700;">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:18px;">
+          <div style="width:10px;height:10px;border-radius:9999px;background:#10B981;box-shadow:0 0 18px rgba(16,185,129,0.8);"></div>
+          <span style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.18em;text-transform:uppercase;color:#6EE7B7;font-weight:700;">
             AUTONOMOUS SOFTWARE ESCROW
           </span>
         </div>
-        <h1 style="font-size:92px;font-weight:800;letter-spacing:-0.04em;margin:0 0 18px 0;color:#FFFFFF;line-height:1;">
+        <h1 style="font-size:52px;font-weight:800;letter-spacing:-0.04em;margin:0 0 14px 0;color:#FFFFFF;line-height:1;">
           VERIDEX
         </h1>
-        <p style="font-size:24px;color:#CBD5E1;max-width:860px;margin:0 0 42px 0;line-height:1.5;font-weight:400;">
-          Tri-Agent PR &amp; Commit SHA Audit &bull; Fixed Veridex ₹ Escrow Vault &bull; Client-Controlled UPI Release
+        <p style="font-size:15px;color:#CBD5E1;max-width:320px;margin:0 0 28px 0;line-height:1.5;font-weight:400;">
+          45-Sec Jury Live Audit &bull; Negative &amp; Positive Proof &bull; Fixed INR Vault &bull; Bilateral UPI Settlement
         </p>
-        <div style="display:flex;align-items:center;gap:20px;flex-wrap:wrap;justify-content:center;">
-          <div style="padding:16px 32px;border-radius:9999px;background:#10B981;color:#022C22;font-family:'JetBrains Mono',monospace;font-size:22px;font-weight:800;letter-spacing:-0.01em;box-shadow:0 16px 40px rgba(16,185,129,0.35);">
-            Live on https://embarko.app
+        <div style="display:flex;flex-direction:column;align-items:center;gap:12px;width:100%;max-width:300px;">
+          <div style="width:100%;padding:13px 20px;border-radius:14px;background:#10B981;color:#022C22;font-family:'JetBrains Mono',monospace;font-size:14px;font-weight:800;box-shadow:0 12px 30px rgba(16,185,129,0.35);">
+            veridex.embarko.app
           </div>
-          <div style="padding:16px 28px;border-radius:9999px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.18);color:#F8FAFC;font-family:'JetBrains Mono',monospace;font-size:20px;font-weight:700;">
-            #DeployWithEmbarko
+          <div style="width:100%;padding:11px 20px;border-radius:14px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.18);color:#F8FAFC;font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:700;">
+            390×844 Mobile-First &bull; #DeployWithEmbarko
           </div>
         </div>
       \`;
@@ -1053,10 +1209,10 @@ async function main() {
         outro.style.opacity = '1';
       });
     })()`);
-    await sleep(4800);
+    await sleep(2400);
 
-    // Finalize Scene 7 end timestamp
-    sceneBounds[7].endMs = Date.now() - captureStartMs;
+    // Finalize Scene 13 end timestamp
+    sceneBounds[13].endMs = Date.now() - captureStartMs;
     await heartbeatCapture();
 
     // Stop recording
@@ -1065,15 +1221,15 @@ async function main() {
     await cdp.send('Page.stopScreencast');
     cdp.ws.close();
 
-    console.log(`Captured ${frames.length} raw frames across 7 scenes in ${(sceneBounds[7].endMs / 1000).toFixed(1)}s.`);
+    console.log(`Captured ${frames.length} raw frames across 13 scenes in ${(sceneBounds[13].endMs / 1000).toFixed(1)}s.`);
     for (const s of SCENE_TARGETS) {
       const b = sceneBounds[s.id];
       const dur = b ? ((b.endMs - b.startMs) / 1000).toFixed(2) : '0';
       const count = frames.filter((f) => f.sceneId === s.id).length;
-      console.log(`  Scene ${s.id}: raw=${dur}s -> target=${s.end - s.start}s (${count} frames)`);
+      console.log(`  Scene ${String(s.id).padStart(2, ' ')}: raw=${dur}s -> target=${s.end - s.start}s (${count} frames)`);
     }
 
-    // Build ZERO-DRIFT precision FFmpeg concat file: exact 120.000s total duration
+    // Build ZERO-DRIFT precision FFmpeg concat file: exact 180.000s total duration
     const concatLines = ['ffconcat version 1.0'];
     for (const s of SCENE_TARGETS) {
       const targetDurSec = s.end - s.start;
@@ -1102,14 +1258,15 @@ async function main() {
     const concatFile = path.join(FRAMES_DIR, 'timeline.ffconcat');
     fs.writeFileSync(concatFile, concatLines.join('\n') + '\n');
 
-    console.log('Encoding 1920x1080 @ 30fps H.264 MP4 (120.00s) with FFmpeg...');
+    console.log(`Encoding ${OUT_WIDTH}x${OUT_HEIGHT} (390x844 @ 2x) @ ${FPS}fps H.264 MP4 (${TOTAL_SEC}.00s) with FFmpeg...`);
     execSync(
-      `ffmpeg -y -f concat -safe 0 -i "${concatFile}" -vf "scale=${WIDTH}:${HEIGHT}:flags=lanczos,fps=${FPS}" -t 120 -c:v libx264 -preset medium -crf 19 -pix_fmt yuv420p -movflags +faststart "${OUT_BRAG}"`,
+      `ffmpeg -y -f concat -safe 0 -i "${concatFile}" -vf "scale=${OUT_WIDTH}:${OUT_HEIGHT}:flags=lanczos,fps=${FPS}" -t ${TOTAL_SEC} -c:v libx264 -preset medium -crf 19 -pix_fmt yuv420p -movflags +faststart "${OUT_BRAG}"`,
       { stdio: 'inherit' }
     );
 
     fs.copyFileSync(OUT_BRAG, OUT_PUBLIC);
-    console.log(`\n✓ Video exported to:\n  - ${OUT_BRAG}\n  - ${OUT_PUBLIC}`);
+    const stat = fs.statSync(OUT_BRAG);
+    console.log(`\n✓ Video exported (${(stat.size / (1024 * 1024)).toFixed(2)} MB):\n  - ${OUT_BRAG}\n  - ${OUT_PUBLIC}`);
 
     const probe = execSync(
       `ffprobe -v error -select_streams v:0 -show_entries stream=width,height,r_frame_rate,duration -of default=noprint_wrappers=1 "${OUT_BRAG}"`

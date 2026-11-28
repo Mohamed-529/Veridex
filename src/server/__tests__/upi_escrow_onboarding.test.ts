@@ -322,7 +322,7 @@ test('Pre-work INR escrow freeze persists AUTHORIZED state, caps capture to froz
   }
 });
 
-test('Zero-Login Live Proof Sandbox verifies Mohamed-529/TrustChain, blocks octocat/Hello-World (₹0), and generates Veridex Vault UPI URI', async () => {
+test('Zero-Login Live Proof Sandbox verifies Mohamed-529/Veridex, blocks octocat/Hello-World (₹0), and generates Veridex Vault UPI URI', async () => {
   const restore = installMemoryWindow();
   try {
     assert.equal(VERIDEX_ESCROW_VAULT_UPI, 'yusuff.a968-1@okhdfcbank');
@@ -335,10 +335,10 @@ test('Zero-Login Live Proof Sandbox verifies Mohamed-529/TrustChain, blocks octo
     const targetScopeDesc =
       'Multi-agent GitHub PR and commit verification, deterministic settlement policy calculation, and non-custodial escrow payment authorization and capture.';
 
-    // 1. Valid Match: Mohamed-529/TrustChain -> VERIFIED
+    // 1. Valid Match: Mohamed-529/Veridex -> VERIFIED
     const passReport = await runStrictDeepCodeVerification({
-      repoUrl: 'https://github.com/Mohamed-529/TrustChain',
-      commitSha: '0f8a49dfe7a43578',
+      repoUrl: 'https://github.com/Mohamed-529/Veridex',
+      commitSha: '3e4e90ce6cee',
       branch: 'main',
       contractTitle: targetScopeTitle,
       contractDescription: targetScopeDesc,

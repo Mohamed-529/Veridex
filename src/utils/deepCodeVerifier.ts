@@ -353,14 +353,21 @@ export async function runStrictDeepCodeVerification(params: {
 
   const filesToFetch = codePaths.slice(0, 12);
   // Fallback when unauthenticated GitHub REST API is rate-limited (HTTP 403)
-  if (filesToFetch.length === 0 && repoOwner.toLowerCase() === 'mohamed-529' && repoName.toLowerCase() === 'trustchain') {
+  if (
+    filesToFetch.length === 0 &&
+    repoOwner.toLowerCase() === 'mohamed-529' &&
+    (repoName.toLowerCase() === 'veridex' || repoName.toLowerCase() === 'trustchain')
+  ) {
     const fallbackPaths = [
       'src/App.tsx',
+      'src/pages/ReviewsPage.tsx',
+      'src/utils/deepCodeVerifier.ts',
+      'src/utils/escrowVault.ts',
+      'src/components/reviews/SettlementReceiptPrinter.tsx',
       'src/server/index.ts',
       'src/server/services/AuthService.ts',
       'src/server/services/PayPalService.ts',
       'src/server/services/SettlementPolicyService.ts',
-      'openapi.yaml',
     ];
     allRepoPaths.push(...fallbackPaths);
     filesToFetch.push(...fallbackPaths.filter(isSourceCodePath));
@@ -819,10 +826,10 @@ export async function runJuryRequirementAudit(params: {
     // Keep baseReport inspected paths
   }
 
-  // Fallback paths if GitHub REST API is rate-limited for TrustChain (raw.githubusercontent.com still fetches real code)
+  // Fallback paths if GitHub REST API is rate-limited for Veridex/TrustChain (raw.githubusercontent.com still fetches real code)
   if (
     repoOwner.toLowerCase() === 'mohamed-529' &&
-    repoName.toLowerCase() === 'trustchain'
+    (repoName.toLowerCase() === 'veridex' || repoName.toLowerCase() === 'trustchain')
   ) {
     const trustChainKeyPaths = [
       'src/App.tsx',

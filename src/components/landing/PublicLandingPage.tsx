@@ -86,6 +86,49 @@ export function PublicLandingPage({
     videoSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
 
+  const [activeGateCycle, setActiveGateCycle] = useState(0);
+  const [scrollConduitPct, setScrollConduitPct] = useState(25);
+  const gatesGridRef = useRef<HTMLDivElement | null>(null);
+
+  // Looping 2.6s micro-UI phase ticker so every Gate card runs a live fiduciary choreography
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setActiveGateCycle((prev) => (prev + 1) % 2);
+    }, 2600);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  // Scroll-linked emerald progress conduit across the 4 Gates
+  useEffect(() => {
+    const updateScrollConduit = () => {
+      const el = gatesGridRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const vh = window.innerHeight || 800;
+      const raw = (vh * 0.85 - rect.top) / Math.max(240, rect.height + vh * 0.35);
+      const clamped = Math.max(18, Math.min(100, Math.round(raw * 100)));
+      setScrollConduitPct(clamped);
+    };
+    updateScrollConduit();
+    window.addEventListener('scroll', updateScrollConduit, { passive: true });
+    window.addEventListener('resize', updateScrollConduit);
+    return () => {
+      window.removeEventListener('scroll', updateScrollConduit);
+      window.removeEventListener('resize', updateScrollConduit);
+    };
+  }, []);
+
+  const LEDGER_TAPE_TOKENS = [
+    'SHA-256 COMMIT PROVENANCE',
+    'AST ZERO-STUB & ZERO-TODO GATE',
+    'LINE-BY-LINE PR DIFF AUDIT',
+    '0 CRITICAL / HIGH CVE SHIELD',
+    'NON-CUSTODIAL INR VAULT (yusuff.a968-1@okhdfcbank)',
+    '12-DIGIT NPCI UTR VERIFICATION',
+    'BILATERAL CLIENT ⇄ DEVELOPER LEDGER',
+    '45-DAY POST-SETTLEMENT WARRANTY',
+  ];
+
   if (juryDemoOpen) {
     return (
       <ZeroLoginProofSandbox
@@ -263,68 +306,281 @@ export function PublicLandingPage({
         </div>
       </section>
 
-      {/* SECTION 2: 4-STEP PROTOCOL & 30-SECOND INTERACTIVE PIPELINE */}
+      {/* LIVE CRYPTOGRAPHIC & ESCROW LEDGER TAPE (RIGHT BELOW THE HERO) */}
+      <div
+        aria-label="Live Cryptographic and Escrow Ledger Tape"
+        className="w-full bg-[#0F172A] text-[#F8FAFC] border-y border-white/10 py-2.5 overflow-hidden"
+      >
+        <motion.div
+          animate={{ x: ['0%', '-50%'] }}
+          transition={{ duration: 34, repeat: Infinity, ease: 'linear' }}
+          className="flex items-center gap-7 whitespace-nowrap w-max px-4"
+        >
+          {[...LEDGER_TAPE_TOKENS, ...LEDGER_TAPE_TOKENS].map((token, idx) => (
+            <div
+              key={`${token}-${idx}`}
+              className="inline-flex items-center gap-2.5 text-[11px] font-mono tracking-wider text-[#E2E8F0] tabular-nums"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-[#059669]" />
+              <span>{token}</span>
+              <span className="text-white/25 pl-4" aria-hidden="true">
+                /
+              </span>
+            </div>
+          ))}
+        </motion.div>
+      </div>
+
+      {/* SECTION 2: SCROLL-LINKED 4-GATE FIDUCIARY PROTOCOL & BILATERAL SPOTLIGHT SIMULATOR */}
       <section
         ref={videoSectionRef}
-        className="w-full bg-[#fafafa] py-16 sm:py-20 px-4 sm:px-6 lg:px-8"
+        className="w-full bg-[#FAFAFA] py-14 sm:py-20 px-4 sm:px-6 lg:px-8"
       >
         <div className="max-w-7xl mx-auto space-y-12">
-          {/* 4-Step Protocol Grid (16px cards, 8% hairline, sentence case) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {[
-              {
-                num: '01',
-                title: 'Lock milestone budget',
-                desc: 'Client pre-authorizes the milestone amount in a 29-day non-custodial hold',
-              },
-              {
-                num: '02',
-                title: 'Push GitHub PR & commit',
-                desc: 'Developer ships the feature and submits repository, PR diff, and commit SHA',
-              },
-              {
-                num: '03',
-                title: 'Deep source & CI audit',
-                desc: 'Evidence, risk, and policy engines inspect actual source files and test coverage',
-              },
-              {
-                num: '04',
-                title: 'Sign off & unlock code',
-                desc: 'Client approves payout capture, unlocking the repository and 45-day support',
-              },
-            ].map((step) => (
-              <div
-                key={step.num}
-                className="rounded-2xl bg-white border border-[#171717]/[0.08] p-6 shadow-[0_1px_2px_rgba(0,0,0,0.05)] space-y-2.5"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-mono text-[#737373] tabular-nums">
-                    Step {step.num}
-                  </span>
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#16a34a]" />
-                </div>
-                <h3 className="text-base font-medium text-[#171717]">{step.title}</h3>
-                <p className="text-xs text-[#525252] leading-relaxed">{step.desc}</p>
-              </div>
-            ))}
-          </div>
-
-          <div className="space-y-5">
+          {/* Scroll-Reactive 4-Gate Protocol Header + Emerald Progress Conduit */}
+          <div ref={gatesGridRef} className="space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
               <div>
-                <div className="text-xs font-mono text-[#737373]">
-                  30-second interactive pipeline
+                <div className="text-xs font-mono text-[#059669] tabular-nums">
+                  4-Gate Fiduciary Escrow Choreography
                 </div>
-                <h2 className="text-2xl sm:text-3xl font-medium tracking-tight text-[#171717] mt-1">
+                <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[#0F172A] mt-1">
+                  Every rupee locked in vault until real source code passes audit
+                </h2>
+              </div>
+              <div className="text-xs font-mono text-[#525252] tabular-nums">
+                CONDUIT SYNC · {scrollConduitPct}% ACTIVE
+              </div>
+            </div>
+
+            {/* Scroll-Reactive Emerald Progress Conduit Rail */}
+            <div className="w-full h-1.5 rounded-full bg-[#0F172A]/[0.07] overflow-hidden">
+              <div
+                className="h-full bg-[#059669] transition-all duration-300"
+                style={{ width: `${scrollConduitPct}%` }}
+              />
+            </div>
+
+            {/* 4 Scroll-Linked Live Micro-UI Engine Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {/* GATE 01 CARD: Lock milestone budget in vault */}
+              <div className="rounded-2xl bg-[#FFFFFF] border border-[#171717]/[0.08] p-3.5 sm:p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col justify-between gap-3.5 min-w-0">
+                <div className="h-[175px] rounded-xl bg-[#FAFAFA] border border-[#171717]/[0.08] p-3 flex flex-col justify-between overflow-hidden">
+                  <div className="flex items-center justify-between gap-2 text-[10px] font-mono tabular-nums">
+                    <span className="text-[#525252]">GATE 01 · PRE-WORK HOLD</span>
+                    <span
+                      className={`font-semibold transition-colors duration-300 ${
+                        activeGateCycle === 1 ? 'text-[#059669]' : 'text-[#64748B]'
+                      }`}
+                    >
+                      {activeGateCycle === 1 ? '🔒 FROZEN · 29d Hold' : 'OPEN · AWAITING UPI'}
+                    </span>
+                  </div>
+
+                  {/* Animated Bilateral Transfer Rail */}
+                  <div className="space-y-2 my-auto">
+                    <div className="flex items-center justify-between text-[11px] font-mono text-[#0F172A] tabular-nums">
+                      <span className="truncate">Client UPI (-₹25,000.00)</span>
+                      <span className="text-[#059669] font-semibold">→ Vault</span>
+                    </div>
+                    <div className="relative h-2 rounded-full bg-[#0F172A]/10 overflow-hidden">
+                      <motion.div
+                        animate={{ x: ['-100%', '100%'] }}
+                        transition={{ duration: 2.2, repeat: Infinity, ease: [0.22, 1, 0.36, 1] }}
+                        className="w-1/2 h-full rounded-full bg-[#059669]"
+                      />
+                    </div>
+                    <div className="text-[10px] font-mono text-[#525252] truncate">
+                      Veridex Vault: <span className="text-[#0F172A] font-semibold">yusuff.a968-1@okhdfcbank</span>
+                    </div>
+                  </div>
+
+                  <div className="pt-2 border-t border-[#171717]/[0.06] flex items-center justify-between text-[10px] font-mono tabular-nums">
+                    <span className="text-[#059669] font-semibold">HOLD UTR: 419283746510</span>
+                    <span className="text-[#525252]">NPCI 12-DIGIT</span>
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <h3 className="text-sm sm:text-base font-semibold text-[#0F172A]">
+                    Lock milestone budget in vault
+                  </h3>
+                  <p className="text-xs text-[#525252] leading-relaxed">
+                    Client freezes ₹ into Veridex Vault via 12-digit Hold UTR before code begins.
+                  </p>
+                </div>
+              </div>
+
+              {/* GATE 02 CARD: Push GitHub PR & commit SHA */}
+              <div className="rounded-2xl bg-[#FFFFFF] border border-[#171717]/[0.08] p-3.5 sm:p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col justify-between gap-3.5 min-w-0">
+                <div className="h-[175px] rounded-xl bg-[#FAFAFA] border border-[#171717]/[0.08] p-3 flex flex-col justify-between overflow-hidden">
+                  <div className="flex items-center justify-between gap-2 text-[10px] font-mono tabular-nums">
+                    <span className="text-[#525252]">GATE 02 · GIT INTAKE</span>
+                    <span className="text-[#059669] font-semibold">
+                      {activeGateCycle === 1 ? 'PR #14 · 3/3 Scope Mapped' : 'COMMIT efad80c → main'}
+                    </span>
+                  </div>
+
+                  {/* Miniature Git Commit & Diff Stack */}
+                  <div className="space-y-1.5 my-auto font-mono text-[10px] tabular-nums">
+                    <div className="flex items-center justify-between px-2 py-1 rounded bg-white border border-[#171717]/[0.07]">
+                      <span className="text-[#0F172A] truncate">ReviewsPage.tsx</span>
+                      <span className="text-[#059669] font-semibold shrink-0">+135</span>
+                    </div>
+                    <div className="flex items-center justify-between px-2 py-1 rounded bg-white border border-[#171717]/[0.07]">
+                      <span className="text-[#0F172A] truncate">deepCodeVerifier.ts</span>
+                      <span className="text-[#059669] font-semibold shrink-0">+94</span>
+                    </div>
+                    <div className="flex items-center justify-between px-2 py-1 rounded bg-white border border-[#171717]/[0.07]">
+                      <span className="text-[#0F172A] truncate">escrowVault.ts</span>
+                      <span className="text-[#059669] font-semibold shrink-0">+62</span>
+                    </div>
+                  </div>
+
+                  <div className="pt-2 border-t border-[#171717]/[0.06] flex items-center justify-between text-[10px] font-mono tabular-nums">
+                    <span className="text-[#0F172A] font-semibold">SHA: efad80c → main</span>
+                    <span className="text-[#525252]">🔒 Source Protected</span>
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <h3 className="text-sm sm:text-base font-semibold text-[#0F172A]">
+                    Push GitHub PR &amp; commit SHA
+                  </h3>
+                  <p className="text-xs text-[#525252] leading-relaxed">
+                    Developer submits repository, PR diff, and commit SHA while source stays locked.
+                  </p>
+                </div>
+              </div>
+
+              {/* GATE 03 CARD: 5-Layer AI code & workflow audit */}
+              <div className="rounded-2xl bg-[#FFFFFF] border border-[#171717]/[0.08] p-3.5 sm:p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col justify-between gap-3.5 min-w-0">
+                <div className="h-[175px] rounded-xl bg-[#0F172A] text-[#F8FAFC] border border-[#0F172A] p-3 flex flex-col justify-between overflow-hidden relative">
+                  <div className="flex items-center justify-between gap-2 text-[10px] font-mono tabular-nums">
+                    <span className="text-[#94A3B8]">GATE 03 · 5-LAYER AUDIT</span>
+                    <span
+                      className={`font-semibold transition-colors duration-300 ${
+                        activeGateCycle === 0 ? 'text-rose-400' : 'text-[#6EE7B7]'
+                      }`}
+                    >
+                      {activeGateCycle === 0 ? '✗ BLOCKED · ₹0.00' : '✓ 100% VERIFIED'}
+                    </span>
+                  </div>
+
+                  {/* Animated Code Scanner Window */}
+                  <div className="space-y-1.5 my-auto font-mono text-[10px]">
+                    {activeGateCycle === 0 ? (
+                      <div className="p-2 rounded bg-rose-950/70 border border-rose-500/40 text-rose-200 space-y-1">
+                        <div className="text-rose-300 font-semibold">
+                          line 42: TODO: mock payout stub
+                        </div>
+                        <div className="text-[9px] text-rose-300/80">
+                          AST Stub Gate triggered → Payout capped at ₹0.00
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="space-y-1.5">
+                        <div className="text-[10px] text-[#E2E8F0] truncate">
+                          verifyHoldUtr(utr) &amp;&amp; runJuryRequirementAudit()
+                        </div>
+                        <div className="grid grid-cols-3 gap-1 text-[9px] font-semibold text-[#6EE7B7] tabular-nums">
+                          <span className="px-1.5 py-1 rounded bg-[#059669]/20 border border-[#10B981]/30 truncate">
+                            ✓ AST Clean
+                          </span>
+                          <span className="px-1.5 py-1 rounded bg-[#059669]/20 border border-[#10B981]/30 truncate">
+                            ✓ 0 CVEs
+                          </span>
+                          <span className="px-1.5 py-1 rounded bg-[#059669]/20 border border-[#10B981]/30 truncate">
+                            ✓ 3/3 Flows
+                          </span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="pt-2 border-t border-white/10 flex items-center justify-between text-[10px] font-mono tabular-nums text-[#94A3B8]">
+                    <span>Tri-Agent AST + CVE Mesh</span>
+                    <span className="text-white font-semibold">
+                      {activeGateCycle === 0 ? '0/3 PASS' : '3/3 PASS'}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <h3 className="text-sm sm:text-base font-semibold text-[#0F172A]">
+                    5-Layer AI code &amp; workflow audit
+                  </h3>
+                  <p className="text-xs text-[#525252] leading-relaxed">
+                    Blocks TODO stubs or mismatched repos (₹0) and verifies real AST, CVEs, and workflows.
+                  </p>
+                </div>
+              </div>
+
+              {/* GATE 04 CARD: Sign off, print receipt & unlock code */}
+              <div className="rounded-2xl bg-[#FFFFFF] border border-[#171717]/[0.08] p-3.5 sm:p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col justify-between gap-3.5 min-w-0">
+                <div className="h-[175px] rounded-xl bg-[#FAFAFA] border border-[#171717]/[0.08] p-3 flex flex-col justify-between overflow-hidden">
+                  <div className="flex items-center justify-between gap-2 text-[10px] font-mono tabular-nums">
+                    <span className="text-[#525252]">GATE 04 · SETTLEMENT</span>
+                    <span className="text-[#059669] font-semibold">SETTLED · 45D SLA</span>
+                  </div>
+
+                  {/* Miniature Graphite Thermal Printer Slot */}
+                  <div className="my-auto">
+                    <div className="h-2 rounded-t-md bg-[#0F172A]" />
+                    <motion.div
+                      animate={{ y: [0, 2, 0] }}
+                      transition={{ duration: 2.4, repeat: Infinity, ease: [0.22, 1, 0.36, 1] }}
+                      className="mx-1 p-2 rounded-b-md bg-white border-x border-b border-dashed border-[#0F172A]/25 font-mono text-[10px] space-y-1 shadow-2xs tabular-nums"
+                    >
+                      <div className="flex items-center justify-between text-[#059669] font-semibold">
+                        <span>+₹25,000.00 CREDITED</span>
+                        <span>PAID</span>
+                      </div>
+                      <div className="text-[9px] text-[#525252] truncate">
+                        REL UTR: 519299887766 · yusuff.a968-1@okhdfcbank
+                      </div>
+                    </motion.div>
+                  </div>
+
+                  <div className="pt-2 border-t border-[#171717]/[0.06] flex items-center justify-between text-[10px] font-mono tabular-nums">
+                    <span className="text-[#0F172A] font-semibold">
+                      {activeGateCycle === 1 ? '🔓 Source Unlocked · 45d Warranty' : '🔒 repo.zip → 🔓 Unlocked'}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <h3 className="text-sm sm:text-base font-semibold text-[#0F172A]">
+                    Sign off, print receipt &amp; unlock code
+                  </h3>
+                  <p className="text-xs text-[#525252] leading-relaxed">
+                    Client releases UPI payout, printing the bilateral thermal receipt and unlocking code.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Synchronized Bilateral Client ⇄ Veridex Core ⇄ Developer Spotlight Simulator */}
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+              <div>
+                <div className="text-xs font-mono text-[#059669]">
+                  Bilateral Client ⇄ Veridex Core ⇄ Developer Spotlight
+                </div>
+                <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[#0F172A] mt-1">
                   From contract lock to ₹ settlement receipt
                 </h2>
               </div>
-              <p className="text-xs text-[#737373] font-mono">
-                Click any chapter to inspect the workflow
+              <p className="text-xs text-[#525252] font-mono">
+                Select any gate tab to inspect live bilateral state transitions
               </p>
             </div>
 
-            <VeridexShowcasePlayer onGetStarted={() => onOpenAuth('CREATE_ACCOUNT')} />
+            <VeridexShowcasePlayer
+              onGetStarted={() => onOpenAuth('CREATE_ACCOUNT')}
+              onLaunchJuryDemo={handleOpenJuryDemo}
+            />
           </div>
         </div>
       </section>
