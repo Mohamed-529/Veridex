@@ -332,10 +332,10 @@ export function PublicLandingPage({
                 Get paid automatically when your code passes verification
               </h1>
 
-              {/* Single-Line Letter-by-Letter Animated Tagline (25ms stagger per character) */}
+              {/* Single-Line Letter-by-Letter Animated Tagline (Strictly constrained inside left column so it never overlaps 3D box) */}
               <p
                 aria-label={HERO_TAGLINE}
-                className="text-xs sm:text-[13px] lg:text-[12.5px] xl:text-[13.5px] font-medium tracking-[-0.01em] text-[#102A24]/90 leading-relaxed whitespace-normal lg:whitespace-nowrap"
+                className="max-w-full overflow-hidden text-xs sm:text-[13px] font-medium tracking-[-0.01em] text-[#102A24]/90 leading-relaxed whitespace-normal break-words"
               >
                 {HERO_TAGLINE_WORDS.map((wordObj, wIdx) => (
                   <React.Fragment key={`${wordObj.word}-${wIdx}`}>

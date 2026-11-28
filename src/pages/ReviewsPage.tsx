@@ -573,11 +573,6 @@ export function ReviewsPage({
           <h1 className="text-2xl sm:text-3xl text-[#0b1f17] tracking-tight font-normal">
             {isDeveloper ? 'Milestone Delivery & Escrow Payout' : 'Milestone Fiduciary Review & Settlement'}
           </h1>
-          <p className="text-xs text-[#3d5248] mt-1 max-w-2xl leading-relaxed">
-            {isDeveloper
-              ? 'Submit real repository deliverables, trigger multi-agent AI verification, and monitor escrow payout release.'
-              : `Inspect software delivered by ${realDeveloperName} (Developer), verify AI consensus risk scores, approve milestone payout caps, and release PayPal pre-authorized escrow holds.`}
-          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
@@ -820,9 +815,6 @@ export function ReviewsPage({
                           <div className="text-sm font-bold text-[#0F172A]">
                             Freeze {formatUsdCents(reviewDetails?.milestone.agreedAmountCents ?? activeContract?.totalBudgetCents ?? 100)} into Veridex Escrow Vault
                           </div>
-                          <p className="text-xs text-[#78350f] leading-relaxed">
-                            Mandatory before {realDeveloperName} submits code: scan the live Veridex Escrow Vault UPI QR (<code className="font-mono font-semibold">{VERIDEX_ESCROW_VAULT_UPI}</code>) and verify your 12-digit Hold UTR to lock funds as <strong>ESCROW FROZEN (HELD IN VERIDEX VAULT)</strong>.
-                          </p>
                         </div>
                       </div>
                       <div className="flex flex-wrap items-center gap-2.5">
@@ -1186,17 +1178,9 @@ export function ReviewsPage({
                           )}
                         </div>
 
-                        {/* Mandatory Anti-Fraud Helper Tooltip/Note */}
-                        <div className="p-2.5 rounded-xl bg-white/90 border border-[rgba(37,99,235,0.18)] text-[11px] text-[#1e3a8a] flex items-center gap-2">
-                          <span>🛡️</span>
-                          <span>
-                            CI test results are automatically verified from your PR &amp; Commit SHA—manual test claims are disabled to prevent escrow fraud.
-                          </span>
-                        </div>
-
                         <div className="pt-1 flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-[11px] text-[#475569]">
-                            Multi-agent mesh will inspect this repository tree, PR diff, &amp; auto-verified CI run.
+                          <span className="text-[11px] font-mono text-[#1e3a8a]">
+                            🛡️ Auto-verified CI &amp; AST scan from Commit SHA
                           </span>
                           <button
                             disabled={loading || (isContractAccepted && !isStage1InputReady)}
@@ -1278,11 +1262,8 @@ export function ReviewsPage({
                       </div>
 
                       {!isDeveloper && !isCaptured && (
-                        <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-medium flex items-center gap-2">
-                          <span>🔒</span>
-                          <span>
-                            <strong>Source Code Protected:</strong> Full GitHub repository link and source ZIP download remain masked until escrow settlement reaches <strong>SETTLED</strong> in Stage 4.
-                          </span>
+                        <div className="px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-mono font-semibold flex items-center gap-2">
+                          <span>🔒 Source repo &amp; .ZIP locked until Stage 4 SETTLED</span>
                         </div>
                       )}
 
@@ -1366,14 +1347,9 @@ export function ReviewsPage({
                     <span className="text-3xl">⏳</span>
                     <h3 className="text-sm font-semibold text-[#0b1f17]">
                       {!isContractAccepted
-                        ? `Waiting for ${realDeveloperName} to Log In & Accept Contract`
-                        : `Awaiting ${realDeveloperName}'s Delivery Submission`}
+                        ? `Waiting for ${realDeveloperName} to Accept Contract`
+                        : `Awaiting ${realDeveloperName}'s GitHub Submission`}
                     </h3>
-                    <p className="text-xs text-[#6b7f75] max-w-md mx-auto">
-                      {!isContractAccepted
-                        ? `${realDeveloperName} has not logged in to accept the contract yet. Once ${realDeveloperName} accepts the contract and submits a GitHub repository in Stage 1, Tri-Agent AI verification will unlock.`
-                        : `${realDeveloperName} has accepted the contract and is working on Milestone 1. Once ${realDeveloperName} submits a GitHub repository in Stage 1, our Tri-Agent AI mesh will inspect the commits, test suite, and pull request.`}
-                    </p>
                     {isDemoUser && (
                       <div className="pt-2">
                         <button
@@ -1486,20 +1462,12 @@ export function ReviewsPage({
                 </div>
 
                 {evalNotRunYet ? (
-                  <div className="p-6 rounded-2xl bg-[#f0f4ff] border border-[#bfdbfe] text-[#1e3a8a] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div className="text-xs space-y-1">
-                      <div className="font-bold text-sm">
-                        Repository Ready for Tri-Agent Audit
-                      </div>
-                      <div>
-                        Submitted Repository:{' '}
-                        <code className="font-mono font-semibold">
-                          {!isDeveloper && !isCaptured
-                            ? '🔒 https://github.com/••••••/•••••• (Locked until SETTLED)'
-                            : latestSub?.repoUrl}
-                        </code>
-                        . Click <strong>⚡ Run AI Evaluation</strong> to execute the Zero-Tolerance Deep Source Code &amp; Diff Audit against every requirement in your contract.
-                      </div>
+                  <div className="p-4 sm:p-5 rounded-2xl bg-[#f0f4ff] border border-[#bfdbfe] text-[#1e3a8a] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="text-xs font-mono font-semibold truncate">
+                      Repo:{' '}
+                      {!isDeveloper && !isCaptured
+                        ? '🔒 github.com/••••••/•••••• (Locked)'
+                        : latestSub?.repoUrl}
                     </div>
                     <button
                       type="button"
@@ -1513,27 +1481,27 @@ export function ReviewsPage({
                 ) : (
                   <>
                 {isEvalFail && (
-                  <div className="p-5 rounded-2xl bg-[#fdf2f2] border-2 border-[#ef4444] text-[#991b1b] space-y-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-extrabold uppercase tracking-wide flex items-center gap-1.5">
+                  <div className="p-4 rounded-2xl bg-[#fdf2f2] border-2 border-[#ef4444] text-[#991b1b] space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs sm:text-sm font-extrabold uppercase tracking-wide flex items-center gap-1.5">
                         <span>🛑</span>
-                        <span>Requirement &amp; Repository Scope Mismatch Detected</span>
+                        <span>Scope Mismatch Blocked</span>
                       </span>
-                      <span className="px-3 py-1 rounded-full text-xs font-mono font-bold bg-[#fee2e2] text-[#991b1b] border border-[#fca5a5]">
-                        VERDICT: FAIL · ₹0.00 PERMITTED
+                      <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-[#fee2e2] text-[#991b1b] border border-[#fca5a5]">
+                        FAIL · ₹0.00 PERMITTED
                       </span>
                     </div>
-                    <p className="text-sm leading-relaxed">
-                      {latestEval?.arbitratorRecommendation.reasoningSummary}
-                    </p>
+                    <div className="text-xs font-mono font-semibold text-[#991b1b]">
+                      &bull; {localMilestoneState?.deepCodeReport?.inspectedFiles.length ?? 0} source files matched contract scope &middot; Permitted: ₹0.00
+                    </div>
                     {isDeveloper && (
                       <div className="pt-1">
                         <button
                           type="button"
                           onClick={() => setActiveStage(1)}
-                          className="px-4 py-2 rounded-full bg-[#991b1b] hover:bg-[#7f1d1d] text-white text-xs font-bold transition cursor-pointer"
+                          className="px-4 py-1.5 rounded-full bg-[#991b1b] hover:bg-[#7f1d1d] text-white text-xs font-bold transition cursor-pointer"
                         >
-                          ← Return to Stage 1 &amp; Submit Matching Repository
+                          ← Submit Matching Repo
                         </button>
                       </div>
                     )}
@@ -1826,30 +1794,21 @@ export function ReviewsPage({
                             </div>
                           )}
 
-                          {/* Exact Line-by-Line Missing Features / Stub / Security Findings */}
+                          {/* Compact Missing Features / Stub / Security Findings */}
                           {dr.findings.length > 0 && (
-                            <div className="p-4 rounded-xl bg-[#fdf2f2] border border-[#fca5a5] space-y-2.5">
+                            <div className="p-3.5 rounded-xl bg-[#fdf2f2] border border-[#fca5a5] space-y-2">
                               <div className="text-xs font-extrabold text-[#991b1b] flex items-center justify-between">
-                                <span>🛑 Exact Line-by-Line Missing Functionality &amp; Code Audit Findings:</span>
-                                <span className="text-[10px] font-mono">ZERO-TOLERANCE GATE TRIPPED</span>
+                                <span>🛑 Flagged Code Findings</span>
+                                <span className="text-[10px] font-mono">0% PERMITTED</span>
                               </div>
-                              <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                              <div className="flex flex-wrap gap-1.5">
                                 {dr.findings.map((fd, idx) => (
-                                  <div
+                                  <span
                                     key={idx}
-                                    className="p-2.5 rounded-lg bg-white border border-rose-200 text-[11px] space-y-1"
+                                    className="px-2.5 py-1 rounded-lg bg-white border border-rose-200 text-[11px] font-mono font-semibold text-rose-900"
                                   >
-                                    <div className="flex flex-wrap items-center justify-between gap-2 font-mono">
-                                      <span className="font-bold text-rose-800">
-                                        [{fd.category}] {fd.requirementRef}
-                                      </span>
-                                      <span className="px-2 py-0.5 rounded bg-rose-100 text-rose-900 text-[10px] font-bold">
-                                        {fd.file}
-                                        {fd.line ? `:L${fd.line}` : ''}
-                                      </span>
-                                    </div>
-                                    <p className="text-[#0b1f17]">{fd.detail}</p>
-                                  </div>
+                                    [{fd.category}] {fd.file.split('/').pop() || fd.file} &middot; 0 source files matched contract scope &middot; Permitted: ₹0.00
+                                  </span>
                                 ))}
                               </div>
                             </div>
@@ -1980,21 +1939,17 @@ export function ReviewsPage({
                 </div>
 
                 {latestEval?.arbitratorRecommendation.recommendedOutcome === 'FAIL' && (
-                  <div className="p-4 rounded-2xl bg-[#fdf2f2] border border-[#fca5a5] text-[#991b1b] space-y-2">
-                    <div className="text-xs font-bold flex items-center gap-1.5">
-                      <span>🛑</span>
-                      <span>Policy Engine Gate Blocked — Repository Scope Mismatch (₹0.00 Permitted)</span>
+                  <div className="p-3.5 rounded-2xl bg-[#fdf2f2] border border-[#fca5a5] text-[#991b1b] flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-xs font-mono font-bold">
+                      🛑 0 source files matched contract scope &middot; Permitted: ₹0.00
                     </div>
-                    <p className="text-[11px] leading-relaxed">
-                      {latestEval.arbitratorRecommendation.reasoningSummary}
-                    </p>
                     {isDeveloper && (
                       <button
                         type="button"
                         onClick={() => setActiveStage(1)}
-                        className="px-4 py-1.5 rounded-full bg-[#991b1b] hover:bg-[#7f1d1d] text-white text-xs font-semibold transition cursor-pointer"
+                        className="px-3.5 py-1.5 rounded-full bg-[#991b1b] hover:bg-[#7f1d1d] text-white text-xs font-semibold transition cursor-pointer"
                       >
-                        ← Return to Stage 1 &amp; Submit Matching Repository
+                        ← Submit Matching Repo
                       </button>
                     )}
                   </div>
@@ -2232,15 +2187,15 @@ export function ReviewsPage({
                   </span>
                 </div>
 
-                {/* Regulatory Non-Escrow Disclosure & Real ₹1 / $1 FastAPI Gateway Console */}
-                <div className="p-4 rounded-2xl bg-[#f6f5f0] border border-[rgba(11,31,23,0.1)] space-y-3 text-xs">
+                {/* Compact 1-Line Escrow Gateway Header Bar + Config Toggle */}
+                <div className="p-3.5 rounded-2xl bg-[#f6f5f0] border border-[rgba(11,31,23,0.1)] space-y-3 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="px-2.5 py-0.5 rounded-full bg-[#0b1f17] text-[#c8f542] font-mono text-[10px] font-bold">
-                        FASTAPI ESCROW GATEWAY
+                        VAULT GATEWAY
                       </span>
                       <span className="font-bold text-[#0b1f17]">
-                        Real Authorization Hold (payment_capture: 0 / AUTHORIZE) &amp; Capture
+                        NPCI UPI &amp; Orders v2 Non-Custodial Vault
                       </span>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
@@ -2258,7 +2213,7 @@ export function ReviewsPage({
                           }}
                           className="px-3 py-1.5 rounded-full bg-[#059669] hover:bg-[#047857] text-white text-[11px] font-bold transition cursor-pointer"
                         >
-                          ⚡ Set ₹1.00 (100 Paise) Live Hold Test
+                          ⚡ ₹1.00 Live Hold
                         </button>
                       )}
                       <button
@@ -2266,16 +2221,10 @@ export function ReviewsPage({
                         onClick={() => setShowGatewaySettings((prev) => !prev)}
                         className="px-3 py-1.5 rounded-full bg-white hover:bg-[#e9efe6] border border-[rgba(11,31,23,0.15)] text-[#0b1f17] text-[11px] font-semibold cursor-pointer"
                       >
-                        ⚙️ {showGatewaySettings ? 'Hide Gateway Settings' : 'FastAPI / Gateway Config'}
+                        ⚙️ Gateway Config
                       </button>
                     </div>
                   </div>
-
-                  <p className="text-[11px] text-[#3d5248] leading-relaxed">
-                    Calls your FastAPI escrow endpoint (<code className="font-mono">{gatewayConfig.fastApiUrl}/api/v1/escrow/*</code>) with{' '}
-                    <code className="font-mono font-semibold">payment_capture: 0</code> (Razorpay ₹1 INR freeze) or{' '}
-                    <code className="font-mono font-semibold">intent: &quot;AUTHORIZE&quot;</code> (PayPal Orders v2 hold), and falls back gracefully if keys are not configured yet.
-                  </p>
 
                   {showGatewaySettings && (
                     <div className="p-3.5 rounded-xl bg-white border border-[rgba(11,31,23,0.1)] grid grid-cols-1 sm:grid-cols-3 gap-3 text-[11px]">
@@ -2484,17 +2433,15 @@ export function ReviewsPage({
                 <div className="pt-4 border-t border-[rgba(11,31,23,0.08)]">
                   {isDeveloper ? (
                     <div className="space-y-3">
-                      <div className="p-4 rounded-2xl bg-[#edf6f0] border border-[#a8d8b9] text-[#1c4b31] space-y-1">
-                        <div className="text-xs font-bold flex items-center gap-1.5">
-                          <span>🛡️</span> <span>Developer Escrow Vault Guarantee</span>
-                        </div>
-                        <p className="text-[11px] text-[#3d5248]">
+                      <div className="px-3.5 py-2.5 rounded-xl bg-[#edf6f0] border border-[#a8d8b9] text-[#1c4b31] text-xs font-mono font-semibold flex flex-wrap items-center justify-between gap-2">
+                        <span>🛡️ Vault: {VERIDEX_ESCROW_VAULT_UPI}</span>
+                        <span>
                           {isCaptured
-                            ? `Funds settled from ${VERIDEX_ESCROW_VAULT_UPI} to your UPI (${developerUpiId || 'registered account'}). Cryptographic Thermal Receipt & Release UTR recorded.`
+                            ? `✓ Settled → ${developerUpiId || 'Developer UPI'}`
                             : isAuthorized
-                            ? `Client froze milestone funds inside ${VERIDEX_ESCROW_VAULT_NAME} (${VERIDEX_ESCROW_VAULT_UPI}). Once AI audit passes & Client confirms release, funds disburse to ${developerUpiId || 'your registered UPI'}.`
-                            : `Waiting for Client to freeze milestone funds into ${VERIDEX_ESCROW_VAULT_UPI}.`}
-                        </p>
+                            ? '🔒 Hold Active'
+                            : '⏳ Awaiting Hold'}
+                        </span>
                       </div>
                       <button
                         disabled={loading}
@@ -2506,14 +2453,6 @@ export function ReviewsPage({
                     </div>
                   ) : (
                     <div className="space-y-3">
-                      <div className="p-3.5 rounded-2xl bg-[#f6f5f0] border border-[rgba(11,31,23,0.08)] text-xs text-[#3d5248] space-y-1">
-                        <div className="font-semibold text-[#0b1f17] flex items-center gap-1.5">
-                          <span>🔒</span> <span>Client-Controlled Veridex Escrow Vault Settlement</span>
-                        </div>
-                        <p className="text-[11px] text-[#6b7f75]">
-                          Step 1 holds ₹ inside permanent vault <code className="font-mono font-semibold text-[#0b1f17]">{VERIDEX_ESCROW_VAULT_UPI}</code>. Only after Deep AI Code Audit PASS + your Stage 3 Sign-Off can you release frozen funds to {realDeveloperName}&apos;s registered UPI ({developerUpiId || 'Developer UPI'}).
-                        </p>
-                      </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         <button

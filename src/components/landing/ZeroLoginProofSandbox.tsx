@@ -34,7 +34,7 @@ const JURY_PRESETS: JuryPreset[] = [
   {
     id: 'valid',
     testId: 'sandbox-chip-valid',
-    label: '✓ 100% Working Match (Mohamed-529/Veridex)',
+    label: '✓ 3/3 Pass (Veridex)',
     requirements: [
       'Multi-agent GitHub PR & commit verification engine',
       'Deterministic settlement policy & human approval gate',
@@ -47,7 +47,7 @@ const JURY_PRESETS: JuryPreset[] = [
   {
     id: 'partial',
     testId: 'sandbox-chip-partial',
-    label: '⚠️ Half-Finished / Partial Match Test (2/3 Pass → Blocked)',
+    label: '⚠️ 2/3 Partial (Blocked)',
     requirements: [
       'Multi-agent GitHub PR & commit verification engine',
       'Deterministic settlement policy & human approval gate',
@@ -60,7 +60,7 @@ const JURY_PRESETS: JuryPreset[] = [
   {
     id: 'mismatch',
     testId: 'sandbox-chip-mismatch',
-    label: '✗ Complete Scope Mismatch (octocat/Hello-World → Blocked)',
+    label: '✗ 0/3 Mismatch (Blocked)',
     requirements: [
       'Multi-agent GitHub PR & commit verification engine',
       'Deterministic settlement policy & human approval gate',
@@ -71,6 +71,22 @@ const JURY_PRESETS: JuryPreset[] = [
       'Full software escrow verification engine with deterministic settlement policy and non-custodial INR UPI receipt.',
   },
 ];
+
+function extractFileBasename(filePath: string): string {
+  const parts = filePath.split('/');
+  return parts[parts.length - 1] || filePath;
+}
+
+function buildCompactMissingTag(requirementText: string): string {
+  const stop = new Set(['with', 'and', 'for', 'the', 'from', 'into', 'real', 'time', 'room']);
+  const tokens = requirementText
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, ' ')
+    .split(/[\s-]+/)
+    .filter((w) => w.length >= 4 && !stop.has(w));
+  const picked = Array.from(new Set(tokens)).slice(0, 2);
+  return picked.length > 0 ? `Missing: ${picked.join(', ')}` : 'Missing in repo';
+}
 
 function sanitizeGithubHref(url: string): string | null {
   const trimmed = url.trim();
@@ -246,30 +262,17 @@ export function ZeroLoginProofSandbox({
       </header>
 
       <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-5 sm:space-y-6">
-        {/* TOP JURY GUIDANCE BANNER */}
+        {/* TOP 1-LINE JURY GUIDANCE BAR */}
         <section
           aria-label="Jury live verification guidance"
-          className="rounded-2xl bg-[#0B1F17] text-white p-3.5 sm:p-6 border border-[#059669]/35 shadow-sm space-y-2.5"
+          className="rounded-xl bg-[#0B1F17] text-white px-4 py-3 border border-[#059669]/35 shadow-2xs flex flex-wrap items-center justify-between gap-2"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[11px] font-mono uppercase tracking-[0.14em] text-[#4CC38A] font-semibold">
-              Zero-Login Interactive Verification &bull; Live GitHub Source Audit
-            </span>
-            <span className="text-[11px] font-mono text-white/75">
-              Strict 3/3 Gate &bull; No Fake Passes
-            </span>
-          </div>
-          <p className="text-sm sm:text-[15px] leading-relaxed text-white/95">
-            <strong className="text-white font-semibold">
-              Jury 45-Second Live Verification Test:
-            </strong>{' '}
-            Enter 3 project requirements (or paste/upload a project specification) and provide a
-            public GitHub repository URL. Veridex AI inspects real repository source files,
-            interactive workflow wiring, and error-free code against every requirement. 100%
-            verified repositories automatically print the INR Escrow Payout Receipt; incomplete,
-            half-finished, or mismatched repositories are blocked (₹0.00) with exact failure
-            keypoints.
-          </p>
+          <span className="text-xs sm:text-sm font-mono font-semibold text-[#6EE7B7]">
+            ⚡ Live GitHub AST Audit &middot; 3/3 Pass Prints Instant UPI Receipt &middot; Any Failure Blocks Payout (₹0)
+          </span>
+          <span className="px-2.5 py-0.5 rounded-md bg-white/10 text-[11px] font-mono text-white/85 shrink-0">
+            Strict 3/3 Gate
+          </span>
         </section>
 
         {/* MAIN 2-COLUMN WORKSPACE */}
@@ -473,71 +476,73 @@ export function ZeroLoginProofSandbox({
               </form>
             </div>
 
-            {/* PER-REQUIREMENT BREAKDOWN CARDS */}
+            {/* PER-REQUIREMENT BREAKDOWN CARDS (Ultra-concise badge-driven format) */}
             {auditResult && (
-              <div className="space-y-4">
+              <div className="space-y-3">
                 {/* Verdict Banner */}
                 <div
                   data-testid="sandbox-audit-verdict"
                   data-verdict={auditResult.allPassed ? 'VERIFIED' : 'SCOPE_MISMATCH'}
-                  className={`rounded-2xl p-4 sm:p-5 border space-y-2.5 ${
+                  className={`rounded-2xl p-3.5 sm:p-4 border space-y-2.5 ${
                     auditResult.allPassed
                       ? 'bg-[#ECFDF5] border-[#059669]/40 text-[#064E3B]'
                       : 'bg-rose-50 border-rose-300 text-rose-950'
                   }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="text-sm sm:text-base font-bold leading-snug">
+                    <div className="text-xs sm:text-sm font-bold leading-snug">
                       {auditResult.allPassed
-                        ? '✓ 3/3 REQUIREMENTS & WORKFLOWS VERIFIED (100% MATCH) — ESCROW PAYOUT RELEASED'
-                        : `✗ PAYOUT BLOCKED (₹0.00 PERMITTED) — ${auditResult.passedCount}/${auditResult.totalRequirements} Requirements Verified`}
+                        ? '✓ 3/3 VERIFIED — ESCROW PAYOUT RELEASED'
+                        : `✗ PAYOUT BLOCKED (₹0.00) — ${auditResult.passedCount}/${auditResult.totalRequirements} Passed`}
                     </div>
                     <span className="text-xs font-mono font-semibold break-all sm:truncate">
                       {auditResult.report.repoOwner}/{auditResult.report.repoName} &bull;{' '}
-                      {auditResult.report.inspectedFiles.length} source file(s)
+                      {auditResult.report.inspectedFiles.length} file(s)
                     </span>
                   </div>
 
-                  {/* Keypoints of Failure (shown strictly when blocked) */}
-                  {!auditResult.allPassed && auditResult.failureKeypoints.length > 0 && (
+                  {/* Compact 1-Line Summary Pill per Failed Item (Max 8 words) */}
+                  {!auditResult.allPassed && (
                     <div
                       data-testid="sandbox-failure-keypoints"
-                      className="rounded-xl bg-white/90 border border-rose-200 p-3.5 space-y-1.5"
+                      className="flex flex-wrap items-center gap-1.5 pt-0.5"
                     >
-                      <div className="text-xs font-bold uppercase tracking-wider text-rose-800 font-mono">
-                        Keypoints of Failure (Payout Frozen at ₹0.00)
-                      </div>
-                      <ul className="space-y-1 text-xs text-rose-950 list-disc pl-4">
-                        {auditResult.failureKeypoints.map((point, i) => (
-                          <li key={i} className="break-words leading-relaxed">
-                            {point}
-                          </li>
-                        ))}
-                      </ul>
+                      {auditResult.report.inspectedFiles.length === 0 ? (
+                        <span className="px-2.5 py-1 rounded-lg bg-white border border-rose-300 text-rose-900 text-xs font-mono font-semibold">
+                          ✗ 0 source files in repo ({auditResult.report.repoOwner}/{auditResult.report.repoName})
+                        </span>
+                      ) : (
+                        auditResult.requirements
+                          .filter((r) => !r.passed)
+                          .map((r) => (
+                            <span
+                              key={r.index}
+                              className="px-2.5 py-1 rounded-lg bg-white border border-rose-300 text-rose-900 text-xs font-mono font-semibold"
+                            >
+                              ✗ Req {r.index}: {buildCompactMissingTag(r.requirement)}
+                            </span>
+                          ))
+                      )}
                     </div>
                   )}
                 </div>
 
-                {/* Individual Requirement 1, 2, 3 Breakdown Cards */}
-                <div className="space-y-3">
+                {/* Individual Requirement 1, 2, 3 Breakdown Cards (Title + Status Pill + Basename File Pills) */}
+                <div className="space-y-2.5">
                   {auditResult.requirements.map((reqCheck) => (
                     <div
                       key={reqCheck.index}
                       data-testid={`requirement-result-${reqCheck.index}`}
-                      className={`rounded-2xl border p-4 space-y-2.5 bg-white ${
+                      className={`rounded-xl border p-3.5 space-y-2 bg-white ${
                         reqCheck.passed
                           ? 'border-[#059669]/30'
                           : 'border-rose-300'
                       }`}
                     >
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div className="space-y-0.5 min-w-0 flex-1">
-                          <div className="text-[11px] font-mono uppercase tracking-wider text-[#64748B]">
-                            Requirement {reqCheck.index}
-                          </div>
-                          <div className="text-sm font-semibold text-[#0F172A] break-words">
-                            {reqCheck.requirement}
-                          </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="text-xs sm:text-sm font-semibold text-[#0F172A] break-words min-w-0 flex-1">
+                          <span className="font-mono text-[#64748B] mr-1.5">#{reqCheck.index}</span>
+                          {reqCheck.requirement}
                         </div>
                         <span
                           className={`px-2.5 py-1 rounded-md text-[11px] font-mono font-bold shrink-0 ${
@@ -546,33 +551,30 @@ export function ZeroLoginProofSandbox({
                               : 'bg-rose-100 text-rose-800 border border-rose-300'
                           }`}
                         >
-                          {reqCheck.passed ? '✓ WORKFLOW VERIFIED' : '✗ FAILED / MISSING IN CODE'}
+                          {reqCheck.passed ? '✓ VERIFIED' : '✗ MISSING'}
                         </span>
                       </div>
 
-                      <p
-                        className={`text-xs leading-relaxed break-words ${
-                          reqCheck.passed ? 'text-[#334155]' : 'text-rose-800 font-medium'
-                        }`}
-                      >
-                        {reqCheck.passed ? reqCheck.evidenceSummary : reqCheck.failureReason}
-                      </p>
-
-                      {reqCheck.matchedFiles.length > 0 && (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1">
+                      {reqCheck.passed && reqCheck.matchedFiles.length > 0 ? (
+                        <div className="flex flex-wrap items-center gap-1.5">
                           {reqCheck.matchedFiles.map((file) => (
-                            <div
+                            <span
                               key={file.path}
-                              className="px-2.5 py-1.5 rounded-lg bg-[#F8FAFC] border border-[#102A24]/10 flex items-center justify-between gap-2 text-[11px] font-mono min-w-0"
+                              title={file.path}
+                              className="px-2.5 py-1 rounded-lg bg-[#F8FAFC] border border-[#102A24]/10 text-[11px] font-mono font-medium text-[#0F172A]"
                             >
-                              <span className="truncate text-[#0F172A] font-medium">
-                                {file.path}
-                              </span>
-                              <span className="text-[10px] text-[#059669] font-bold shrink-0">
-                                {file.lineCount}L
-                              </span>
-                            </div>
+                              {extractFileBasename(file.path)}{' '}
+                              <strong className="text-[#059669]">{file.lineCount}L</strong>
+                            </span>
                           ))}
+                        </div>
+                      ) : (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-[11px] font-mono font-semibold text-rose-800">
+                            {auditResult.report.inspectedFiles.length === 0
+                              ? 'Missing: 0 source files'
+                              : buildCompactMissingTag(reqCheck.requirement)}
+                          </span>
                         </div>
                       )}
                     </div>
@@ -685,22 +687,15 @@ export function ZeroLoginProofSandbox({
                 </div>
               </div>
             ) : (
-              /* STRICTLY LOCKED ESCROW PANEL (No Receipt Printed Until 3/3 Pass) */
+              /* STRICTLY LOCKED ESCROW PANEL (Zero essay paragraph — clean lock icon + 3 compact status rows) */
               <div
                 data-testid="sandbox-receipt-locked"
-                className="rounded-2xl bg-white border border-[#102A24]/12 p-3.5 sm:p-6 space-y-4 shadow-2xs"
+                className="rounded-2xl bg-white border border-[#102A24]/12 p-4 sm:p-5 space-y-3.5 shadow-2xs"
               >
-                <div className="flex items-center justify-between gap-2 border-b border-[#102A24]/10 pb-3">
-                  <div>
-                    <div className="text-[11px] font-mono uppercase tracking-wider text-[#64748B] font-semibold">
-                      Escrow Payout Gate
-                    </div>
-                    <h3 className="text-base font-bold text-[#0F172A]">
-                      {auditResult
-                        ? 'Receipt Locked — ₹0.00 Released'
-                        : 'Awaiting 3/3 Live Code Verification'}
-                    </h3>
-                  </div>
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-sm sm:text-base font-bold text-[#0F172A]">
+                    🔒 Payout Locked — ₹0.00 Released
+                  </h3>
                   <span
                     className={`px-2.5 py-1 rounded-md text-[11px] font-mono font-bold shrink-0 ${
                       auditResult
@@ -712,21 +707,15 @@ export function ZeroLoginProofSandbox({
                   </span>
                 </div>
 
-                <p className="text-xs sm:text-sm text-[#475569] leading-relaxed">
-                  {auditResult
-                    ? `Veridex Policy Engine blocked disbursement because only ${auditResult.passedCount}/${auditResult.totalRequirements} requirements passed live source code & workflow inspection. Client funds remain safely held (₹0.00 released) and the thermal settlement receipt is locked.`
-                    : 'Click any 1-tap Jury Preset or enter 3 custom requirements + a public GitHub URL and press "Run AI Code & Workflow Check". The animated INR Thermal Settlement Receipt prints automatically only when 100% of requirements and workflows are verified.'}
-                </p>
-
                 <div className="rounded-xl bg-[#F8FAFC] border border-[#102A24]/10 p-3.5 space-y-2 text-xs font-mono">
                   <div className="flex justify-between gap-2 min-w-0">
-                    <span className="text-[#64748B] shrink-0">VERIDEX VAULT</span>
+                    <span className="text-[#64748B] shrink-0">VAULT</span>
                     <span className="font-semibold text-[#0F172A] break-all sm:truncate min-w-0 flex-1 text-right">
                       {VERIDEX_ESCROW_VAULT_UPI}
                     </span>
                   </div>
                   <div className="flex justify-between gap-2">
-                    <span className="text-[#64748B]">PERMITTED RELEASE</span>
+                    <span className="text-[#64748B]">RELEASE</span>
                     <span
                       className={`font-bold ${
                         auditResult ? 'text-rose-700' : 'text-[#475569]'
@@ -736,7 +725,7 @@ export function ZeroLoginProofSandbox({
                     </span>
                   </div>
                   <div className="flex justify-between gap-2">
-                    <span className="text-[#64748B]">SOURCE CODE ACCESS</span>
+                    <span className="text-[#64748B]">CODE</span>
                     <span className="font-semibold text-amber-700">🔒 LOCKED</span>
                   </div>
                 </div>

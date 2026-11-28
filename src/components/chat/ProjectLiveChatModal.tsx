@@ -290,7 +290,7 @@ export function ProjectLiveChatModal({
 
   return (
     <>
-      {/* FLOATING CORNER LIVE CHAT BUTTON (Unslop graphite surface #0f0f10, hairline border, live dot) */}
+      {/* FLOATING CORNER LIVE CHAT BUTTON (Compact 44x44px circular icon on mobile <1024px so it never overlaps form controls; expands on lg: desktop) */}
       <button
         type="button"
         onClick={onOpen}
@@ -298,15 +298,17 @@ export function ProjectLiveChatModal({
         style={{
           boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.12), 0 8px 24px rgba(0,0,0,0.16)',
         }}
-        className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-6 right-3 sm:right-6 z-40 px-3 sm:px-4 py-2.5 sm:py-3 max-w-[calc(100vw-24px)] rounded-[12px] bg-[#0f0f10] hover:bg-[#19191b] text-[#ededed] border border-white/12 flex items-center gap-2.5 sm:gap-3 transition-colors cursor-pointer"
+        className="fixed bottom-[calc(3.5rem+env(safe-area-inset-bottom))] lg:bottom-6 right-3 sm:right-6 z-40 w-11 h-11 lg:w-auto lg:h-auto lg:px-4 lg:py-3 rounded-full lg:rounded-[12px] bg-[#0f0f10] hover:bg-[#19191b] text-[#ededed] border border-white/12 flex items-center justify-center lg:justify-start gap-2.5 transition-colors cursor-pointer"
       >
-        <span className="w-2 h-2 rounded-full bg-[#4cc38a] shrink-0" />
-        <svg className="w-4 h-4 text-[#a1a1a6] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-          <path strokeLinecap="round" strokeLinejoin="round" d="M7.5 8.25h9m-9 3H12m-9.75 1.51c0 1.6 1.123 2.994 2.707 3.227 1.129.166 2.27.293 3.423.379.35.026.67.21.865.501L12 21l2.755-4.133a1.14 1.14 0 01.865-.501 48.172 48.172 0 003.423-.379c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0012 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018z" />
-        </svg>
-        <div className="text-left leading-tight min-w-0">
+        <span className="relative flex items-center justify-center">
+          <svg className="w-5 h-5 lg:w-4 lg:h-4 text-[#ededed] lg:text-[#a1a1a6] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M7.5 8.25h9m-9 3H12m-9.75 1.51c0 1.6 1.123 2.994 2.707 3.227 1.129.166 2.27.293 3.423.379.35.026.67.21.865.501L12 21l2.755-4.133a1.14 1.14 0 01.865-.501 48.172 48.172 0 003.423-.379c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0012 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018z" />
+          </svg>
+          <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#4cc38a] ring-2 ring-[#0f0f10] lg:static lg:ring-0 lg:ml-1" />
+        </span>
+        <div className="hidden lg:block text-left leading-tight min-w-0">
           <div className="text-xs font-medium tracking-tight truncate">Live project chat</div>
-          <div className="text-[11px] font-mono text-[#a1a1a6] truncate max-w-[130px] sm:max-w-[160px]">
+          <div className="text-[11px] font-mono text-[#a1a1a6] truncate max-w-[160px]">
             {unseenForCurrentUser.length > 0
               ? `${unseenForCurrentUser.length} unseen · Email sent`
               : activeContract.title}
@@ -314,7 +316,7 @@ export function ProjectLiveChatModal({
         </div>
         {messages.length > 0 && (
           <span
-            className={`px-2 py-0.5 rounded-[6px] text-xs font-mono font-medium shrink-0 ${
+            className={`hidden lg:inline-flex px-2 py-0.5 rounded-[6px] text-xs font-mono font-medium shrink-0 ${
               unseenForCurrentUser.length > 0
                 ? 'bg-amber-400 text-[#171717]'
                 : 'bg-[#232325] text-[#ededed] border border-white/[0.08]'
