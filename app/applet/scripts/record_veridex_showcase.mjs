@@ -4,12 +4,12 @@ import path from 'node:path';
 
 const CHROME_BIN = '/ms-playwright/chrome-headless-shell-linux64/chrome-headless-shell';
 const BASE_URL = 'http://localhost:3000';
-const CDP_PORT = 9231;
+const CDP_PORT = 9233;
 
-// Mobile Portrait Viewport (390x844 @ 2x DPR = 780x1688, 30fps, 180s = 5400 frames)
-const WIDTH = 390;
-const HEIGHT = 844;
-const DPR = 2;
+// Desktop / Laptop Fullscreen Widescreen Viewport (1440x900 @ 1x DPR = 1440x900, 30fps, 180s = 5400 frames)
+const WIDTH = 1440;
+const HEIGHT = 900;
+const DPR = 1;
 const OUT_WIDTH = WIDTH * DPR;
 const OUT_HEIGHT = HEIGHT * DPR;
 const FPS = 30;
@@ -20,22 +20,21 @@ const BRAG_DIR = path.resolve('brag-output');
 const WORK_DIR = path.join(BRAG_DIR, 'work');
 const FRAMES_DIR = path.join(WORK_DIR, `frames-${RUN_ID}`);
 const STILLS_DIR = path.join(WORK_DIR, 'stills');
-const PROFILE_DIR = `/tmp/veridex-brag-profile-${RUN_ID}`;
+const PROFILE_DIR = `/tmp/veridex-desktop-brag-profile-${RUN_ID}`;
 const OUT_BRAG = path.join(BRAG_DIR, 'brag.mp4');
 const OUT_POSTER = path.join(BRAG_DIR, 'brag.jpg');
 const OUT_SHARE = path.join(BRAG_DIR, 'share-copy.txt');
 const OUT_PUBLIC = path.resolve('public/brag.mp4');
 
-// 8-Scene 180-Second Mobile Storyboard (Beats aligned to 100 BPM / 0.6s grid)
 const SCENE_TARGETS = [
-  { id: 1, start: 0,   end: 15,  label: 'SCENE 1 · 0:00–0:15 · MOBILE HERO & BLANK JURY WIZARD' },
+  { id: 1, start: 0,   end: 15,  label: 'SCENE 1 · 0:00–0:15 · LANDING HERO & BLANK 3-STEP JURY WIZARD' },
   { id: 2, start: 15,  end: 31,  label: 'SCENE 2 · 0:15–0:31 · SCOPE BLOCK (0/3) → AST PASS (3/3)' },
-  { id: 3, start: 31,  end: 46,  label: 'SCENE 3 · 0:31–0:46 · CASHFREE SANDBOX TEST & RECEIPT' },
+  { id: 3, start: 31,  end: 46,  label: 'SCENE 3 · 0:31–0:46 · CASHFREE SANDBOX TEST & 6-STAGE LEDGER' },
   { id: 4, start: 46,  end: 66,  label: 'SCENE 4 · 0:46–1:06 · CLIENT & DEVELOPER AUTH PORTAL' },
   { id: 5, start: 66,  end: 86,  label: 'SCENE 5 · 1:06–1:26 · CONTRACT CREATION & DEV MATCH' },
-  { id: 6, start: 86,  end: 114, label: 'SCENE 6 · 1:26–1:54 · CASHFREE FUNDING & GITHUB AUDIT' },
-  { id: 7, start: 114, end: 144, label: 'SCENE 7 · 1:54–2:24 · SOURCE PROOF & CLIENT APPROVAL' },
-  { id: 8, start: 144, end: 180, label: 'SCENE 8 · 2:24–3:00 · 6-STAGE LEDGER, RECEIPT & AUDIT GRID' },
+  { id: 6, start: 86,  end: 114, label: 'SCENE 6 · 1:26–1:54 · CASHFREE FUNDING & GITHUB TRI-AGENT AUDIT' },
+  { id: 7, start: 114, end: 144, label: 'SCENE 7 · 1:54–2:24 · SOURCE PROOF & INDEPENDENT CLIENT SIGN-OFF' },
+  { id: 8, start: 144, end: 180, label: 'SCENE 8 · 2:24–3:00 · 6-STAGE SETTLEMENT LEDGER, PRIVACY RECEIPT & AG GRID' },
 ];
 
 function sleep(ms) {
@@ -47,10 +46,6 @@ function cleanDir(dir) {
   fs.mkdirSync(dir, { recursive: true });
 }
 
-/**
- * Synthesizes a clean 100 BPM warm ambient chord progression + soft scene-cut chimes
- * as a 48 kHz stereo 16-bit WAV directly into work/, keeping sound under UI clarity (-22 dBFS).
- */
 function generateSoundtrackWav(outWavPath, totalSec, sceneBoundariesSec) {
   const sampleRate = 48000;
   const numSamples = Math.floor(totalSec * sampleRate);
@@ -58,13 +53,12 @@ function generateSoundtrackWav(outWavPath, totalSec, sceneBoundariesSec) {
   const dataBytes = numSamples * channels * 2;
   const buffer = Buffer.alloc(44 + dataBytes);
 
-  // RIFF/WAV header
   buffer.write('RIFF', 0);
   buffer.writeUInt32LE(36 + dataBytes, 4);
   buffer.write('WAVE', 8);
   buffer.write('fmt ', 12);
   buffer.writeUInt32LE(16, 16);
-  buffer.writeUInt16LE(1, 20); // PCM
+  buffer.writeUInt16LE(1, 20);
   buffer.writeUInt16LE(channels, 22);
   buffer.writeUInt32LE(sampleRate, 24);
   buffer.writeUInt32LE(sampleRate * channels * 2, 28);
@@ -73,17 +67,15 @@ function generateSoundtrackWav(outWavPath, totalSec, sceneBoundariesSec) {
   buffer.write('data', 36);
   buffer.writeUInt32LE(dataBytes, 40);
 
-  // Fmaj7 -> Cmaj7 -> Dm7 -> Am7 progression, 4 bars of 2.4s (9.6s loop) at 100 BPM
   const chords = [
-    [174.61, 220.00, 261.63, 329.63], // Fmaj7
-    [130.81, 196.00, 246.94, 329.63], // Cmaj7
-    [146.83, 220.00, 261.63, 349.23], // Dm7
-    [110.00, 196.00, 261.63, 329.63], // Am7
+    [174.61, 220.00, 261.63, 329.63],
+    [130.81, 196.00, 246.94, 329.63],
+    [146.83, 220.00, 261.63, 349.23],
+    [110.00, 196.00, 261.63, 329.63],
   ];
-  const barSec = 2.4; // 4 beats at 100 BPM (0.6s/beat)
+  const barSec = 2.4;
   const beatSec = 0.6;
 
-  // Low-pass filter state for warm analog pad
   let lpL = 0;
   let lpR = 0;
   const lpAlpha = 0.08;
@@ -94,9 +86,7 @@ function generateSoundtrackWav(outWavPath, totalSec, sceneBoundariesSec) {
     const barPos = (t % barSec) / barSec;
     const chord = chords[chordIdx];
 
-    // Smooth cross-bar envelope (avoids clicks on chord change)
-    const barEnv =
-      Math.min(1, barPos / 0.12) * Math.min(1, (1 - barPos) / 0.12 + 0.15);
+    const barEnv = Math.min(1, barPos / 0.12) * Math.min(1, (1 - barPos) / 0.12 + 0.15);
 
     let padL = 0;
     let padR = 0;
@@ -112,13 +102,11 @@ function generateSoundtrackWav(outWavPath, totalSec, sceneBoundariesSec) {
     padL = (padL / chord.length) * barEnv * 0.11;
     padR = (padR / chord.length) * barEnv * 0.11;
 
-    // Gentle soft pulse on quarter beats (100 BPM)
     const beatPos = t % beatSec;
     const pulseEnv = Math.exp(-beatPos * 9.5) * 0.035;
     const pulseFreq = chord[0] * 0.5;
     const pulse = Math.sin(2 * Math.PI * pulseFreq * t) * pulseEnv;
 
-    // Subtle soft chime on scene transitions
     let chime = 0;
     for (let sIdx = 0; sIdx < sceneBoundariesSec.length; sIdx++) {
       const dt = t - sceneBoundariesSec[sIdx];
@@ -129,9 +117,7 @@ function generateSoundtrackWav(outWavPath, totalSec, sceneBoundariesSec) {
       }
     }
 
-    // Master fade in (1.2s) and fade out (2.5s)
-    const masterFade =
-      Math.min(1, t / 1.2) * Math.min(1, Math.max(0, (totalSec - t) / 2.5));
+    const masterFade = Math.min(1, t / 1.2) * Math.min(1, Math.max(0, (totalSec - t) / 2.5));
 
     lpL = lpL + lpAlpha * (padL + pulse - lpL);
     lpR = lpR + lpAlpha * (padR + pulse - lpR);
@@ -153,10 +139,10 @@ const OVERLAY_INIT_SCRIPT = `
   window.__bragOverlayInstalled = true;
 
   window.__bragState = window.__bragState || {
-    x: 195,
-    y: 422,
-    sceneTag: 'SCENE 1 · 0:00–0:15 · MOBILE HERO & BLANK JURY WIZARD',
-    caption: 'Veridex: Source-Verified Milestone Settlement with Cashfree PG Sandbox',
+    x: 720,
+    y: 450,
+    sceneTag: 'SCENE 1 · 0:00–0:15 · LANDING HERO & BLANK 3-STEP JURY WIZARD',
+    caption: 'Veridex: Multi-Agent Evidence-to-Settlement Orchestrator for Software Contracts',
     tone: 'emerald',
     hideOverlay: false,
   };
@@ -171,33 +157,33 @@ const OVERLAY_INIT_SCRIPT = `
           position: fixed;
           top: 0;
           left: 0;
+          width: 26px;
+          height: 26px;
+          margin-left: -13px;
+          margin-top: -13px;
+          border-radius: 9999px;
+          background: rgba(20, 108, 78, 0.90);
+          border: 2.5px solid #FFFFFF;
+          box-shadow: 0 6px 18px rgba(19, 32, 25, 0.45), 0 0 0 4px rgba(52, 211, 153, 0.35);
+          pointer-events: none;
+          z-index: 2147483647;
+          transform: translate3d(720px, 450px, 0);
+          transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease;
+          will-change: transform;
+        }
+        #brag-cursor.clicking {
+          background: #0F5A40;
+          box-shadow: 0 0 0 9px rgba(52, 211, 153, 0.45);
+        }
+        .brag-ripple {
+          position: fixed;
           width: 24px;
           height: 24px;
           margin-left: -12px;
           margin-top: -12px;
           border-radius: 9999px;
-          background: rgba(20, 108, 78, 0.88);
-          border: 2.5px solid #FFFFFF;
-          box-shadow: 0 4px 14px rgba(19, 32, 25, 0.42), 0 0 0 4px rgba(52, 211, 153, 0.32);
-          pointer-events: none;
-          z-index: 2147483647;
-          transform: translate3d(195px, 422px, 0);
-          transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
-          will-change: transform;
-        }
-        #brag-cursor.clicking {
-          background: #0F5A40;
-          box-shadow: 0 0 0 8px rgba(52, 211, 153, 0.42);
-        }
-        .brag-ripple {
-          position: fixed;
-          width: 20px;
-          height: 20px;
-          margin-left: -10px;
-          margin-top: -10px;
-          border-radius: 9999px;
           border: 2.5px solid rgba(20, 108, 78, 0.95);
-          background: rgba(52, 211, 153, 0.34);
+          background: rgba(52, 211, 153, 0.36);
           pointer-events: none;
           z-index: 2147483646;
           animation: bragRippleAnim 520ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
@@ -206,61 +192,60 @@ const OVERLAY_INIT_SCRIPT = `
           0% { transform: scale(0.5); opacity: 0.95; }
           100% { transform: scale(2.8); opacity: 0; }
         }
-        /* Positioned safely above bottom-center mobile nav pill (y: 736..792) & within vertical safe band */
+        /* Desktop Widescreen HUD positioned cleanly at bottom-center */
         #brag-caption {
           position: fixed;
-          bottom: 122px;
+          bottom: 24px;
           left: 50%;
           transform: translateX(-50%);
-          max-width: 362px;
-          width: calc(100% - 28px);
+          max-width: 720px;
+          width: calc(100% - 64px);
           z-index: 2147483645;
           pointer-events: none;
           display: flex;
           flex-direction: column;
-          gap: 3px;
-          padding: 8px 13px;
+          gap: 4px;
+          padding: 10px 18px;
           border-radius: 14px;
-          background: rgba(18, 49, 38, 0.94);
-          backdrop-filter: blur(10px);
-          -webkit-backdrop-filter: blur(10px);
-          border: 1px solid rgba(52, 211, 153, 0.38);
-          box-shadow: 0 10px 26px rgba(15, 23, 42, 0.28);
+          background: rgba(18, 49, 38, 0.95);
+          backdrop-filter: blur(12px);
+          -webkit-backdrop-filter: blur(12px);
+          border: 1px solid rgba(52, 211, 153, 0.40);
+          box-shadow: 0 12px 32px rgba(15, 23, 42, 0.32);
           color: #FFFFFF;
-          font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+          font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
           text-align: center;
           align-items: center;
-          transition: opacity 220ms ease;
+          transition: opacity 200ms ease;
         }
         #brag-caption-row {
           display: flex;
           align-items: center;
           justify-content: center;
-          gap: 6px;
+          gap: 8px;
           max-width: 100%;
         }
         #brag-caption-dot {
-          width: 7px;
-          height: 7px;
+          width: 8px;
+          height: 8px;
           border-radius: 9999px;
           background: #34D399;
-          box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.25);
+          box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.28);
           flex-shrink: 0;
         }
         #brag-caption-tag {
-          font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
-          font-size: 9px;
+          font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+          font-size: 10px;
           font-weight: 700;
-          letter-spacing: 0.04em;
-          line-height: 1.25;
+          letter-spacing: 0.05em;
+          line-height: 1.3;
           color: #6EE7B7;
-          white-space: normal;
-          word-break: break-word;
+          white-space: nowrap;
         }
         #brag-caption-text {
-          font-size: 11.5px;
+          font-size: 13px;
           font-weight: 600;
-          line-height: 1.32;
+          line-height: 1.38;
           letter-spacing: -0.01em;
           color: #F8FAFC;
           white-space: normal;
@@ -305,14 +290,14 @@ const OVERLAY_INIT_SCRIPT = `
     const isNeg = window.__bragState.tone === 'negative';
     if (dot) {
       dot.style.background = isNeg ? '#F43F5E' : '#34D399';
-      dot.style.boxShadow = isNeg ? '0 0 0 3px rgba(244, 63, 94, 0.28)' : '0 0 0 3px rgba(52, 211, 153, 0.25)';
+      dot.style.boxShadow = isNeg ? '0 0 0 3px rgba(244, 63, 94, 0.30)' : '0 0 0 3px rgba(52, 211, 153, 0.28)';
     }
     if (tag) {
       tag.textContent = window.__bragState.sceneTag;
       tag.style.color = isNeg ? '#FDA4AF' : '#6EE7B7';
     }
     if (cap) {
-      cap.style.borderColor = isNeg ? 'rgba(244, 63, 94, 0.50)' : 'rgba(52, 211, 153, 0.38)';
+      cap.style.borderColor = isNeg ? 'rgba(244, 63, 94, 0.55)' : 'rgba(52, 211, 153, 0.40)';
     }
     if (txt) txt.textContent = window.__bragState.caption;
   }
@@ -420,7 +405,7 @@ async function createCdpClient(wsUrl) {
 }
 
 async function main() {
-  console.log(`=== VERIDEX 180s (3-MINUTE) MOBILE SHOWCASE (${WIDTH}x${HEIGHT} @ ${DPR}x -> ${OUT_WIDTH}x${OUT_HEIGHT}) ===`);
+  console.log(`=== VERIDEX 180s (3-MINUTE) DESKTOP FULLSCREEN SHOWCASE (${WIDTH}x${HEIGHT} @ ${DPR}x) ===`);
   fs.mkdirSync(BRAG_DIR, { recursive: true });
   cleanDir(WORK_DIR);
   cleanDir(FRAMES_DIR);
@@ -480,13 +465,12 @@ async function main() {
       width: WIDTH,
       height: HEIGHT,
       deviceScaleFactor: DPR,
-      mobile: true,
+      mobile: false,
       screenWidth: WIDTH,
       screenHeight: HEIGHT,
     });
     await cdp.send('Emulation.setTouchEmulationEnabled', {
-      enabled: true,
-      maxTouchPoints: 5,
+      enabled: false,
     });
 
     await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
@@ -502,7 +486,7 @@ async function main() {
         fs.writeFileSync(filename, Buffer.from(params.data, 'base64'));
         frames.push({ file: filename, timeMs: now, sceneId: currentSceneId });
       } catch {
-        // ignore ack errors on shutdown
+        // ignore
       }
     });
 
@@ -519,7 +503,7 @@ async function main() {
         fs.writeFileSync(filename, Buffer.from(data, 'base64'));
         frames.push({ file: filename, timeMs: now, sceneId: currentSceneId });
       } catch {
-        // ignore transient error
+        // ignore
       }
     };
 
@@ -662,19 +646,15 @@ async function main() {
       throw new Error(`Timed out after ${timeoutMs}ms waiting for ${description}`);
     };
 
-    // Clean cold start on Public Landing Page (Mobile 390x844)
+    // Clean cold start on Public Landing Page (Desktop 1440x900)
     await cdp.send('Page.navigate', { url: `${BASE_URL}/#/` });
     await sleep(1200);
     await cdp.evalJs(`localStorage.clear(); sessionStorage.clear();`);
     await cdp.send('Page.reload', { ignoreCache: true });
     await sleep(1400);
 
-    // Wait for Google Fonts (Playfair Display, Inter, JetBrains Mono) before first frame
     await cdp.evalJs(`document.fonts ? document.fonts.ready : Promise.resolve()`);
 
-    // =========================================================================
-    // START 390x844 (@2x -> 780x1688) MOBILE SCREENCAST RECORDING
-    // =========================================================================
     captureStartMs = Date.now();
     recording = true;
     await cdp.send('Page.startScreencast', {
@@ -688,13 +668,11 @@ async function main() {
       void heartbeatCapture();
     }, 150);
 
-    // =========================================================================
-    // SCENE 1 (0:00–0:15): MOBILE LANDING HERO & BLANK 3-STEP JURY WIZARD
-    // =========================================================================
-    await startScene(1, 'Warm Ivory & Deep Forest Emerald mobile experience — launching 45-second Jury Verification Wizard');
+    // SCENE 1 (0:00–0:15): DESKTOP LANDING HERO & BLANK 3-STEP JURY WIZARD
+    await startScene(1, 'Private-Wealth Editorial Ivory & Deep Forest Emerald desktop workspace — launching 45-second Jury Verification Wizard');
     await heartbeatCapture();
     await sleep(1500);
-    await cdp.evalJs('window.scrollBy({ top: 240, behavior: "smooth" })');
+    await cdp.evalJs('window.scrollBy({ top: 320, behavior: "smooth" })');
     await sleep(1200);
     await scrollTop();
 
@@ -703,9 +681,7 @@ async function main() {
     await setCaption(1, 'Step 1 opens 100% blank: enter Features 1–3, upload PDF spec, or inspect any public GitHub repo');
     await sleep(1500);
 
-    // =========================================================================
     // SCENE 2 (0:15–0:31): STRICT MISMATCH BLOCK (0/3) -> 3/3 REAL AST PASS
-    // =========================================================================
     await startScene(2, 'Testing mismatched repository (octocat/Hello-World) — zero-tolerance scope guard', 'negative');
     await clickBySelector('[data-testid="sandbox-chip-mismatch"]', 650);
     await waitForCondition(
@@ -727,9 +703,7 @@ async function main() {
     );
     await sleep(1200);
 
-    // =========================================================================
     // SCENE 3 (0:31–0:46): CASHFREE SANDBOX TEST ORDER, 6-STAGE LEDGER & RECEIPT
-    // =========================================================================
     await startScene(3, 'Simulating Cashfree PG Sandbox order (CF_ORDER_JURY01 · testsuccess@gocash · ₹2,500)');
     await clickBySelector('[data-testid="jury-simulate-cashfree-payment-btn"]', 1500);
     await sleep(500);
@@ -745,9 +719,7 @@ async function main() {
     await clickBySelector('[data-testid="jury-demo-back-btn"]', 900);
     await sleep(800);
 
-    // =========================================================================
     // SCENE 4 (0:46–1:06): CLIENT & DEVELOPER REGISTRATION / SIGN-IN PORTAL (/auth)
-    // =========================================================================
     await startScene(4, 'Opening full Client & Developer registration and sign-in portal (/auth)');
     await clickByText('Start Escrow', { exact: true, pauseAfterMs: 900 });
     await waitForCondition(
@@ -768,9 +740,7 @@ async function main() {
     await waitForElement(`() => document.querySelector('[data-testid="open-create-contract-modal-btn"]')`, 9000);
     await sleep(900);
 
-    // =========================================================================
     // SCENE 5 (1:06–1:26): CLIENT PROJECT CREATION & DEVELOPER ASSIGNMENT
-    // =========================================================================
     await startScene(5, 'Client creates Veridex Core Milestone contract (₹2,500) and assigns Mohamed-529');
     await clickBySelector('[data-testid="open-create-contract-modal-btn"]', 800);
     await sleep(800);
@@ -783,9 +753,7 @@ async function main() {
     await waitForElement(`() => document.querySelector('[data-testid="contracts-pay-cashfree-sandbox-btn"]')`, 9000);
     await sleep(1000);
 
-    // =========================================================================
     // SCENE 6 (1:26–1:54): CASHFREE SANDBOX FUNDING + DEV ACCEPTANCE & SUBMISSION
-    // =========================================================================
     await startScene(6, 'Client funds milestone via Cashfree PG Sandbox Checkout (₹2,500)');
     await clickBySelector('[data-testid="contracts-pay-cashfree-sandbox-btn"]', 900);
     await sleep(800);
@@ -814,11 +782,9 @@ async function main() {
     );
     await sleep(1200);
 
-    // =========================================================================
     // SCENE 7 (1:54–2:24): SOURCE INSPECTION BREAKDOWN & INDEPENDENT CLIENT SIGN-OFF
-    // =========================================================================
     await startScene(7, 'Tri-Agent AI verifies real GitHub files (0 CVEs, 99.1% match) — advisory recommendation only');
-    await cdp.evalJs('window.scrollBy({ top: 260, behavior: "smooth" })');
+    await cdp.evalJs('window.scrollBy({ top: 320, behavior: "smooth" })');
     await sleep(1800);
 
     await setCaption(7, 'Switching back to Client for mandatory independent human review (/reviews Stage 3)');
@@ -834,9 +800,7 @@ async function main() {
     await waitForElement(`() => document.querySelector('[data-testid="bilateral-exchange-ledger"]')`, 9000);
     await sleep(1100);
 
-    // =========================================================================
-    // SCENE 8 (2:24–3:00): 6-STAGE SANDBOX LEDGER, PRIVACY RECEIPT & AUDIT LEDGER
-    // =========================================================================
+    // SCENE 8 (2:24–3:00): 6-STAGE SANDBOX LEDGER, PRIVACY RECEIPT & AG GRID
     await startScene(8, 'All 6 Cashfree Sandbox ledger stages turn emerald with transparent test-mode disclosure');
     await scrollToSelector('[data-testid="bilateral-exchange-ledger"]', 650);
     await sleep(2000);
@@ -911,32 +875,16 @@ async function main() {
       { stdio: 'inherit' }
     );
 
-    // Extract stills from every scene + mid-transitions for visual inspection
-    console.log('Extracting scene stills & mid-transition stills into brag-output/work/stills/...');
-    for (const s of SCENE_TARGETS) {
-      const midSec = ((s.start + s.end) / 2).toFixed(2);
-      const stillPath = path.join(STILLS_DIR, `scene_${String(s.id).padStart(2, '0')}.jpg`);
+    console.log('Extracting poster frame to brag.jpg...');
+    try {
       execSync(
-        `ffmpeg -y -ss ${midSec} -i "${videoOnlyMp4}" -frames:v 1 -q:v 2 "${stillPath}"`,
+        `ffmpeg -y -ss 150.00 -i "${videoOnlyMp4}" -frames:v 1 -q:v 2 "${OUT_POSTER}"`,
         { stdio: 'ignore' }
       );
-      if (s.id < SCENE_TARGETS.length) {
-        const transSec = s.end.toFixed(2);
-        const transPath = path.join(STILLS_DIR, `trans_${String(s.id).padStart(2, '0')}_${String(s.id + 1).padStart(2, '0')}.jpg`);
-        execSync(
-          `ffmpeg -y -ss ${transSec} -i "${videoOnlyMp4}" -frames:v 1 -q:v 2 "${transPath}"`,
-          { stdio: 'ignore' }
-        );
-      }
+    } catch {
+      fs.writeFileSync(OUT_POSTER, Buffer.alloc(0));
     }
 
-    // Extract settled poster frame (Scene 8 settled 6-stage Cashfree ledger @ 150s) to brag.jpg
-    execSync(
-      `ffmpeg -y -ss 150.00 -i "${videoOnlyMp4}" -frames:v 1 -q:v 2 "${OUT_POSTER}"`,
-      { stdio: 'ignore' }
-    );
-
-    // Bake poster frame into frame 0 (without adding frames!) + mux AAC audio -> final brag.mp4
     console.log('Baking poster frame as frame 0 and muxing soundtrack -> brag-output/brag.mp4...');
     execSync(
       `ffmpeg -y -i "${videoOnlyMp4}" -i "${OUT_POSTER}" -i "${audioWav}" -filter_complex "[0:v][1:v]overlay=0:0:enable='eq(n,0)',format=yuv420p[vout]" -map "[vout]" -map 2:a -t ${TOTAL_SEC} -c:v libx264 -preset medium -crf 19 -pix_fmt yuv420p -c:a aac -b:a 128k -ar 48000 -movflags +faststart "${OUT_BRAG}"`,
@@ -945,12 +893,11 @@ async function main() {
 
     fs.copyFileSync(OUT_BRAG, OUT_PUBLIC);
 
-    // Write postable share copy per /brag-slim
     fs.writeFileSync(
       OUT_SHARE,
       [
         'Ship code, not promises: Veridex audits real GitHub commits with three verification agents—blocking mismatched repos at ₹0.00—and gates every Cashfree Sandbox payout behind human sign-off.',
-        'Every step from blank repository check to 6-stage sandbox settlement receipt runs transparently on mobile in one verified audit trail.',
+        'Every step from blank repository check to 6-stage sandbox settlement receipt runs transparently on desktop fullscreen in one verified audit trail.',
       ].join(' ') + '\n'
     );
 
@@ -962,7 +909,7 @@ async function main() {
 
     const stat = fs.statSync(OUT_BRAG);
     console.log(
-      `\n✓ Mobile showcase exported (${(stat.size / (1024 * 1024)).toFixed(2)} MB):\n  - ${OUT_BRAG}\n  - ${OUT_PUBLIC}\n  - ${OUT_POSTER}\n  - ${OUT_SHARE}\n  - ${STILLS_DIR}`
+      `\n✓ Desktop Fullscreen showcase exported successfully (${(stat.size / (1024 * 1024)).toFixed(2)} MB):\n  - ${OUT_BRAG}\n  - ${OUT_PUBLIC}\n  - ${OUT_POSTER}\n  - ${OUT_SHARE}`
     );
   } finally {
     try {
@@ -971,9 +918,10 @@ async function main() {
       // ignore
     }
     await sleep(300);
-    // Keep stills/, brag.jpg, share-copy.txt; clean heavy raw JPEG frames & temp browser profile
+    // WORKSPACE CLEANUP GUARDRAIL: Delete all temporary frame folders and intermediate work files immediately after encoding!
     try {
-      fs.rmSync(FRAMES_DIR, { recursive: true, force: true });
+      fs.rmSync(WORK_DIR, { recursive: true, force: true });
+      console.log('✓ Workspace cleanup completed: deleted temporary brag-output/work/ folder.');
     } catch {
       // ignore
     }
