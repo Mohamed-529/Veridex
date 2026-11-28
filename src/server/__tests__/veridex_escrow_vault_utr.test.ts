@@ -111,3 +111,336 @@ test('Zero-dependency Native SVG UPI QR, Bilateral Receipt Blur Toggle, and Full
   assert.ok(landingSrc.includes('launch-jury-speed-demo-btn'), 'PublicLandingPage must expose 45-Sec Jury Live Test button');
   assert.ok(landingSrc.includes('<ZeroLoginProofSandbox'), 'PublicLandingPage must open full-screen ZeroLoginProofSandbox');
 });
+
+import {
+  tokenizeTextForCode,
+  runJuryRequirementAudit,
+  runStrictDeepCodeVerification,
+} from '../../utils/deepCodeVerifier.ts';
+
+function installMockWindowForVerifier() {
+  const store = new Map<string, string>();
+  const prevWindow = (globalThis as Record<string, unknown>).window;
+  (globalThis as Record<string, unknown>).window = {
+    localStorage: {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        store.set(k, String(v));
+      },
+      removeItem: (k: string) => {
+        store.delete(k);
+      },
+      clear: () => store.clear(),
+    },
+  };
+  return () => {
+    if (prevWindow === undefined) {
+      delete (globalThis as Record<string, unknown>).window;
+    } else {
+      (globalThis as Record<string, unknown>).window = prevWindow;
+    }
+  };
+}
+
+test('tokenizeTextForCode isolates camelCase/word boundaries so "car" never matches "CreditCard" or "AirlineCarrier"', () => {
+  const flightTokens = tokenizeTextForCode(
+    'PassengerFormScreen.tsx CreditCardInput airlineCarrier boardingCard ShoppingCart discardCargo'
+  );
+  assert.equal(flightTokens.has('car'), false);
+  assert.equal(flightTokens.has('cars'), false);
+  assert.equal(flightTokens.has('card'), true);
+  assert.equal(flightTokens.has('carrier'), true);
+  assert.equal(flightTokens.has('passenger'), true);
+
+  const carTokens = tokenizeTextForCode('CarBookingScreen.tsx car_rental rent-a-car CarModel');
+  assert.equal(carTokens.has('car'), true);
+  assert.equal(carTokens.has('booking'), true);
+  assert.equal(carTokens.has('rental'), true);
+});
+
+test('Strict requirement & domain verifier rejects "build a car booking system" against a flight booking repo while approving flight requirements', async () => {
+  const restoreWindow = installMockWindowForVerifier();
+  const originalFetch = globalThis.fetch;
+
+  const mockFlightFiles: Record<string, string> = {
+    'src/screens/SearchScreen.tsx': `
+      import React, { useState } from 'react';
+      export function SearchScreen() {
+        const [origin, setOrigin] = useState('DEL');
+        return <button onClick={() => fetch('/api/flights')}>Search Flights &amp; Booking</button>;
+      }
+    `,
+    'src/screens/PassengerFormScreen.tsx': `
+      import React, { useState } from 'react';
+      export function PassengerFormScreen() {
+        const [creditCard, setCreditCard] = useState('');
+        const airlineCarrier = 'IndiGo';
+        return <form onSubmit={() => {}}><input value={creditCard} onChange={(e) => setCreditCard(e.target.value)} />{airlineCarrier}</form>;
+      }
+    `,
+    'src/screens/ConfirmationScreen.tsx': `
+      import React from 'react';
+      export function ConfirmationScreen() {
+        return <div>Airport Departure Gate &amp; Boarding Ticket Booking Confirmed</div>;
+      }
+    `,
+    'src/screens/MyTripsScreen.tsx': `
+      import React from 'react';
+      export function MyTripsScreen() {
+        return <div>Passenger Flight Itinerary &amp; PNR</div>;
+      }
+    `,
+  };
+
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url === 'https://api.github.com/repos/Mohamed-529/Morfikos-flight-booking') {
+      return new Response(JSON.stringify({ default_branch: 'main' }), { status: 200 });
+    }
+    if (url.includes('/git/trees/')) {
+      return new Response(
+        JSON.stringify({
+          tree: Object.keys(mockFlightFiles).map((p) => ({ type: 'blob', path: p })),
+        }),
+        { status: 200 }
+      );
+    }
+    for (const [filePath, body] of Object.entries(mockFlightFiles)) {
+      if (url.endsWith(`/${filePath}`)) {
+        return new Response(body, { status: 200 });
+      }
+    }
+    return new Response('Not Found', { status: 404 });
+  }) as typeof fetch;
+
+  try {
+    // 1. Cross-domain mismatch: "build a car booking system" MUST FAIL on Morfikos-flight-booking
+    const carAudit = await runJuryRequirementAudit({
+      repoUrl: 'https://github.com/Mohamed-529/Morfikos-flight-booking',
+      requirements: ['build a car booking system'],
+    });
+    assert.equal(carAudit.allPassed, false);
+    assert.equal(carAudit.passedCount, 0);
+    assert.equal(carAudit.totalRequirements, 1);
+    assert.equal(carAudit.requirements[0].passed, false);
+    assert.match(carAudit.requirements[0].failureReason ?? '', /Domain Mismatch/i);
+    assert.equal(carAudit.report.passedZeroTolerance, false);
+    assert.equal(carAudit.report.completenessPct, 0);
+
+    // 2. Stage 2 runStrictDeepCodeVerification MUST ALSO FAIL for car vs flight
+    const carStrict = await runStrictDeepCodeVerification({
+      repoUrl: 'https://github.com/Mohamed-529/Morfikos-flight-booking',
+      commitSha: 'deadbeef1234',
+      branch: 'main',
+      contractTitle: 'Build a car booking system',
+      contractDescription: 'Car rental search, vehicle booking, and checkout',
+      milestoneTitle: 'Milestone 1',
+      milestoneDescription: 'Car booking UI & backend',
+    });
+    assert.equal(carStrict.passedZeroTolerance, false);
+    assert.equal(carStrict.completenessPct, 0);
+    assert.ok(carStrict.findings.some((f) => f.category === 'SCOPE_MISMATCH' || f.category === 'MISSING_FEATURE'));
+
+    // 3. Cross-domain mismatch: hotel vs flight MUST ALSO FAIL
+    const hotelAudit = await runJuryRequirementAudit({
+      repoUrl: 'https://github.com/Mohamed-529/Morfikos-flight-booking',
+      requirements: ['build a hotel room booking system'],
+    });
+    assert.equal(hotelAudit.allPassed, false);
+    assert.equal(hotelAudit.passedCount, 0);
+
+    // 4. Legitimate domain match: "build a flight booking system" MUST PASS on Morfikos-flight-booking
+    const flightAudit = await runJuryRequirementAudit({
+      repoUrl: 'https://github.com/Mohamed-529/Morfikos-flight-booking',
+      requirements: ['build a flight booking system'],
+    });
+    assert.equal(flightAudit.allPassed, true);
+    assert.equal(flightAudit.passedCount, 1);
+    assert.equal(flightAudit.requirements[0].passed, true);
+  } finally {
+    globalThis.fetch = originalFetch;
+    restoreWindow();
+  }
+});
+
+test('Nested monorepo apps match preparation + checking + skillwise accurately while rejecting genuinely absent MCQ feature', async () => {
+  const restoreWindow = installMockWindowForVerifier();
+  const originalFetch = globalThis.fetch;
+
+  const mockPrepRepo: Record<string, string> = {
+    'postcss.config.js': 'module.exports = { plugins: {} };',
+    'prepai/frontend/src/pages/InterviewPage.jsx': `
+      import React, { useState } from 'react';
+      export function InterviewPage() {
+        const [category, setCategory] = useState('JavaScript');
+        return <div onClick={() => fetch('/api/questions')}>AI Interview Preparation ({category})</div>;
+      }
+    `,
+    'prepai/backend/services/evaluationService.js': `
+      export async function evaluateAnswer(answer, options) {
+        return { score: 85, feedback: 'Good answer' };
+      }
+    `,
+    'prepai/backend/services/questionService.js': `
+      export function getQuestionsByCategory(topic) {
+        return [{ category: topic, question: 'Explain closures' }];
+      }
+    `,
+  };
+
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url === 'https://api.github.com/repos/Mohamed-529/prepwith-mock') {
+      return new Response(JSON.stringify({ default_branch: 'main' }), { status: 200 });
+    }
+    if (url.includes('/git/trees/')) {
+      return new Response(
+        JSON.stringify({
+          tree: Object.keys(mockPrepRepo).map((p) => ({ type: 'blob', path: p })),
+        }),
+        { status: 200 }
+      );
+    }
+    for (const [filePath, body] of Object.entries(mockPrepRepo)) {
+      if (url.endsWith(`/${filePath}`)) {
+        return new Response(body, { status: 200 });
+      }
+    }
+    return new Response('Not Found', { status: 404 });
+  }) as typeof fetch;
+
+  try {
+    const withMcq = await runJuryRequirementAudit({
+      repoUrl: 'https://github.com/Mohamed-529/prepwith-mock',
+      requirements: ['Build a preparation app with ai checking mcq features by skillwise'],
+    });
+    assert.equal(withMcq.allPassed, false);
+    assert.deepEqual(withMcq.requirements[0].matchedConcepts.sort(), ['checking', 'preparation', 'skillwise']);
+    assert.deepEqual(withMcq.requirements[0].missingConcepts, ['mcq']);
+
+    const interviewPrompt = await runJuryRequirementAudit({
+      repoUrl: 'https://github.com/Mohamed-529/prepwith-mock',
+      requirements: ['Build a preparation app with ai checking interview features by skillwise'],
+    });
+    assert.equal(interviewPrompt.allPassed, true);
+    assert.equal(interviewPrompt.passedCount, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+    restoreWindow();
+  }
+});
+
+import zlib from 'node:zlib';
+import { extractReadableTextFromPdfBytes } from '../../utils/pdfTextExtractor.ts';
+
+test('PDF specification extractor cleanly decodes both uncompressed and FlateDecode compressed PDFs without binary noise', async () => {
+  const plainPdf = `%PDF-1.4
+1 0 obj
+<< /Length 96 >>
+stream
+BT
+/F1 12 Tf
+72 720 Td
+(Build a preparation app with AI checking) Tj
+0 -18 Td
+[(Skillwise ) -150 (interview evaluation)] TJ
+ET
+endstream
+endobj
+%%EOF`;
+
+  const plainRes = await extractReadableTextFromPdfBytes(Buffer.from(plainPdf, 'latin1'));
+  assert.equal(plainRes.fileType, 'PDF');
+  assert.match(plainRes.text, /Build a preparation app with AI checking/i);
+  assert.match(plainRes.text, /Skillwise interview evaluation/i);
+  assert.ok(!plainRes.text.includes('%PDF-1.4'));
+  assert.ok(!plainRes.text.includes('endstream'));
+
+  const innerContent = `BT\n/F1 12 Tf\n72 720 Td\n(Car booking system with driver tracking) Tj\nET`;
+  const deflated = zlib.deflateSync(Buffer.from(innerContent, 'latin1'));
+  const flatePdfBuffer = Buffer.concat([
+    Buffer.from(`%PDF-1.4\n1 0 obj\n<< /Filter /FlateDecode /Length ${deflated.length} >>\nstream\n`, 'latin1'),
+    deflated,
+    Buffer.from('\nendstream\nendobj\n%%EOF', 'latin1'),
+  ]);
+
+  const flateRes = await extractReadableTextFromPdfBytes(new Uint8Array(flatePdfBuffer));
+  assert.equal(flateRes.fileType, 'PDF');
+  assert.match(flateRes.text, /Car booking system with driver tracking/i);
+  assert.ok(flateRes.extractedWordCount >= 6);
+});
+
+test('Tri-Agent audits Specification Text Box / uploaded PDF words accurately even when Feature 1-3 inputs are blank', async () => {
+  const restoreWindow = installMockWindowForVerifier();
+  const originalFetch = globalThis.fetch;
+
+  const mockFlightFiles: Record<string, string> = {
+    'src/screens/SearchScreen.tsx': `
+      import React, { useState } from 'react';
+      export function SearchScreen() {
+        const [query, setQuery] = useState('');
+        return <button onClick={() => fetch('/api/flights')}>Search Flights &amp; Booking</button>;
+      }
+    `,
+    'src/screens/PassengerFormScreen.tsx': `
+      import React from 'react';
+      export function PassengerFormScreen() {
+        return <form onSubmit={() => {}}>Passenger Boarding Confirmation</form>;
+      }
+    `,
+  };
+
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url === 'https://api.github.com/repos/Mohamed-529/spec-flight-repo') {
+      return new Response(JSON.stringify({ default_branch: 'main' }), { status: 200 });
+    }
+    if (url.includes('/git/trees/')) {
+      return new Response(
+        JSON.stringify({
+          tree: Object.keys(mockFlightFiles).map((p) => ({ type: 'blob', path: p })),
+        }),
+        { status: 200 }
+      );
+    }
+    for (const [filePath, body] of Object.entries(mockFlightFiles)) {
+      if (url.endsWith(`/${filePath}`)) {
+        return new Response(body, { status: 200 });
+      }
+    }
+    return new Response('Not Found', { status: 404 });
+  }) as typeof fetch;
+
+  try {
+    // 1. Text box / PDF only with mismatched words -> MUST FAIL
+    const mismatchedSpecOnly = await runJuryRequirementAudit({
+      repoUrl: 'https://github.com/Mohamed-529/spec-flight-repo',
+      requirements: [],
+      specText: 'Build a car booking system.\nInclude driver license plate tracking.',
+    });
+    assert.equal(mismatchedSpecOnly.allPassed, false);
+    assert.equal(mismatchedSpecOnly.passedCount, 0);
+    assert.equal(mismatchedSpecOnly.totalRequirements, 2);
+
+    // 2. Text box / PDF only with matching words -> MUST PASS
+    const matchingSpecOnly = await runJuryRequirementAudit({
+      repoUrl: 'https://github.com/Mohamed-529/spec-flight-repo',
+      requirements: [],
+      specText: 'Search flights and passenger boarding confirmation',
+    });
+    assert.equal(matchingSpecOnly.allPassed, true);
+    assert.equal(matchingSpecOnly.passedCount, 1);
+
+    // 3. Feature 1 matches + uploaded PDF spec contains missing feature -> MUST FAIL on spec check
+    const extraPdfMismatch = await runJuryRequirementAudit({
+      repoUrl: 'https://github.com/Mohamed-529/spec-flight-repo',
+      requirements: ['Flight search & booking'],
+      specText: 'Also requires real-time WebRTC video conferencing.',
+    });
+    assert.equal(extraPdfMismatch.allPassed, false);
+    assert.ok(extraPdfMismatch.requirements.some((r) => !r.passed && r.missingConcepts.includes('webrtc')));
+  } finally {
+    globalThis.fetch = originalFetch;
+    restoreWindow();
+  }
+});

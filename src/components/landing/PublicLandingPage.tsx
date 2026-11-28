@@ -27,12 +27,14 @@ interface PublicLandingPageProps {
 
 export function PublicLandingPage({
   onOpenAuth,
-  onLaunchSandbox: _onLaunchSandbox,
+  onLaunchSandbox,
 }: PublicLandingPageProps) {
   const [heroEmail, setHeroEmail] = useState('');
   const [taglineSettled, setTaglineSettled] = useState(false);
   const [juryDemoOpen, setJuryDemoOpen] = useState<boolean>(
-    () => typeof window !== 'undefined' && window.location.hash === '#jury-speed-demo'
+    () =>
+      typeof window !== 'undefined' &&
+      (window.location.hash === '#jury-speed-demo' || window.location.hash === '#jury-sandbox')
   );
   const videoSectionRef = useRef<HTMLElement | null>(null);
 
@@ -47,6 +49,7 @@ export function PublicLandingPage({
     const handlePopState = (event: PopStateEvent) => {
       const isJuryHash =
         window.location.hash === '#jury-speed-demo' ||
+        window.location.hash === '#jury-sandbox' ||
         Boolean((event.state as { veridexJuryDemo?: boolean } | null)?.veridexJuryDemo);
       setJuryDemoOpen(isJuryHash);
       if (!isJuryHash) {
@@ -63,8 +66,8 @@ export function PublicLandingPage({
   };
 
   const handleOpenJuryDemo = () => {
-    if (window.location.hash !== '#jury-speed-demo') {
-      window.history.pushState({ veridexJuryDemo: true }, '', '#jury-speed-demo');
+    if (window.location.hash !== '#jury-sandbox' && window.location.hash !== '#jury-speed-demo') {
+      window.history.pushState({ veridexJuryDemo: true }, '', '#jury-sandbox');
     }
     setJuryDemoOpen(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -72,7 +75,7 @@ export function PublicLandingPage({
 
   const handleCloseJuryDemo = () => {
     setJuryDemoOpen(false);
-    if (window.location.hash === '#jury-speed-demo') {
+    if (window.location.hash === '#jury-speed-demo' || window.location.hash === '#jury-sandbox') {
       window.history.replaceState(
         null,
         '',
@@ -247,7 +250,11 @@ export function PublicLandingPage({
         onBack={handleCloseJuryDemo}
         onStartFullContract={() => {
           handleCloseJuryDemo();
-          onOpenAuth('CREATE_ACCOUNT');
+          if (onLaunchSandbox) {
+            onLaunchSandbox('client_01', '/contracts');
+          } else {
+            onOpenAuth('CREATE_ACCOUNT');
+          }
         }}
       />
     );

@@ -4,6 +4,7 @@ export type AppRoute =
   | '/'
   | '/onboarding'
   | '/dashboard'
+  | '/contracts'
   | '/marketplace'
   | '/intelligence'
   | '/ledger'
@@ -20,6 +21,7 @@ export const VALID_APP_ROUTES: ReadonlySet<string> = new Set<string>([
   '/',
   '/onboarding',
   '/dashboard',
+  '/contracts',
   '/marketplace',
   '/intelligence',
   '/ledger',

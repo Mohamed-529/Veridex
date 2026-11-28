@@ -1,9 +1,15 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from '../router/Router.tsx';
 import { IntelligenceControlRoomDashboard } from '../components/dashboard/IntelligenceControlRoomDashboard.tsx';
-import type { FinancialLedgerRow, ContractScheduleResponse, User, Contract } from '../types/domain.ts';
-import { getContractPartyNames, getContractSupportWarrantyStatus } from '../utils/localWorkflowStore.ts';
+import type { FinancialLedgerRow, ContractScheduleResponse, User, Contract, PayPalTransactionRecord } from '../types/domain.ts';
+import {
+  acceptLocalContract,
+  getContractPartyNames,
+  getContractSupportWarrantyStatus,
+  getLocalMilestoneState,
+} from '../utils/localWorkflowStore.ts';
 import { getMilestoneLayerBadge } from '../utils/inputValidation.ts';
+import { UpiEscrowVaultModal } from '../components/payments/UpiEscrowVaultModal.tsx';
 
 interface DashboardPageProps {
   currentUser: User | null;
@@ -19,6 +25,12 @@ interface DashboardPageProps {
   onOpenWalkthrough?: () => void;
   onResetDemoContract?: () => Promise<void>;
   onSelectMilestone: (id: string) => void;
+  onFreezeEscrowHold?: (
+    contractId: string,
+    milestoneId: string,
+    amountCents: number,
+    options?: { holdUtr?: string; simulated?: boolean }
+  ) => Promise<PayPalTransactionRecord | null>;
 }
 
 function formatInr(cents: number): string {
@@ -44,13 +56,28 @@ export function DashboardPage({
   onDeleteContract,
   onOpenAssignDeveloper,
   onSelectMilestone,
+  onFreezeEscrowHold,
 }: DashboardPageProps) {
   const navigate = useNavigate();
   const isClient = currentUser?.role === 'CLIENT';
   const isDev = currentUser?.role === 'DEVELOPER';
+  const [cashfreeModalOpen, setCashfreeModalOpen] = useState(false);
+  const [fundingSubmitting, setFundingSubmitting] = useState(false);
 
   const activeContract =
     contracts.find((c) => c.id === selectedContractId) ?? contracts[0] ?? null;
+  const firstMs = activeContract?.milestones?.[0] ?? null;
+  const firstMsId = firstMs?.id ?? 'ms_seed_01';
+  const firstMsAmountCents = firstMs?.agreedAmountCents ?? activeContract?.totalBudgetCents ?? 250000;
+  const localMsState = activeContract
+    ? getLocalMilestoneState(activeContract.id, firstMsId)
+    : null;
+  const isFundedInSandbox =
+    localMsState?.paypalTx?.status === 'AUTHORIZED' ||
+    localMsState?.paypalTx?.status === 'CAPTURED' ||
+    firstMs?.paymentStatus === 'AUTHORIZED' ||
+    firstMs?.paymentStatus === 'CAPTURED';
+
   const partyNames = activeContract ? getContractPartyNames(activeContract.id) : null;
   const isUnassigned = activeContract?.developerId === 'unassigned_open_bidding';
   const hasUnassignedProject = contracts.some(
@@ -58,7 +85,7 @@ export function DashboardPage({
   );
   const contractorDisplayName = isUnassigned
     ? 'Unassigned'
-    : partyNames?.developerName ?? (isDev ? currentUser?.name : 'Assigned Developer');
+    : partyNames?.developerName ?? (isDev ? currentUser?.name : 'Mohamed-529');
   const clientDisplayName =
     partyNames?.clientName ?? (isClient ? currentUser?.name : 'Client');
 
@@ -85,10 +112,11 @@ export function DashboardPage({
         {isClient && (
           <button
             type="button"
+            data-testid="open-create-contract-modal-btn"
             onClick={onOpenCreateProject}
             className="w-full sm:w-auto px-4 py-2.5 min-h-[42px] rounded-xl bg-[#146C4E] hover:bg-[#0F5A40] text-white text-xs font-semibold text-center shadow-xs transition-colors cursor-pointer shrink-0"
           >
-            + New Project
+            + Create New Contract
           </button>
         )}
       </div>
@@ -207,6 +235,26 @@ export function DashboardPage({
                   </button>
                 )}
 
+                {isClient && !isUnassigned && !isFundedInSandbox && (
+                  <button
+                    type="button"
+                    data-testid="contracts-pay-cashfree-sandbox-btn"
+                    onClick={() => setCashfreeModalOpen(true)}
+                    className="px-4 py-2.5 min-h-[42px] rounded-xl bg-[#146C4E] hover:bg-[#0F5A40] text-white text-xs font-bold text-center shadow-xs transition-colors cursor-pointer"
+                  >
+                    Pay via Cashfree Sandbox ({formatInr(firstMsAmountCents)})
+                  </button>
+                )}
+
+                {isFundedInSandbox && (
+                  <span
+                    data-testid="contracts-funded-sandbox-badge"
+                    className="px-3 py-2 rounded-xl bg-[#E8F3EE] border border-[#146C4E]/30 text-[#146C4E] text-xs font-mono font-bold"
+                  >
+                    ✓ FUNDED_IN_SANDBOX
+                  </span>
+                )}
+
                 {isClient && isUnassigned ? (
                   <button
                     type="button"
@@ -219,18 +267,64 @@ export function DashboardPage({
                   >
                     Assign Developer &rarr;
                   </button>
+                ) : isDev ? (
+                  <button
+                    type="button"
+                    data-testid="accept-contract-open-delivery-btn"
+                    onClick={() => {
+                      acceptLocalContract(activeContract.id);
+                      if (typeof window !== 'undefined') {
+                        window.sessionStorage.setItem(
+                          'veridex_prefill_delivery_repo',
+                          'https://github.com/Mohamed-529/Veridex'
+                        );
+                      }
+                      onSelectMilestone(firstMsId);
+                      navigate('/reviews');
+                    }}
+                    className="px-5 py-2.5 min-h-[42px] rounded-xl bg-[#146C4E] hover:bg-[#0F5A40] text-white text-xs font-bold text-center shadow-xs transition-colors cursor-pointer"
+                  >
+                    Accept Contract &amp; Open Delivery &rarr;
+                  </button>
                 ) : (
                   <button
                     type="button"
-                    onClick={() => navigate('/reviews')}
-                    className="px-5 py-2.5 min-h-[42px] rounded-xl bg-[#146C4E] hover:bg-[#0F5A40] text-white text-xs font-semibold text-center shadow-xs transition-colors cursor-pointer"
+                    onClick={() => {
+                      onSelectMilestone(firstMsId);
+                      navigate('/reviews');
+                    }}
+                    className="px-5 py-2.5 min-h-[42px] rounded-xl bg-[#123126] hover:bg-[#1B4636] text-white text-xs font-semibold text-center shadow-xs transition-colors cursor-pointer"
                   >
-                    {isDev ? 'Submit Delivery →' : 'Open Escrow & Payouts →'}
+                    Open Escrow &amp; Payouts &rarr;
                   </button>
                 )}
               </div>
             </div>
           </div>
+
+          <UpiEscrowVaultModal
+            isOpen={cashfreeModalOpen}
+            mode="HOLD"
+            amountCents={firstMsAmountCents}
+            milestoneTitle={firstMs?.title ?? activeContract.title}
+            clientName={clientDisplayName}
+            developerName={contractorDisplayName}
+            submitting={fundingSubmitting}
+            onClose={() => setCashfreeModalOpen(false)}
+            onConfirm={async ({ utr, simulated }) => {
+              if (!onFreezeEscrowHold) {
+                setCashfreeModalOpen(false);
+                return;
+              }
+              setFundingSubmitting(true);
+              await onFreezeEscrowHold(activeContract.id, firstMsId, firstMsAmountCents, {
+                holdUtr: utr,
+                simulated,
+              });
+              setFundingSubmitting(false);
+              setCashfreeModalOpen(false);
+            }}
+          />
 
           {/* 3 Clean KPI Cards */}
           <IntelligenceControlRoomDashboard

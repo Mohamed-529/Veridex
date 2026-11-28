@@ -30,6 +30,7 @@ interface AppShellProps {
   onStartTour: () => void;
   onOpenSearch: () => void;
   onOpenCreateProject: () => void;
+  onOpenPayoutSettings?: () => void;
   onOpenAuthPortal?: () => void;
   onSignOut?: () => void;
   children: React.ReactNode;
@@ -49,6 +50,7 @@ export function AppShell({
   onStartTour,
   onOpenSearch,
   onOpenCreateProject,
+  onOpenPayoutSettings,
   onOpenAuthPortal: _onOpenAuthPortal,
   onSignOut,
   children,
@@ -125,12 +127,12 @@ export function AppShell({
 
   const navDestinations: NavDestination[] = role === 'CLIENT'
     ? [
+        { path: '/contracts', label: 'Contracts' },
         { path: '/marketplace', label: 'Developer Directory' },
-        { path: '/dashboard', label: 'Contracts' },
         { path: '/reviews', label: 'Escrow & Payouts' },
       ]
     : [
-        { path: '/marketplace', label: 'Workspace' },
+        { path: '/contracts', label: 'Contracts' },
         { path: '/reviews', label: 'Submit Delivery' },
         { path: '/trust', label: 'Evidence Passport' },
       ];
@@ -206,7 +208,11 @@ export function AppShell({
               className="hidden md:flex items-center gap-1 p-1 rounded-full bg-white/90 border border-[#E6E2D6] shadow-2xs"
             >
               {navDestinations.map((dest) => {
+                const isContractsMatch =
+                  dest.path === '/contracts' &&
+                  (currentPath === '/contracts' || currentPath === '/dashboard');
                 const isActive =
+                  isContractsMatch ||
                   currentPath === dest.path ||
                   (dest.path !== '/' && currentPath.startsWith(dest.path));
                 return (
@@ -225,23 +231,50 @@ export function AppShell({
               })}
             </nav>
 
-            {/* ZONE 3: PILL SEARCH INPUT + ACCOUNT SWITCHER + PRIMARY FOREST-EMERALD CTA */}
-            <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-              {/* Soft Cream Search Pill */}
-              <button
-                onClick={onOpenSearch}
-                className="hidden sm:flex items-center gap-2 px-3.5 py-1.5 min-w-[140px] rounded-xl bg-white/90 hover:bg-white border border-[#E2DEC9] text-xs text-[#64746B] hover:text-[#132019] shadow-2xs transition cursor-pointer"
-                title="Search (Press / or ⌘K)"
+            {/* ZONE 3: 1-CLICK ROLE SWITCHER PILL (Client | Developer) + PAYOUT SETTINGS + ACCOUNT + PRIMARY CTA */}
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              {/* 1-Click Role Switcher Pill (Client | Developer) */}
+              <div
+                data-testid="navbar-role-switcher"
+                className="inline-flex items-center p-0.5 rounded-xl bg-white border border-[#E6E2D6] shadow-2xs"
               >
-                <svg className="w-3.5 h-3.5 text-[#64746B] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <circle cx="11" cy="11" r="7" />
-                  <path strokeLinecap="round" d="M20 20l-3.5-3.5" />
-                </svg>
-                <span className="font-normal flex-1 text-left">Search</span>
-                <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#F7F5EE] text-[#64746B] border border-[#E6E2D6]">
-                  /
-                </kbd>
-              </button>
+                <button
+                  type="button"
+                  data-testid="switch-role-client-btn"
+                  onClick={() => void onSwitchPersona('client_01')}
+                  className={`px-2.5 py-1 rounded-[9px] text-[11px] font-semibold transition-colors cursor-pointer ${
+                    role === 'CLIENT'
+                      ? 'bg-[#146C4E] text-white shadow-2xs'
+                      : 'text-[#526058] hover:text-[#132019]'
+                  }`}
+                >
+                  Client
+                </button>
+                <button
+                  type="button"
+                  data-testid="switch-role-developer-btn"
+                  onClick={() => void onSwitchPersona('dev_01')}
+                  className={`px-2.5 py-1 rounded-[9px] text-[11px] font-semibold transition-colors cursor-pointer ${
+                    role === 'DEVELOPER'
+                      ? 'bg-[#123126] text-white shadow-2xs'
+                      : 'text-[#526058] hover:text-[#132019]'
+                  }`}
+                >
+                  Developer
+                </button>
+              </div>
+
+              {/* Explicit Payout Settings Trigger (Never auto-pops; opens only on click) */}
+              {onOpenPayoutSettings && (
+                <button
+                  type="button"
+                  data-testid="header-payout-settings-btn"
+                  onClick={onOpenPayoutSettings}
+                  className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white hover:bg-[#FAF8F2] border border-[#E6E2D6] text-[11px] font-semibold text-[#132019] shadow-2xs transition cursor-pointer"
+                >
+                  <span>Payout Settings</span>
+                </button>
+              )}
 
               {/* Account / Persona Dropdown */}
               <div className="relative" ref={personaRef}>
@@ -349,6 +382,18 @@ export function AppShell({
                       </>
                     )}
                     <div className="pt-1 mt-1 border-t border-[#E6E2D6] space-y-0.5">
+                      {onOpenPayoutSettings && (
+                        <button
+                          onClick={() => {
+                            onOpenPayoutSettings();
+                            setPersonaMenuOpen(false);
+                          }}
+                          className="w-full flex items-center justify-between px-3 py-2 rounded-[8px] text-left text-xs text-[#146C4E] hover:bg-[#F7F5EE] transition-colors font-semibold cursor-pointer"
+                        >
+                          <span>Payout Settings</span>
+                          <span className="text-[11px] font-mono text-[#64746B]">Cashfree / UPI</span>
+                        </button>
+                      )}
                       <button
                         onClick={() => {
                           navigate('/profile');

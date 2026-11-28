@@ -100,36 +100,18 @@ export function SiteFooter({
   return (
     <>
       {variant === 'subtle' ? (
-        /* SLEEK SINGLE-LINE MINIMAL FOOTER BAR INSIDE INNER WORKBENCH PAGES */
-        <footer className="w-full border-t border-[#E2E8F0] bg-[#F8FAFC] text-[#64748B] py-3 px-4">
+        /* SLEEK SINGLE-LINE MINIMAL FOOTER BAR INSIDE INNER WORKBENCH PAGES (No unexpected modal popups on scroll) */
+        <footer className="w-full border-t border-[#E6E2D6] bg-[#F7F5EE] text-[#526058] py-3 px-4">
           <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="flex items-center gap-2 font-mono text-[11px] text-[#0F172A]">
+            <div className="flex items-center gap-2 font-mono text-[11px] text-[#132019]">
               <span>&copy; 2026 Veridex &middot; SHA-256 Audit Ledger</span>
             </div>
-            <div className="flex flex-wrap items-center gap-2 text-xs text-[#475569]">
-              <button
-                type="button"
-                onClick={() => setActiveInfoKey('TERMS')}
-                className="hover:text-[#059669] hover:underline underline-offset-4 transition cursor-pointer"
-              >
-                Terms
-              </button>
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-[#526058]">
+              <span>Cashfree PG Sandbox</span>
               <span>&middot;</span>
-              <button
-                type="button"
-                onClick={() => setActiveInfoKey('PRIVACY')}
-                className="hover:text-[#059669] hover:underline underline-offset-4 transition cursor-pointer"
-              >
-                Privacy
-              </button>
+              <span>Tri-Agent AST Verification</span>
               <span>&middot;</span>
-              <button
-                type="button"
-                onClick={() => setActiveInfoKey('HUMAN_GATE')}
-                className="hover:text-[#059669] hover:underline underline-offset-4 transition cursor-pointer"
-              >
-                Fiduciary Gate
-              </button>
+              <span>Human-Only Settlement Gate</span>
             </div>
           </div>
         </footer>

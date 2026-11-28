@@ -14,7 +14,7 @@ export function ArchitecturalHeroBackground() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute inset-0 overflow-hidden bg-[#F8F9FA] select-none"
+      className="pointer-events-none absolute inset-0 overflow-hidden bg-[#F7F5EE] select-none"
     >
       <svg
         viewBox="0 0 1440 820"
@@ -26,10 +26,10 @@ export function ArchitecturalHeroBackground() {
         <defs>
           {/* Soft viewport edge fade so tracks enter & exit seamlessly */}
           <linearGradient id="veridex-arch-fade-x" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="white" stopOpacity="0.65" />
-            <stop offset="22%" stopColor="white" stopOpacity="1" />
-            <stop offset="78%" stopColor="white" stopOpacity="1" />
-            <stop offset="100%" stopColor="white" stopOpacity="0.7" />
+            <stop offset="0%" stopColor="#F7F5EE" stopOpacity="0.65" />
+            <stop offset="22%" stopColor="#F7F5EE" stopOpacity="1" />
+            <stop offset="78%" stopColor="#F7F5EE" stopOpacity="1" />
+            <stop offset="100%" stopColor="#F7F5EE" stopOpacity="0.7" />
           </linearGradient>
         </defs>
 
@@ -199,19 +199,19 @@ export function ArchitecturalHeroBackground() {
         </g>
       </svg>
 
-      {/* Subtle radial off-white center mask so hero headline, cards, email input & buttons stay razor sharp */}
+      {/* Subtle radial warm-ivory (#F7F5EE) center mask so hero headline, cards, email input & buttons stay razor sharp */}
       <div
         className="absolute inset-0"
         style={{
           background:
-            'radial-gradient(ellipse 58% 64% at 32% 48%, rgba(248, 249, 250, 0.94) 0%, rgba(248, 249, 250, 0.78) 46%, rgba(248, 249, 250, 0.12) 86%, rgba(248, 249, 250, 0) 100%)',
+            'radial-gradient(ellipse 58% 64% at 32% 48%, rgba(247, 245, 238, 0.94) 0%, rgba(247, 245, 238, 0.78) 46%, rgba(247, 245, 238, 0.12) 86%, rgba(247, 245, 238, 0) 100%)',
         }}
       />
-      {/* Gentle bottom fade into next section */}
+      {/* Gentle bottom fade into next section (#F7F5EE) */}
       <div
         className="absolute inset-x-0 bottom-0 h-20"
         style={{
-          background: 'linear-gradient(to bottom, rgba(248, 249, 250, 0), rgba(248, 249, 250, 0.92))',
+          background: 'linear-gradient(to bottom, rgba(247, 245, 238, 0), rgba(247, 245, 238, 0.96))',
         }}
       />
     </div>

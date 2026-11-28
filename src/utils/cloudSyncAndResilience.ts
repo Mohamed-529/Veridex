@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Enterprise Resilience & Cross-Device Cloud Sync Engine
  *
  * Implements:
@@ -97,7 +97,7 @@ export async function withCircuitBreaker<T>(
 // ============================================================================
 // 2. COMMIT SHA AUDIT CACHING (Instant AI Audit Reload & GitHub Rate Limit Guard)
 // ============================================================================
-const SHA_CACHE_KEY = 'veridex_commit_sha_audit_cache_v2';
+const SHA_CACHE_KEY = 'veridex_commit_sha_audit_cache_v4';
 const SHA_CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 
 interface CachedCommitAudit {

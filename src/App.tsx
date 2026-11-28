@@ -219,6 +219,7 @@ async function authenticateDemoAccount(
 const DEEP_LINK_ROUTES: ReadonlySet<string> = new Set([
   '/reviews',
   '/dashboard',
+  '/contracts',
   '/intelligence',
   '/ledger',
   '/timeline',
@@ -899,30 +900,65 @@ function AppContent() {
   const [modalBankingError, setModalBankingError] = useState<string>('');
 
   useEffect(() => {
-    if (!currentUser || !token || isDemoSandboxUser(currentUser)) {
-      setShowBankingModal(false);
-      return;
-    }
-    const skipKey = `veridex_skip_banking_onboarding_${currentUser.id}`;
-    if (typeof window !== 'undefined' && window.sessionStorage.getItem(skipKey) === '1') {
-      setShowBankingModal(false);
-      return;
-    }
+    // Never automatically pop up the Developer Payout Onboarding modal on login or role switch.
+    // Instead, pre-populate a default Cashfree Sandbox payout profile if none is set.
+    setShowBankingModal(false);
+    if (!currentUser || !token) return;
     const prof = getUserFullProfile(currentUser);
     const hasCompleteBanking =
       Boolean(prof?.upiId && prof.upiId.trim()) &&
       Boolean(prof?.bankAccountNumber && prof.bankAccountNumber.trim()) &&
       Boolean(prof?.ifscCode && prof.ifscCode.trim());
     if (!hasCompleteBanking) {
-      setModalUpiId(prof?.upiId || '');
-      setModalBankAccount(prof?.bankAccountNumber || '');
-      setModalIfscCode(prof?.ifscCode || '');
-      setModalBankingError('');
-      setShowBankingModal(true);
-    } else {
-      setShowBankingModal(false);
+      const defaultUpi =
+        currentUser.role === 'DEVELOPER' ? 'dev.sandbox@cashfree' : 'client.sandbox@cashfree';
+      const defaultCompany =
+        currentUser.role === 'DEVELOPER'
+          ? 'Cashfree Sandbox Vendor Account'
+          : 'Cashfree Sandbox Client Account';
+      saveUserFullProfile({
+        userId: prof?.userId ?? currentUser.id,
+        role: prof?.role ?? currentUser.role,
+        name: prof?.name ?? currentUser.name,
+        email: prof?.email ?? currentUser.email,
+        avatarUrl: prof?.avatarUrl,
+        headline:
+          prof?.headline ??
+          (currentUser.role === 'DEVELOPER'
+            ? 'Full-Stack & AI Software Engineer'
+            : 'Software Project Client'),
+        bio: prof?.bio ?? '',
+        location: prof?.location ?? 'India',
+        phone: prof?.phone ?? '',
+        companyName: prof?.companyName || defaultCompany,
+        hourlyRate: prof?.hourlyRate ?? '₹1,200/hr',
+        yearsExperience: prof?.yearsExperience ?? '4+ Years',
+        availability: prof?.availability ?? 'Available Now',
+        skills: prof?.skills ?? ['TypeScript', 'React', 'Node.js'],
+        githubUrl: prof?.githubUrl ?? 'https://github.com/Mohamed-529/Veridex',
+        portfolioUrl: prof?.portfolioUrl ?? '',
+        upiId: prof?.upiId || defaultUpi,
+        bankAccountNumber: prof?.bankAccountNumber || '309488776655',
+        ifscCode: prof?.ifscCode || 'HDFC0000240',
+        paypalEmail: prof?.paypalEmail ?? currentUser.email,
+        preferredCurrency: prof?.preferredCurrency ?? 'INR',
+        projects: prof?.projects ?? [],
+        updatedAt: new Date().toISOString(),
+      });
     }
   }, [currentUser, token]);
+
+  const handleOpenPayoutSettings = useCallback(() => {
+    if (!currentUser) return;
+    const prof = getUserFullProfile(currentUser);
+    const defaultUpi =
+      currentUser.role === 'DEVELOPER' ? 'dev.sandbox@cashfree' : 'client.sandbox@cashfree';
+    setModalUpiId(prof?.upiId || defaultUpi);
+    setModalBankAccount(prof?.bankAccountNumber || '309488776655');
+    setModalIfscCode(prof?.ifscCode || 'HDFC0000240');
+    setModalBankingError('');
+    setShowBankingModal(true);
+  }, [currentUser]);
 
   // Global keyboard shortcut: / or Ctrl+K triggers Search
   useEffect(() => {
@@ -991,7 +1027,7 @@ function AppContent() {
   // 1. Switch Persona / Role Handler for active user persona (production-compatible)
   const switchPersona = useCallback(
     async (userId: string, targetRoute?: string) => {
-      // Purge duplicate or stale local demo contracts for Elena & Marcus so sandbox starts with 1 clean contract
+      // Purge duplicate or stale seed demo contracts while preserving custom demo contracts
       purgeDemoSandboxLocalClutter();
 
       const auth = await authenticateDemoAccount(userId);
@@ -999,27 +1035,29 @@ function AppContent() {
       const resolvedUser = auth?.user ?? fallbackUsers[userId] ?? fallbackUsers['client_01'];
       const resolvedToken = auth?.token ?? `demo_token_${userId}`;
 
+      const customLocalContracts = getLocalContracts().filter((c) => !isSeedContractId(c.id));
+      const activeCustom = customLocalContracts[0];
+      const nextContractId = activeCustom?.id || 'contract_seed_01';
+      const nextMilestoneId = activeCustom?.milestones?.[0]?.id || 'ms_seed_01';
+
       setToken(resolvedToken);
       setCurrentUser(resolvedUser);
-      setSelectedContractId('contract_seed_01');
-      setSelectedMilestoneId('ms_seed_01');
+      setSelectedContractId(nextContractId);
+      setSelectedMilestoneId(nextMilestoneId);
       setJustification((prev) => prev || SANDBOX_DEFAULT_RATIONALE);
 
       const keepRoute =
-        window.location.hash.length > 1 &&
         VALID_APP_ROUTES.has(currentPath) &&
         currentPath !== '/';
-      navigate(targetRoute ?? (keepRoute ? currentPath : '/reviews'));
+      navigate(targetRoute ?? (keepRoute ? currentPath : '/contracts'));
 
-      if (auth) {
-        setStatusBanner({
-          type: 'info',
-          message:
-            resolvedUser.role === 'DEVELOPER'
-              ? `Signed in as ${resolvedUser.name.split(' ')[0]}. You have a client project request.`
-              : `Signed in as ${resolvedUser.name.split(' ')[0]}. Your project tracker is ready.`,
-        });
-      }
+      setStatusBanner({
+        type: 'info',
+        message:
+          resolvedUser.role === 'DEVELOPER'
+            ? `Switched to Developer (${resolvedUser.name.split(' ')[0]} · dev.sandbox@cashfree).`
+            : `Switched to Client (${resolvedUser.name.split(' ')[0]}).`,
+      });
     },
     [navigate, currentPath]
   );
@@ -1114,19 +1152,61 @@ function AppContent() {
         }
 
         const localMsState = getLocalMilestoneState(contractId, milestoneId);
+        const fallbackLocalReview = buildReviewDetailsFromContract(
+          mergedContracts,
+          contractId,
+          milestoneId,
+          localMsState
+        );
         const revData = await safeFetchJson<MilestoneReviewDetails>(revRes);
         let resolvedReviewDetails: MilestoneReviewDetails;
         if (revData.ok && revData.data) {
-          resolvedReviewDetails = revData.data;
-          setReviewDetails(revData.data);
-          setApprovedAmountCentsInput(revData.data.policyCalculation?.permittedAmountCents ?? 0);
-        } else {
-          resolvedReviewDetails = buildReviewDetailsFromContract(
-            mergedContracts,
-            contractId,
-            milestoneId,
-            localMsState
+          const mergedSubmission = revData.data.latestSubmission ?? localMsState?.submission ?? null;
+          const mergedEvaluation = revData.data.latestEvaluation ?? localMsState?.evaluation ?? null;
+          const mergedApprovals =
+            revData.data.approvals?.length
+              ? revData.data.approvals
+              : localMsState?.approval
+              ? [localMsState.approval]
+              : [];
+          const mergedPaymentStatus =
+            revData.data.milestone.paymentStatus && revData.data.milestone.paymentStatus !== 'NOT_READY'
+              ? revData.data.milestone.paymentStatus
+              : fallbackLocalReview.milestone.paymentStatus;
+          const mergedStatus =
+            revData.data.milestone.status !== 'DRAFT' && revData.data.milestone.status !== 'ACTIVE'
+              ? revData.data.milestone.status
+              : fallbackLocalReview.milestone.status;
+          resolvedReviewDetails = {
+            ...revData.data,
+            milestone: {
+              ...revData.data.milestone,
+              status: mergedStatus,
+              paymentStatus: mergedPaymentStatus,
+            },
+            stateMachineStatus:
+              revData.data.stateMachineStatus !== 'DRAFT' && revData.data.stateMachineStatus !== 'ACTIVE'
+                ? revData.data.stateMachineStatus
+                : fallbackLocalReview.stateMachineStatus,
+            latestSubmission: mergedSubmission,
+            latestEvaluation: mergedEvaluation,
+            policyCalculation:
+              mergedEvaluation?.policyCalculation ??
+              revData.data.policyCalculation ??
+              fallbackLocalReview.policyCalculation,
+            approvals: mergedApprovals,
+            allowedActions: mergedEvaluation
+              ? fallbackLocalReview.allowedActions
+              : revData.data.allowedActions,
+          };
+          setReviewDetails(resolvedReviewDetails);
+          setApprovedAmountCentsInput(
+            localMsState?.approval?.approvedAmountCents ??
+              resolvedReviewDetails.policyCalculation?.permittedAmountCents ??
+              resolvedReviewDetails.milestone.agreedAmountCents
           );
+        } else {
+          resolvedReviewDetails = fallbackLocalReview;
           setReviewDetails(resolvedReviewDetails);
           setApprovedAmountCentsInput(
             localMsState?.approval?.approvedAmountCents ??
@@ -1146,17 +1226,30 @@ function AppContent() {
         }
 
         const ppData = await safeFetchJson<{ transactions: PayPalTransactionRecord[] }>(ppRes);
-        if (ppData.ok && ppData.data) {
+        if (ppData.ok && ppData.data && ppData.data.transactions.length > 0) {
           setPaypalTransactions(ppData.data.transactions);
         } else {
           setPaypalTransactions(localMsState?.paypalTx ? [localMsState.paypalTx] : []);
         }
 
         const ledgerData = await safeFetchJson<{ rows: FinancialLedgerRow[] }>(ledgerRes);
+        const localLedgerRows = buildLedgerRowsFromContracts(mergedContracts);
         if (ledgerData.ok && ledgerData.data) {
-          setLedgerRows(ledgerData.data.rows);
+          const localByMsId = new Map(localLedgerRows.map((r) => [r.milestoneId, r]));
+          const backendRows = ledgerData.data.rows.map((row) => {
+            const localRow = localByMsId.get(row.milestoneId);
+            if (!localRow) return row;
+            const localHasProgress =
+              localRow.auditEventCount > 0 &&
+              (row.milestoneStatus === 'DRAFT' || row.milestoneStatus === 'ACTIVE');
+            return localHasProgress ? localRow : row;
+          });
+          const missingLocal = localLedgerRows.filter(
+            (lr) => !backendRows.some((br) => br.milestoneId === lr.milestoneId)
+          );
+          setLedgerRows([...missingLocal, ...backendRows]);
         } else {
-          setLedgerRows(buildLedgerRowsFromContracts(mergedContracts));
+          setLedgerRows(localLedgerRows);
         }
 
         const passData = await safeFetchJson<{ passport: EvidencePassport }>(passRes);
@@ -2489,27 +2582,18 @@ function AppContent() {
             !isSeedContractId(c.id) &&
             (c.clientId === currentUser.id || c.developerId === currentUser.id)
         )
-      : contracts.filter((c) => c.id === 'contract_seed_01');
+      : [
+          ...contracts.filter((c) => !isSeedContractId(c.id)),
+          ...contracts.filter((c) => c.id === 'contract_seed_01'),
+        ];
 
   const scopedContractIds = new Set(scopedContracts.map((c) => c.id));
   const scopedLedgerRows = ledgerRows.filter((row) => scopedContractIds.has(row.contractId));
 
-  // Enforce 1 unassigned project rule & redirect all "+ Create Project" / "+ New Project" actions to /marketplace
+  // Open the Create New Contract modal directly (with 1-click Auto-Fill Demo Contract support)
   const handleOpenCreateProject = useCallback(() => {
-    const hasUnassigned = scopedContracts.some(
-      (c) => c.developerId === 'unassigned_open_bidding'
-    );
-    if (hasUnassigned) {
-      setStatusBanner({
-        type: 'error',
-        message:
-          'You already have an unassigned project. Assign a developer or delete it before creating a second project.',
-      });
-      navigate('/dashboard');
-      return;
-    }
-    navigate('/marketplace');
-  }, [scopedContracts, navigate]);
+    setShowCreateProject(true);
+  }, []);
 
   const handleDeleteContract = useCallback(
     async (contractId: string) => {
@@ -2566,6 +2650,7 @@ function AppContent() {
   const renderActivePage = () => {
     switch (currentPath) {
       case '/dashboard':
+      case '/contracts':
         return (
           <DashboardPage
             currentUser={currentUser}
@@ -2590,6 +2675,7 @@ function AppContent() {
             onOpenWalkthrough={() => setShowWalkthrough(true)}
             onResetDemoContract={handleResetDemoContract}
             onSelectMilestone={(id) => setSelectedMilestoneId(id)}
+            onFreezeEscrowHold={handleFreezeEscrowHold}
           />
         );
 
@@ -2878,6 +2964,7 @@ function AppContent() {
         onStartTour={() => setShowWalkthrough(true)}
         onOpenSearch={() => setShowSearch(true)}
         onOpenCreateProject={handleOpenCreateProject}
+        onOpenPayoutSettings={handleOpenPayoutSettings}
         onSignOut={() => {
           savePersistedSession(null);
           setToken('');
@@ -2956,7 +3043,7 @@ function AppContent() {
                     type: 'success',
                     message: `✓ Contract "${newContract.title}" created & assigned! Active ID: ${newContract.id}`,
                   });
-                  navigate('/dashboard');
+                  navigate('/contracts');
                 } else {
                   await refreshAllData(token, selectedMilestoneId, selectedContractId);
                 }
@@ -2965,8 +3052,8 @@ function AppContent() {
           </Suspense>
         )}
 
-        {/* Post-Login Payout & Escrow Setup Popup Modal with "Skip for now →" */}
-        {showBankingModal && currentUser && !isDemoSandboxUser(currentUser) && (
+        {/* Explicit Payout & Escrow Settings Modal (Only opens when user clicks Payout Settings in header) */}
+        {showBankingModal && currentUser && (
           <div
             className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4"
             role="dialog"

@@ -14,12 +14,12 @@ import {
 const BUILTIN_DEVELOPERS = [
   {
     id: 'dev_01',
-    name: 'Marcus Chen',
-    title: 'Senior Systems & Security Engineer',
-    badge: 'SLSA Level 2 · 98 Proof Score',
-    avatar: 'MC',
-    skills: ['TypeScript', 'Node.js', 'SQLite', 'OAuth2'],
-    proofLink: 'https://github.com/marcus-chen-dev',
+    name: 'Mohamed-529',
+    title: 'Principal Full-Stack & Verification Architect',
+    badge: 'SLSA Level 2 · 99.1% Proof Score',
+    avatar: 'M5',
+    skills: ['TypeScript', 'React', 'Node.js', 'Cashfree PG'],
+    proofLink: 'https://github.com/Mohamed-529/Veridex',
   },
   {
     id: 'dev_tn_01',
@@ -133,8 +133,60 @@ export function CreateProjectModal({
   const [parseNotice, setParseNotice] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [demoAutoFilled, setDemoAutoFilled] = useState(false);
 
   if (!isOpen) return null;
+
+  const handleAutoFillDemoContract = () => {
+    const devTarget =
+      availableDevelopers.find((d) => d.name.includes('Mohamed') || d.id === 'dev_01') ??
+      availableDevelopers[0];
+    setSelectedDeveloperId(devTarget?.id ?? 'dev_01');
+    setDeliveryMode('EXISTING_CODEBASE');
+    setActiveTab('AI_QUICK_SPEC');
+    setPromptInput(
+      'Build Veridex Core Milestone with OAuth2 authentication, Tri-Agent GitHub AST verification, deterministic policy engine, and INR UPI escrow settlement.'
+    );
+    setTitle('Veridex Core Milestone — OAuth2 & Escrow Engine');
+    setDescription(
+      'Milestone-governed software delivery contract for OAuth2 authentication, Tri-Agent AI verification, and deterministic INR UPI escrow settlement.'
+    );
+    setMilestones([
+      {
+        sequenceOrder: 1,
+        title: 'Milestone 1: Veridex Core Engine & Escrow Settlement',
+        description:
+          'Implement multi-agent GitHub AST verification, deterministic policy cap calculation, and INR UPI escrow settlement ledger.',
+        agreedAmount: 2500,
+        deadlineIso: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString(),
+        acceptanceCriteria: [
+          {
+            id: 'ac_demo_01',
+            title: 'Tri-Agent GitHub PR & AST Verification',
+            description: 'Evidence, Risk, and Arbitrator agents verify repository source tree and commit SHA.',
+            requiredProofType: 'PULL_REQUEST',
+          },
+          {
+            id: 'ac_demo_02',
+            title: 'Automated Test Suite & Coverage Gate',
+            description: 'Automated test suite passing >=90% statement coverage with deterministic policy math.',
+            requiredProofType: 'CI_TESTS',
+          },
+          {
+            id: 'ac_demo_03',
+            title: 'Zero Critical/High Security Vulnerabilities',
+            description: 'Static and dependency security scan free of critical or high CVEs.',
+            requiredProofType: 'SECURITY_SCAN',
+          },
+        ],
+      },
+    ]);
+    setDemoAutoFilled(true);
+    setParseNotice({
+      type: 'success',
+      message: 'Auto-filled Veridex Core Milestone (₹2,500) assigned to Mohamed-529 with 3 acceptance criteria.',
+    });
+  };
 
   const totalBudgetDollars = milestones.reduce((sum, m) => sum + (Number(m.agreedAmount) || 0), 0);
   const totalBudgetCents = totalBudgetDollars * 100;
@@ -354,7 +406,7 @@ export function CreateProjectModal({
         await onSuccess(createdContract);
         setLoading(false);
         onClose();
-        navigate('/dashboard');
+        navigate('/contracts');
         return;
       }
     } catch {
@@ -365,7 +417,7 @@ export function CreateProjectModal({
     await onSuccess(localContractFallback);
     setLoading(false);
     onClose();
-    navigate('/dashboard');
+    navigate('/contracts');
   };
 
   const chosenDeveloperObj = availableDevelopers.find((d) => d.id === selectedDeveloperId) ?? null;
@@ -405,6 +457,74 @@ export function CreateProjectModal({
             ✕
           </button>
           </div>
+        </div>
+
+        {/* ============================================================== */}
+        {/* 1-CLICK DEMO AUTO-FILL BAR AT TOP OF MODAL                     */}
+        {/* ============================================================== */}
+        <div className="px-4 sm:px-6 pt-3 pb-1">
+          <div className="p-3.5 rounded-2xl bg-[#E8F3EE] border border-[#146C4E]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="space-y-0.5 min-w-0">
+              <div className="text-[10px] font-mono font-bold text-[#146C4E] uppercase tracking-wider">
+                1-Click Hackathon Demo Quick-Fill
+              </div>
+              <div className="text-xs text-[#132019] font-medium">
+                Populate contract title, developer (<code className="font-mono font-bold">Mohamed-529</code>), ₹2,500 milestone, and 3 acceptance criteria
+              </div>
+            </div>
+            <button
+              type="button"
+              data-testid="autofill-demo-contract-btn"
+              onClick={handleAutoFillDemoContract}
+              className="w-full sm:w-auto px-4 py-2.5 min-h-[40px] rounded-xl bg-[#146C4E] hover:bg-[#0F5A40] text-white text-xs font-bold shadow-xs transition cursor-pointer shrink-0"
+            >
+              ⚡ Auto-Fill Demo Contract (Veridex Core Milestone — ₹2,500)
+            </button>
+          </div>
+
+          {demoAutoFilled && (
+            <div className="mt-3 p-4 rounded-2xl bg-white border-2 border-[#146C4E] space-y-3 shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span className="px-2 py-0.5 rounded bg-[#E8F3EE] text-[#146C4E] text-[10px] font-mono font-bold">
+                    READY TO ASSIGN &middot; MOHAMED-529
+                  </span>
+                  <h3 className="text-sm font-bold text-[#132019] mt-1">{title}</h3>
+                </div>
+                <div className="text-right font-mono">
+                  <div className="text-[10px] text-[#526058]">Milestone Budget</div>
+                  <div className="text-base font-bold text-[#146C4E]">₹2,500.00</div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px] font-mono">
+                <div className="p-2.5 rounded-xl bg-[#F7F5EE] border border-[#E6E2D6]">
+                  <span className="text-[#526058] block text-[10px]">DEVELOPER</span>
+                  <strong className="text-[#132019]">Mohamed-529</strong>
+                </div>
+                <div className="p-2.5 rounded-xl bg-[#F7F5EE] border border-[#E6E2D6]">
+                  <span className="text-[#526058] block text-[10px]">TARGET REPO</span>
+                  <strong className="text-[#132019] truncate block">Mohamed-529/Veridex</strong>
+                </div>
+                <div className="p-2.5 rounded-xl bg-[#F7F5EE] border border-[#E6E2D6]">
+                  <span className="text-[#526058] block text-[10px]">ACCEPTANCE GATES</span>
+                  <strong className="text-[#146C4E]">3/3 (PR · CI · Security)</strong>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                data-testid="create-and-assign-contract-btn"
+                disabled={loading}
+                onClick={() => void handleFinalLockContract()}
+                className="w-full py-3 min-h-[44px] rounded-xl bg-[#146C4E] hover:bg-[#0F5A40] text-white text-xs sm:text-sm font-bold shadow-sm transition cursor-pointer"
+              >
+                {loading
+                  ? 'Creating & Assigning Contract...'
+                  : '✓ Create & Assign Contract (₹2,500 → Mohamed-529) →'}
+              </button>
+            </div>
+          )}
         </div>
 
         {/* ============================================================== */}
