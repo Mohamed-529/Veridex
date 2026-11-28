@@ -783,13 +783,10 @@ export function FullScreenLoginPage({
           <button
             type="button"
             onClick={() => onBackToHome?.()}
-            className="flex items-center gap-2.5 cursor-pointer group"
+            className="flex items-center cursor-pointer group"
             title="Back to Veridex Home"
           >
-            <VeridexLogo size="md" theme="dark" showWordmark={false} className="group-hover:opacity-90 transition-opacity" />
-            <span className="font-editorial text-2xl font-medium tracking-tight text-white">
-              Veridex: Contracts &amp; Escrow
-            </span>
+            <VeridexLogo size="md" theme="dark" showWordmark className="group-hover:opacity-90 transition-opacity" />
           </button>
 
           <div className="space-y-3 pt-2">
@@ -1034,13 +1031,10 @@ export function FullScreenLoginPage({
           <button
             type="button"
             onClick={() => onBackToHome?.()}
-            className="lg:hidden flex items-center gap-2 cursor-pointer shrink-0"
+            className="lg:hidden flex items-center cursor-pointer shrink-0"
             title="Back to Veridex Home"
           >
-            <VeridexLogo size="sm" theme="light" showWordmark={false} />
-            <span className="font-editorial text-lg font-medium text-[#132019]">
-              Veridex: Contracts &amp; Escrow
-            </span>
+            <VeridexLogo size="sm" theme="light" showWordmark />
           </button>
 
           {authMode === 'CREATE_ACCOUNT' ? (
@@ -1070,32 +1064,6 @@ export function FullScreenLoginPage({
 
         {/* Main Centered Form */}
         <div className="w-full max-w-[460px] mx-auto my-5 sm:my-7 space-y-5">
-          {/* Signature Deep Forest Emerald Vault Summary Card */}
-          <div className="veridex-vault-hero px-5 py-4 text-white">
-            <div className="relative z-10 flex items-center justify-between gap-2">
-              <span className="text-xs sm:text-sm font-medium text-white/95">
-                Vault Summary
-              </span>
-              <div className="flex items-center gap-1.5">
-                <VeridexLogo size="sm" theme="dark" showWordmark={false} />
-                <span className="text-xs sm:text-sm font-semibold text-white">
-                  Veridex
-                </span>
-              </div>
-            </div>
-            <div className="relative z-10 mt-1.5 flex items-baseline gap-2">
-              <span className="text-2xl sm:text-3xl font-semibold tracking-tight text-white tabular-nums">
-                ₹8,500
-              </span>
-              <span className="text-sm sm:text-base font-normal text-white/80">
-                Locked
-              </span>
-            </div>
-            <div className="relative z-10 mt-1.5 text-xs text-white/85 break-all sm:truncate">
-              UPI ID: <span className="text-white/95">yusuff.a968-1@okhdfcbank</span>
-            </div>
-          </div>
-
           <div className="veridex-editorial-card p-5 sm:p-6 space-y-5">
           <div>
             <h2 className="font-editorial text-2xl sm:text-[26px] font-medium tracking-tight text-[#132019]">

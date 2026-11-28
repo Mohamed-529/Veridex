@@ -3,12 +3,8 @@ import { useNavigate } from '../../router/Router.tsx';
 import type { Contract, User } from '../../types/domain.ts';
 import { GlowRingButton } from '../ui/GlowRingButton.tsx';
 import { ClientStepPath } from './ClientStepPath.tsx';
-import {
-  DEFAULT_DEVELOPER_AVATARS,
-  getInitials,
-} from '../../utils/developerProfiles.ts';
+import { getInitials } from '../../utils/developerProfiles.ts';
 import { getContractPartyNames, getContractSupportWarrantyStatus } from '../../utils/localWorkflowStore.ts';
-import { VERIDEX_ESCROW_VAULT_UPI } from '../../utils/escrowVault.ts';
 
 interface ClientWelcomeHomeProps {
   currentUser: User | null;
@@ -21,13 +17,6 @@ function formatMoney(cents: number): string {
   return `₹${Math.round((cents || 0) / 100).toLocaleString('en-IN')}`;
 }
 
-function formatMoneyDecimal(cents: number): string {
-  return `₹${((cents || 0) / 100).toLocaleString('en-IN', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
-}
-
 export function ClientWelcomeHome({
   currentUser,
   contracts,
@@ -35,7 +24,7 @@ export function ClientWelcomeHome({
   onOpenCreateProject,
 }: ClientWelcomeHomeProps) {
   const navigate = useNavigate();
-  const _firstName = (currentUser?.name ?? 'Elena Vance').split(' ')[0];
+  const firstName = (currentUser?.name ?? 'Elena Vance').split(' ')[0];
 
   const activeContract =
     contracts.find((c) => c.id === selectedContractId) ?? contracts[0] ?? null;
@@ -44,139 +33,52 @@ export function ClientWelcomeHome({
   const assignedDevName = partyNames?.developerName || 'Assigned Developer';
   const assignedDevInitials = getInitials(assignedDevName);
 
-  const projectTitle =
-    activeContract?.title || 'Core Payment Gateway & OAuth2 Microservice Contract';
-  const totalBudget = activeContract?.totalBudgetCents ?? 250000;
-  const firstMsAmount =
-    activeContract?.milestones?.[0]?.agreedAmountCents ?? totalBudget ?? 250000;
-  const permittedAmount = activeContract ? firstMsAmount : 227500;
+  const projectTitle = activeContract?.title ?? '';
+  const totalBudget = activeContract?.totalBudgetCents ?? 0;
   const isUnassigned = activeContract?.developerId === 'unassigned_open_bidding';
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 sm:py-4 space-y-6 font-sans">
-      {/* 1. SIGNATURE 2-COLUMN PRIVATE-WEALTH CONTRACT & ESCROW SPLIT (Matches image_06a832f0.png) */}
-      <section className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
-        {/* LEFT CARD: Core Payment Gateway & OAuth2 Microservice Contract */}
-        <div className="p-5 sm:p-6 rounded-2xl veridex-editorial-card flex flex-col justify-between gap-5">
-          <div className="space-y-3">
-            <div className="flex items-start justify-between gap-3">
-              <h1 className="font-editorial text-xl sm:text-2xl font-medium text-[#132019] leading-snug">
-                {projectTitle}
-              </h1>
-              <span className="px-3 py-1 rounded-full bg-[#DCFCE7] text-[#146C4E] text-xs font-semibold shrink-0">
-                {activeContract ? (isUnassigned ? 'Awaiting Dev' : 'Active') : 'Active'}
-              </span>
-            </div>
-
-            <ul className="space-y-1.5 text-xs sm:text-sm text-[#132019] pt-1">
-              <li className="flex items-center gap-2">
-                <span className="text-[#146C4E] font-bold">&bull;</span>
-                <button
-                  type="button"
-                  onClick={() => navigate('/intelligence')}
-                  className="hover:text-[#146C4E] underline-offset-4 hover:underline cursor-pointer font-medium"
-                >
-                  Audit Log
-                </button>
-              </li>
-              <li className="flex items-center gap-2">
-                <span className="text-[#146C4E] font-bold">&bull;</span>
-                <button
-                  type="button"
-                  onClick={() => navigate('/trust')}
-                  className="hover:text-[#146C4E] underline-offset-4 hover:underline cursor-pointer font-medium"
-                >
-                  Contract PDF
-                </button>
-              </li>
-            </ul>
-          </div>
-
-          <div className="pt-4 border-t border-[#E6E2D6] flex items-center justify-between gap-3">
-            <div className="text-xl sm:text-2xl font-semibold text-[#132019] tabular-nums">
-              {formatMoneyDecimal(permittedAmount)}
-            </div>
-
-            <div className="flex -space-x-2 overflow-hidden">
-              <img
-                src={DEFAULT_DEVELOPER_AVATARS['dev_03']}
-                alt="Developer"
-                referrerPolicy="no-referrer"
-                className="inline-block h-8 w-8 rounded-full ring-2 ring-white object-cover"
-              />
-              <img
-                src={DEFAULT_DEVELOPER_AVATARS['client_01']}
-                alt="Client"
-                referrerPolicy="no-referrer"
-                className="inline-block h-8 w-8 rounded-full ring-2 ring-white object-cover"
-              />
-            </div>
-          </div>
+      {/* 1. CLEAN WELCOME HEADER */}
+      <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#E6E2D6] pb-4">
+        <div className="space-y-1">
+          <h1 className="font-editorial text-2xl sm:text-3xl font-medium text-[#132019] tracking-tight">
+            Welcome back, {firstName}
+          </h1>
+          <p className="text-sm text-[#3D4D44]">
+            Manage software milestone contracts, verify GitHub code deliverables, and approve settlement releases.
+          </p>
         </div>
 
-        {/* RIGHT CARD: Escrow & Payouts */}
-        <div className="p-5 sm:p-6 rounded-2xl veridex-editorial-card flex flex-col justify-between gap-5">
-          <div className="space-y-4">
-            <h2 className="font-editorial text-xl sm:text-2xl font-medium text-[#132019]">
-              Escrow &amp; Payouts
-            </h2>
-
-            <div className="space-y-2.5 text-xs sm:text-sm">
-              <div className="flex items-center justify-between gap-2 text-[#3D4D44]">
-                <span>Escrow Details</span>
-                <span className="font-semibold text-[#132019] tabular-nums">
-                  {formatMoneyDecimal(firstMsAmount)}
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#E6E2D6]">
-                <span className="text-base sm:text-lg font-semibold text-[#132019] tabular-nums">
-                  {formatMoneyDecimal(permittedAmount)}
-                </span>
-                <span className="font-mono text-xs text-[#3D4D44] truncate max-w-[190px]">
-                  {VERIDEX_ESCROW_VAULT_UPI}
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between gap-2 pt-1 text-[#3D4D44]">
-                <span>Freeze Request</span>
-                <span className="font-semibold text-[#132019]">Veridex Vault</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pt-2">
-            <button
-              type="button"
-              onClick={() => navigate(activeContract ? '/reviews' : '/marketplace')}
-              className="flex-1 py-3 px-4 min-h-[44px] rounded-xl bg-[#146C4E] hover:bg-[#0F5A40] text-white text-xs sm:text-sm font-semibold text-center shadow-xs transition-colors cursor-pointer"
-            >
-              {activeContract
-                ? `Freeze ${formatMoneyDecimal(firstMsAmount)} into Veridex Vault`
-                : 'Freeze ₹2,500.00 into Veridex Vault'}
-            </button>
-            <GlowRingButton
-              type="button"
-              variant="emerald"
-              onClick={onOpenCreateProject}
-            >
-              <span>+ Start a New Project</span>
-            </GlowRingButton>
-          </div>
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => navigate('/marketplace')}
+            className="px-4 py-2.5 min-h-[42px] rounded-xl bg-white hover:bg-[#FAF8F2] border border-[#E6E2D6] text-xs font-semibold text-[#132019] transition-colors cursor-pointer"
+          >
+            Developer Directory
+          </button>
+          <GlowRingButton
+            type="button"
+            variant="emerald"
+            onClick={onOpenCreateProject}
+          >
+            <span>+ Start a New Project</span>
+          </GlowRingButton>
         </div>
       </section>
 
       {/* 2. ACTIVE PROJECT TRACKER OR CLEAN EMPTY STATE (ZERO FAKE SAMPLE DATA FOR NEW CLIENTS) */}
       {!activeContract ? (
-        <section className="rounded-2xl bg-white border border-[#171717]/[0.08] p-8 sm:p-10 text-center space-y-4 shadow-[0_1px_2px_rgba(0,0,0,0.05)]">
-          <div className="w-12 h-12 rounded-[10px] bg-[#f4f4f5] border border-[#171717]/[0.08] text-[#171717] flex items-center justify-center mx-auto">
+        <section className="rounded-2xl veridex-editorial-card p-8 sm:p-10 text-center space-y-4">
+          <div className="w-12 h-12 rounded-[10px] bg-[#F7F5EE] border border-[#E6E2D6] text-[#146C4E] flex items-center justify-center mx-auto">
             <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
               <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
             </svg>
           </div>
           <div className="space-y-1.5 max-w-md mx-auto">
-            <h2 className="text-xl font-medium text-[#171717]">No active projects yet</h2>
-            <p className="text-sm text-[#525252] leading-relaxed">
+            <h2 className="font-editorial text-xl font-medium text-[#132019]">No active projects yet</h2>
+            <p className="text-sm text-[#3D4D44] leading-relaxed">
               Explore developer portfolios in full screen to review past engineering work, or scope your first milestone-governed contract.
             </p>
           </div>
@@ -184,14 +86,14 @@ export function ClientWelcomeHome({
             <button
               type="button"
               onClick={() => navigate('/marketplace')}
-              className="w-full sm:w-auto px-5 py-2.5 min-h-[42px] rounded-[10px] bg-[#171717] hover:bg-[#262626] text-white text-sm font-medium transition-colors cursor-pointer"
+              className="w-full sm:w-auto px-5 py-2.5 min-h-[42px] rounded-[10px] bg-[#146C4E] hover:bg-[#0F5A40] text-white text-sm font-semibold transition-colors cursor-pointer"
             >
               Browse Developers &amp; Portfolios &rarr;
             </button>
             <button
               type="button"
               onClick={onOpenCreateProject}
-              className="w-full sm:w-auto px-5 py-2.5 min-h-[42px] rounded-[10px] bg-[#f4f4f5] hover:bg-[#e4e4e7] border border-[#171717]/[0.08] text-[#171717] text-sm font-medium transition-colors cursor-pointer"
+              className="w-full sm:w-auto px-5 py-2.5 min-h-[42px] rounded-[10px] bg-[#F7F5EE] hover:bg-[#EFECE2] border border-[#E6E2D6] text-[#132019] text-sm font-medium transition-colors cursor-pointer"
             >
               + Create First Project
             </button>

@@ -821,22 +821,22 @@ export function ReviewsPage({
                   </span>
                 </div>
 
-                {/* PRE-WORK ESCROW FREEZE BANNER (Step 1 — Client freezes ₹ into Fixed Veridex Vault BEFORE Developer submits code) */}
+                {/* PRE-WORK SANDBOX FUNDING BANNER (Step 1 — Client funds Milestone via Cashfree Sandbox Checkout BEFORE Developer submits code) */}
                 {!isAuthorized && !isCaptured ? (
                   !isDeveloper ? (
                     <div className="p-4 sm:p-5 rounded-2xl bg-[#fffbeb] border-2 border-[#f59e0b] space-y-3">
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div className="space-y-1 min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="px-2 py-0.5 rounded bg-[#0f172a] text-white text-[10px] font-mono font-bold">
-                              STEP 1 · FREEZE INTO VERIDEX ESCROW VAULT
+                            <span className="px-2 py-0.5 rounded bg-[#132019] text-white text-[10px] font-mono font-bold">
+                              STEP 1 &middot; CASHFREE SANDBOX MILESTONE FUNDING
                             </span>
                             <span className="text-xs font-mono font-semibold text-[#92400e] break-all">
                               🔒 {VERIDEX_ESCROW_VAULT_UPI} ({VERIDEX_ESCROW_VAULT_NAME})
                             </span>
                           </div>
-                          <div className="text-sm font-bold text-[#0F172A]">
-                            Freeze {formatUsdCents(reviewDetails?.milestone.agreedAmountCents ?? activeContract?.totalBudgetCents ?? 100)} into Veridex Escrow Vault
+                          <div className="text-sm font-bold text-[#132019]">
+                            Fund {formatUsdCents(reviewDetails?.milestone.agreedAmountCents ?? activeContract?.totalBudgetCents ?? 100)} in Cashfree Sandbox Checkout
                           </div>
                         </div>
                       </div>
@@ -854,11 +854,11 @@ export function ReviewsPage({
                                 100,
                             })
                           }
-                          className="w-full sm:w-auto px-5 py-2.5 min-h-[44px] rounded-full bg-[#059669] hover:bg-[#047857] disabled:opacity-50 text-white text-xs font-bold shadow-sm transition text-center cursor-pointer"
+                          className="w-full sm:w-auto px-5 py-2.5 min-h-[44px] rounded-full bg-[#146C4E] hover:bg-[#0F5A40] disabled:opacity-50 text-white text-xs font-bold shadow-sm transition text-center cursor-pointer"
                         >
                           {loading
-                            ? 'Freezing Escrow...'
-                            : `🔒 Freeze ${formatUsdCents(reviewDetails?.milestone.agreedAmountCents ?? activeContract?.totalBudgetCents ?? 100)} into Veridex Vault (UPI QR)`}
+                            ? 'Processing Sandbox Funding...'
+                            : `🔒 Fund ${formatUsdCents(reviewDetails?.milestone.agreedAmountCents ?? activeContract?.totalBudgetCents ?? 100)} via Cashfree Sandbox Checkout`}
                         </button>
                         <button
                           type="button"
@@ -868,32 +868,31 @@ export function ReviewsPage({
                             setApprovedAmountCentsInput(100);
                             setVaultModal({ mode: 'HOLD', amountCents: 100 });
                           }}
-                          className="w-full sm:w-auto px-4 py-2.5 min-h-[44px] rounded-full bg-white hover:bg-[#f8fafc] border border-[#059669]/40 text-[#059669] text-xs font-semibold transition text-center cursor-pointer"
+                          className="w-full sm:w-auto px-4 py-2.5 min-h-[44px] rounded-full bg-white hover:bg-[#F7F5EE] border border-[#146C4E]/40 text-[#146C4E] text-xs font-semibold transition text-center cursor-pointer"
                         >
-                          ⚡ Freeze ₹1.00 Live Vault Hold
+                          ⚡ Fund ₹1.00 Sandbox Test Hold
                         </button>
                       </div>
                     </div>
                   ) : (
                     <div className="p-3.5 rounded-2xl bg-[#fffbeb] border border-amber-200 text-amber-900 text-xs flex flex-wrap items-center justify-between gap-2">
                       <span>
-                        <strong>Escrow Vault Hold Pending:</strong> {realClientName} must freeze the Milestone ₹ amount into{' '}
-                        <code className="font-mono font-semibold">{VERIDEX_ESCROW_VAULT_UPI}</code> ({VERIDEX_ESCROW_VAULT_NAME}) with a verified 12-digit Hold UTR before code delivery settlement is unlocked.
+                        <strong>Sandbox Funding Pending:</strong> {realClientName} must fund the Milestone ₹ amount via Cashfree Sandbox Checkout (<code className="font-mono font-semibold">{VERIDEX_ESCROW_VAULT_UPI}</code>) before code delivery settlement is unlocked.
                       </span>
                       <span className="px-2.5 py-0.5 rounded-full bg-white border border-amber-300 font-mono text-[10px] font-bold">
-                        AWAITING VAULT HOLD
+                        AWAITING SANDBOX FUNDING
                       </span>
                     </div>
                   )
                 ) : (
-                  <div className="p-3.5 rounded-2xl bg-[#edf6f0] border border-[#a8d8b9] text-[#116329] text-xs flex flex-wrap items-center justify-between gap-2">
+                  <div className="p-3.5 rounded-2xl bg-[#E8F3EE] border border-[#146C4E]/30 text-[#146C4E] text-xs flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="w-2 h-2 rounded-full bg-[#059669] shrink-0" />
+                      <span className="w-2 h-2 rounded-full bg-[#146C4E] shrink-0" />
                       <span className="break-words">
                         <strong>
                           {isCaptured
-                            ? 'SETTLED · Released from Veridex Vault:'
-                            : 'ESCROW FROZEN (HELD IN VERIDEX VAULT):'}
+                            ? 'SETTLED TO DEVELOPER (SANDBOX):'
+                            : 'FUNDED IN CASHFREE SANDBOX:'}
                         </strong>{' '}
                         {formatUsdCents(
                           latestTx?.authorizedAmountCents ??
@@ -901,19 +900,19 @@ export function ReviewsPage({
                             activeContract?.totalBudgetCents ??
                             0
                         )}{' '}
-                        in <code className="font-mono font-semibold">{VERIDEX_ESCROW_VAULT_UPI}</code>
-                        {verifiedHoldUtr ? ` · Hold UTR: ${verifiedHoldUtr}` : ''}
+                        &middot; <code className="font-mono font-semibold">{VERIDEX_ESCROW_VAULT_UPI}</code>
+                        {verifiedHoldUtr ? ` · Payment ID: cf_pay_${verifiedHoldUtr}` : ''}
                         {developerUpiId ? ` · Dev UPI: ${developerUpiId}` : ''}.
                       </span>
                     </div>
-                    <span className="px-2.5 py-0.5 rounded-full bg-white border border-[#a8d8b9] font-mono text-[10px] font-bold shrink-0">
+                    <span className="px-2.5 py-0.5 rounded-full bg-white border border-[#146C4E]/30 font-mono text-[10px] font-bold shrink-0">
                       {isCaptured
                         ? verifiedReleaseUtr
-                          ? `SETTLED · UTR ${verifiedReleaseUtr}`
+                          ? `SETTLED · cf_settle_${verifiedReleaseUtr}`
                           : 'SETTLED'
                         : verifiedHoldUtr
-                        ? `HOLD UTR ${verifiedHoldUtr}`
-                        : 'ESCROW FROZEN'}
+                        ? `FUNDED · cf_pay_${verifiedHoldUtr}`
+                        : 'FUNDED IN SANDBOX'}
                     </span>
                   </div>
                 )}
@@ -2210,129 +2209,37 @@ export function ReviewsPage({
               <div className="space-y-5 animate-fadeIn">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[rgba(11,31,23,0.08)] pb-4">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="w-8 h-8 rounded-2xl bg-[#e9efe6] text-[#2f7a50] flex items-center justify-center text-sm font-bold shrink-0">
+                    <span className="w-8 h-8 rounded-2xl bg-[#E8F3EE] text-[#146C4E] flex items-center justify-center text-sm font-bold shrink-0">
                       4
                     </span>
                     <div className="min-w-0">
-                      <h2 className="text-base font-semibold text-[#0b1f17]">
+                      <h2 className="text-base font-semibold text-[#132019]">
                         {isDeveloper
-                          ? 'Stage 4 · Escrow Protection & Bank Disbursement'
-                          : 'Stage 4 · Virtual Escrow Hold & Settlement Vault'}
+                          ? 'Stage 4 · Cashfree Sandbox Settlement & Developer Payout'
+                          : 'Stage 4 · Cashfree Sandbox Payment & 6-Stage Settlement Ledger'}
                       </h2>
-                      <p className="text-[11px] text-[#6b7f75]">
+                      <p className="text-[11px] text-[#526058]">
                         {isDeveloper
-                          ? '29-day pre-authorized funds guaranteed in PayPal sandbox escrow awaiting disbursement.'
-                          : 'Non-custodial 29-day authorization hold and programmatic release via PayPal Orders API v2.'}
+                          ? 'Pre-funded in Cashfree Sandbox awaiting Stage 3 Client Sign-Off and deterministic settlement release.'
+                          : 'Tracks Client → Cashfree Sandbox Payment → Veridex Funding Status → Client Approval → Sandbox Settlement Workflow → Developer Payment Status.'}
                       </p>
                     </div>
                   </div>
-                  <span className="px-2.5 py-0.5 rounded-full text-[10px] bg-[#e9efe6] text-[#2f7a50] border border-[rgba(47,122,80,0.2)] font-mono font-medium shrink-0">
-                    ORDERS V2
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] bg-[#E8F3EE] text-[#146C4E] border border-[#146C4E]/25 font-mono font-bold shrink-0">
+                    CASHFREE PG SANDBOX
                   </span>
                 </div>
 
-                {/* Compact 1-Line Escrow Gateway Header Bar + Config Toggle */}
-                <div className="p-3.5 rounded-2xl bg-[#f6f5f0] border border-[rgba(11,31,23,0.1)] space-y-3 text-xs">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="px-2.5 py-0.5 rounded-full bg-[#0b1f17] text-[#c8f542] font-mono text-[10px] font-bold">
-                        VAULT GATEWAY
-                      </span>
-                      <span className="font-bold text-[#0b1f17]">
-                        NPCI UPI &amp; Orders v2 Non-Custodial Vault
-                      </span>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      {!isDeveloper && !isCaptured && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setApprovedAmountCentsInput(100);
-                            const next = saveEscrowGatewayConfig({
-                              currency: 'INR',
-                              gatewayProvider: 'RAZORPAY_INR',
-                              enableOneRupeeTestMode: true,
-                            });
-                            setGatewayConfig(next);
-                          }}
-                          className="px-3 py-1.5 rounded-full bg-[#059669] hover:bg-[#047857] text-white text-[11px] font-bold transition cursor-pointer"
-                        >
-                          ⚡ ₹1.00 Live Hold
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setShowGatewaySettings((prev) => !prev)}
-                        className="px-3 py-1.5 rounded-full bg-white hover:bg-[#e9efe6] border border-[rgba(11,31,23,0.15)] text-[#0b1f17] text-[11px] font-semibold cursor-pointer"
-                      >
-                        ⚙️ Gateway Config
-                      </button>
-                    </div>
-                  </div>
-
-                  {showGatewaySettings && (
-                    <div className="p-3.5 rounded-xl bg-white border border-[rgba(11,31,23,0.1)] grid grid-cols-1 sm:grid-cols-3 gap-3 text-[11px]">
-                      <div>
-                        <label className="font-semibold text-[#0b1f17] block mb-1">
-                          FastAPI Escrow Server URL
-                        </label>
-                        <input
-                          type="text"
-                          value={gatewayConfig.fastApiUrl}
-                          onChange={(e) => {
-                            const next = saveEscrowGatewayConfig({ fastApiUrl: e.target.value });
-                            setGatewayConfig(next);
-                          }}
-                          placeholder="http://127.0.0.1:8000"
-                          className="w-full px-3 py-1.5 rounded-lg bg-[#f6f5f0] border border-gray-300 font-mono text-[#0b1f17]"
-                        />
-                      </div>
-                      <div>
-                        <label className="font-semibold text-[#0b1f17] block mb-1">
-                          Currency &amp; Hold Mode
-                        </label>
-                        <select
-                          value={gatewayConfig.currency}
-                          onChange={(e) => {
-                            const curr = e.target.value as 'INR' | 'USD';
-                            const next = saveEscrowGatewayConfig({
-                              currency: curr,
-                              gatewayProvider: curr === 'INR' ? 'RAZORPAY_INR' : 'PAYPAL_USD',
-                            });
-                            setGatewayConfig(next);
-                          }}
-                          className="w-full px-3 py-1.5 rounded-lg bg-[#f6f5f0] border border-gray-300 font-semibold text-[#0b1f17]"
-                        >
-                          <option value="INR">INR (₹) — payment_capture: 0 (₹1 Hold)</option>
-                          <option value="USD">USD ($) — PayPal Orders v2 AUTHORIZE</option>
-                        </select>
-                      </div>
-                      <div>
-                        <label className="font-semibold text-[#0b1f17] block mb-1">
-                          Razorpay Key ID (Optional Checkout Popup)
-                        </label>
-                        <input
-                          type="text"
-                          value={gatewayConfig.razorpayKeyId}
-                          onChange={(e) => {
-                            const next = saveEscrowGatewayConfig({ razorpayKeyId: e.target.value.trim() });
-                            setGatewayConfig(next);
-                          }}
-                          placeholder="rzp_test_... or rzp_live_..."
-                          className="w-full px-3 py-1.5 rounded-lg bg-[#f6f5f0] border border-gray-300 font-mono text-[#0b1f17]"
-                        />
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Fixed Veridex Escrow Vault Card (Unslop dark graphite #0f0f10 moment card) */}
-                <div className="p-4 sm:p-6 rounded-2xl bg-[#0f0f10] text-[#ededed] border border-white/[0.08] space-y-4 shadow-[0_8px_24px_rgba(0,0,0,0.06)]">
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
+                {/* 6-Stage Cashfree Sandbox Payment & Settlement Ledger Card */}
+                <div
+                  data-testid="payment-exchange-ledger"
+                  className="p-4 sm:p-6 rounded-2xl bg-[#0F2F24] text-white border border-white/12 space-y-4 shadow-[0_8px_24px_rgba(15,47,36,0.12)]"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="w-2 h-2 rounded-full bg-[#4cc38a] shrink-0" />
-                      <span className="text-xs font-mono text-[#ededed] font-medium truncate">
-                        Bilateral UPI / IMPS Bank Payment Exchange Ledger
+                      <span className="w-2 h-2 rounded-full bg-[#34D399] shrink-0" />
+                      <span className="text-xs font-mono text-white font-semibold truncate">
+                        6-Stage Cashfree Sandbox Payment &amp; Settlement Ledger
                       </span>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
@@ -2340,77 +2247,147 @@ export function ReviewsPage({
                         type="button"
                         data-testid="stage4-blur-video-toggle"
                         onClick={() => setPrivacyBlur((prev) => !prev)}
-                        className="px-2.5 py-1 rounded-[6px] bg-[#232325] hover:bg-[#2e2e32] border border-white/[0.12] text-[11px] font-mono text-[#ededed] transition cursor-pointer"
+                        className="px-2.5 py-1 rounded-[6px] bg-white/10 hover:bg-white/15 border border-white/15 text-[11px] font-mono text-white transition cursor-pointer"
                       >
                         {privacyBlur ? '👁️ Show Bank Details' : '🔒 Blur Bank Details (Video Mode)'}
                       </button>
                       <span
-                        className={`px-2.5 py-0.5 rounded-[6px] text-xs font-mono font-medium shrink-0 ${
+                        className={`px-2.5 py-0.5 rounded-[6px] text-xs font-mono font-semibold shrink-0 ${
                           isCaptured
-                            ? 'bg-[#4cc38a]/20 text-[#4cc38a] border border-[#4cc38a]/30'
+                            ? 'bg-[#34D399]/20 text-[#6EE7B7] border border-[#34D399]/35'
                             : isAuthorized
-                            ? 'bg-amber-400 text-[#171717]'
-                            : 'bg-[#232325] text-[#a1a1a6] border border-white/[0.08]'
+                            ? 'bg-amber-400 text-[#132019]'
+                            : 'bg-white/10 text-white/80 border border-white/15'
                         }`}
                       >
                         {isCaptured
-                          ? '✓ PAYMENT EXCHANGED & CREDITED'
+                          ? '✓ SETTLED TO DEVELOPER (SANDBOX)'
                           : isAuthorized
-                          ? 'ESCROW FROZEN (HELD IN VERIDEX VAULT)'
-                          : latestTx?.status ?? reviewDetails?.milestone.paymentStatus ?? 'NOT_READY'}
+                          ? 'FUNDED IN CASHFREE SANDBOX'
+                          : latestTx?.status ?? reviewDetails?.milestone.paymentStatus ?? 'AWAITING FUNDING'}
                       </span>
                     </div>
                   </div>
 
-                  {/* 3-Party Bilateral Exchange Cards */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 font-mono text-xs" data-testid="bilateral-exchange-ledger">
-                    <div className="bg-[#19191b] p-3.5 rounded-[10px] border border-white/[0.08] space-y-1">
+                  {/* 6-Stage Pipeline Grid */}
+                  <div
+                    className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 font-mono text-xs"
+                    data-testid="bilateral-exchange-ledger"
+                  >
+                    {/* Stage 1: Client */}
+                    <div className="bg-black/25 p-3.5 rounded-[10px] border border-white/10 space-y-1 min-w-0">
                       <div className="flex items-center justify-between gap-1">
-                        <span className="text-[#85858b] text-[10px]">1. PAYER CLIENT DEBIT</span>
-                        <span className="text-amber-400 font-bold text-[11px]">
+                        <span className="text-white/65 text-[10px]">1. CLIENT</span>
+                        <span className="text-amber-300 font-bold text-[11px]">
                           -{formatUsdCents(policy?.permittedAmountCents ?? reviewDetails?.milestone.agreedAmountCents ?? 100)}
                         </span>
                       </div>
-                      <div className="font-bold text-[#ededed] truncate">{realClientName}</div>
-                      <div className={`text-[11px] text-[#a1a1a6] break-all ${privacyBlur ? 'blur-[4px] select-none' : ''}`}>
+                      <div className="font-bold text-white truncate">{realClientName}</div>
+                      <div className={`text-[11px] text-white/80 break-all sm:truncate ${privacyBlur ? 'blur-[4px] select-none' : ''}`}>
                         {clientUpiId}
                       </div>
-                      <div className={`text-[10px] text-[#85858b] break-all ${privacyBlur ? 'blur-[4px] select-none' : ''}`}>
+                      <div className={`text-[10px] text-white/60 break-all sm:truncate ${privacyBlur ? 'blur-[4px] select-none' : ''}`}>
                         Acct {clientBankAccount} &middot; {clientIfsc}
                       </div>
                     </div>
 
-                    <div className="bg-[#19191b] p-3.5 rounded-[10px] border border-white/[0.08] space-y-1">
+                    {/* Stage 2: Cashfree Sandbox Payment */}
+                    <div className="bg-black/25 p-3.5 rounded-[10px] border border-white/10 space-y-1 min-w-0">
                       <div className="flex items-center justify-between gap-1">
-                        <span className="text-[#85858b] text-[10px]">2. ESCROW CLEARING BRIDGE</span>
-                        <span className="text-[#4cc38a] font-bold text-[10px]">NPCI UPI</span>
+                        <span className="text-white/65 text-[10px]">2. CASHFREE SANDBOX PAYMENT</span>
+                        <span className="text-[#6EE7B7] font-bold text-[10px]">TEST PG</span>
                       </div>
-                      <div className="font-bold text-[#4cc38a] truncate">{VERIDEX_ESCROW_VAULT_NAME}</div>
-                      <div className={`text-[11px] text-[#ededed] break-all ${privacyBlur ? 'blur-[4px] select-none' : ''}`}>
-                        {VERIDEX_ESCROW_VAULT_UPI}
+                      <div className="font-bold text-white break-all sm:truncate">
+                        Order: {latestTx?.paypalOrderId ?? 'CF_ORDER_SANDBOX'}
                       </div>
-                      <div className="text-[10px] text-[#85858b] truncate">
-                        Hold UTR: {verifiedHoldUtr ?? latestTx?.paypalAuthorizationId ?? '—'} &middot; Rel UTR:{' '}
-                        {verifiedReleaseUtr ?? latestTx?.paypalCaptureId ?? (isCaptured ? 'SETTLED' : '—')}
+                      <div className="text-[11px] text-white/85 break-all sm:truncate">
+                        Pay ID: {verifiedHoldUtr ? `cf_pay_${verifiedHoldUtr}` : latestTx?.paypalAuthorizationId ?? 'Pending Checkout'}
+                      </div>
+                      <div className="text-[10px] text-white/60 truncate">
+                        Test VPA: testsuccess@gocash
                       </div>
                     </div>
 
-                    <div className="bg-[#19191b] p-3.5 rounded-[10px] border border-[#4cc38a]/30 space-y-1">
+                    {/* Stage 3: Veridex Funding Status */}
+                    <div className="bg-black/25 p-3.5 rounded-[10px] border border-white/10 space-y-1 min-w-0">
                       <div className="flex items-center justify-between gap-1">
-                        <span className="text-[#85858b] text-[10px]">3. PAYEE DEVELOPER CREDIT</span>
-                        <span className="text-[#4cc38a] font-bold text-[11px]">
-                          +{formatUsdCents(policy?.permittedAmountCents ?? reviewDetails?.milestone.agreedAmountCents ?? 100)}{' '}
-                          {isCaptured ? 'CREDITED' : ''}
+                        <span className="text-white/65 text-[10px]">3. VERIDEX FUNDING STATUS</span>
+                        <span className="text-[#6EE7B7] font-bold text-[10px]">
+                          {isAuthorized || isCaptured ? 'LOCKED' : 'OPEN'}
                         </span>
                       </div>
-                      <div className="font-bold text-[#ededed] truncate">{realDeveloperName}</div>
-                      <div className={`text-[11px] text-[#4cc38a] break-all ${privacyBlur ? 'blur-[4px] select-none' : ''}`}>
-                        {developerUpiId}
+                      <div className="font-bold text-[#6EE7B7] truncate">
+                        {isAuthorized || isCaptured ? 'FUNDED IN SANDBOX' : 'AWAITING FUNDING'}
                       </div>
-                      <div className={`text-[10px] text-[#85858b] break-all ${privacyBlur ? 'blur-[4px] select-none' : ''}`}>
+                      <div className={`text-[11px] text-white/85 break-all sm:truncate ${privacyBlur ? 'blur-[4px] select-none' : ''}`}>
+                        {VERIDEX_ESCROW_VAULT_UPI}
+                      </div>
+                      <div className="text-[10px] text-white/60 truncate">
+                        {VERIDEX_ESCROW_VAULT_NAME}
+                      </div>
+                    </div>
+
+                    {/* Stage 4: Client Approval */}
+                    <div className="bg-black/25 p-3.5 rounded-[10px] border border-white/10 space-y-1 min-w-0">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-white/65 text-[10px]">4. CLIENT APPROVAL</span>
+                        <span className="text-[#6EE7B7] font-bold text-[10px]">
+                          {isApprovedByHuman ? 'SIGNED OFF' : 'GATE'}
+                        </span>
+                      </div>
+                      <div className="font-bold text-white truncate">
+                        {isApprovedByHuman ? 'HUMAN SIGN-OFF RECORDED' : 'PENDING STAGE 3 APPROVAL'}
+                      </div>
+                      <div className="text-[11px] text-white/80 truncate">
+                        Reviewer: {realClientName}
+                      </div>
+                      <div className="text-[10px] text-white/60 truncate">
+                        Mandatory Human-in-the-Loop Gate
+                      </div>
+                    </div>
+
+                    {/* Stage 5: Sandbox Settlement Workflow */}
+                    <div className="bg-black/25 p-3.5 rounded-[10px] border border-white/10 space-y-1 min-w-0">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-white/65 text-[10px]">5. SANDBOX SETTLEMENT WORKFLOW</span>
+                        <span className="text-[#6EE7B7] font-bold text-[10px]">POLICY ENGINE</span>
+                      </div>
+                      <div className="font-bold text-white break-all sm:truncate">
+                        {isCaptured
+                          ? `cf_settle_${verifiedReleaseUtr ?? latestTx?.paypalCaptureId ?? 'SETTLED'}`
+                          : 'AWAITING RELEASE'}
+                      </div>
+                      <div className="text-[11px] text-white/80 truncate">
+                        Cap: {formatUsdCents(policy?.permittedAmountCents ?? reviewDetails?.milestone.agreedAmountCents ?? 100)}
+                      </div>
+                      <div className="text-[10px] text-white/60 truncate">
+                        Deterministic Policy Cap Enforced
+                      </div>
+                    </div>
+
+                    {/* Stage 6: Developer Payment Status */}
+                    <div className="bg-black/25 p-3.5 rounded-[10px] border border-[#34D399]/40 space-y-1 min-w-0">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-white/65 text-[10px]">6. DEVELOPER PAYMENT STATUS</span>
+                        <span className="text-[#6EE7B7] font-bold text-[11px]">
+                          +{formatUsdCents(policy?.permittedAmountCents ?? reviewDetails?.milestone.agreedAmountCents ?? 100)}
+                        </span>
+                      </div>
+                      <div className="font-bold text-[#6EE7B7] truncate">
+                        {isCaptured ? 'SETTLED TO DEVELOPER (SANDBOX)' : 'PENDING SETTLEMENT'}
+                      </div>
+                      <div className={`text-[11px] text-white break-all sm:truncate ${privacyBlur ? 'blur-[4px] select-none' : ''}`}>
+                        {realDeveloperName} &middot; {developerUpiId}
+                      </div>
+                      <div className={`text-[10px] text-white/60 break-all sm:truncate ${privacyBlur ? 'blur-[4px] select-none' : ''}`}>
                         Acct {developerBankAccount} &middot; {developerIfsc}
                       </div>
                     </div>
+                  </div>
+
+                  {/* Honest Cashfree Sandbox Disclosure Badge */}
+                  <div className="p-3 rounded-xl bg-black/25 border border-white/10 text-[11px] text-white/85 leading-relaxed">
+                    <strong className="text-[#6EE7B7]">Cashfree Sandbox Mode:</strong> Proves test payment verification, funding status, client approval gating, and settlement workflow integration. Does not execute live bank money movement or custodial escrow.
                   </div>
 
                   {isCaptured && (
@@ -2419,14 +2396,14 @@ export function ReviewsPage({
                         <div className="flex items-center gap-2">
                           <span className="text-base font-bold">✓</span>
                           <span>
-                            <strong>Milestone Settled:</strong> Approved INR funds released to{' '}
-                            <code className="font-mono font-bold text-[#c8f542]">
+                            <strong>Milestone Settled (Sandbox):</strong> Approved INR funds settled to{' '}
+                            <code className="font-mono font-bold text-[#6EE7B7]">
                               {developerUpiId || realDeveloperName}
                             </code>
                             , source code unlocked, and 45-Day Support activated!
                           </span>
                         </div>
-                        <span className="px-3 py-1 rounded-full bg-[#c8f542] text-[#0b1f17] font-mono text-[11px] font-extrabold">
+                        <span className="px-3 py-1 rounded-full bg-[#34D399] text-[#132019] font-mono text-[11px] font-extrabold">
                           🛡️ 45-Day Support Active (
                           {activeContract
                             ? getContractSupportWarrantyStatus(
@@ -2466,14 +2443,14 @@ export function ReviewsPage({
                         <button
                           type="button"
                           onClick={onOpenPassport}
-                          className="px-3 py-1.5 rounded-lg bg-white text-[#0b1f17] text-[11px] font-bold shadow-sm cursor-pointer"
+                          className="px-3 py-1.5 rounded-lg bg-white text-[#132019] text-[11px] font-bold shadow-sm cursor-pointer"
                         >
                           Evidence Passport
                         </button>
                         <button
                           type="button"
                           onClick={() => navigate('/dashboard')}
-                          className="px-3 py-1.5 rounded-lg bg-[#059669] hover:bg-[#047857] text-white text-[11px] font-bold shadow-sm cursor-pointer"
+                          className="px-3 py-1.5 rounded-lg bg-[#146C4E] hover:bg-[#0F5A40] text-white text-[11px] font-bold shadow-sm cursor-pointer"
                         >
                           Back to Dashboard &rarr;
                         </button>
@@ -2809,6 +2786,7 @@ export function ReviewsPage({
           100
         }
         milestoneTitle={reviewDetails?.milestone.title ?? 'Milestone 1 Delivery'}
+        clientName={realClientName}
         developerName={realDeveloperName}
         developerUpiId={developerUpiId}
         existingHoldUtr={verifiedHoldUtr}

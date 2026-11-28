@@ -255,19 +255,16 @@ export function PublicLandingPage({
 
   return (
     <div className="min-h-[100dvh] max-w-[100vw] bg-[#F7F5EE] text-[#132019] flex flex-col selection:bg-[#146C4E] selection:text-white font-sans">
-      {/* EDITORIAL NAVIGATION: Veridex: Contracts & Escrow + section links + Sign in & Start Escrow */}
+      {/* EDITORIAL NAVIGATION: Veridex + section links + Sign in & Start Escrow */}
       <header className="sticky top-0 z-40 w-full bg-[#F7F5EE]/95 backdrop-blur-md border-b border-[#E6E2D6]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
           <div className="flex items-center gap-4 lg:gap-8 min-w-0">
             <button
               type="button"
               onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-              className="flex items-center gap-2.5 cursor-pointer group shrink-0 min-w-0"
+              className="flex items-center cursor-pointer group shrink-0 min-w-0"
             >
-              <VeridexLogo size="sm" theme="light" showWordmark={false} className="group-hover:opacity-85 transition-opacity shrink-0" />
-              <span className="font-editorial text-lg sm:text-2xl font-medium text-[#132019] tracking-tight truncate">
-                Veridex<span className="hidden lg:inline">: Contracts &amp; Escrow</span>
-              </span>
+              <VeridexLogo size="sm" theme="light" showWordmark className="group-hover:opacity-85 transition-opacity shrink-0" />
             </button>
 
             <nav className="hidden md:flex items-center gap-6 text-sm text-[#3D4D44] font-normal">
@@ -416,115 +413,6 @@ export function PublicLandingPage({
             {/* RIGHT COLUMN (Cols 7-12) & COMPACT MOBILE HERO SHOWCASE: Interactive 3D Verification Node Mesh */}
             <div className="lg:col-span-6 w-full max-w-[460px] sm:max-w-[560px] lg:max-w-none mx-auto min-w-0">
               <InteractiveEscrowPipeline3D />
-            </div>
-          </div>
-
-          {/* SIGNATURE VAULT SUMMARY + 2-COLUMN CONTRACT & ESCROW PREVIEW (Matches image_06a832f0.png on Laptop & Mobile) */}
-          <div className="mt-10 sm:mt-12 space-y-5">
-            <div className="veridex-vault-hero rounded-2xl p-5 sm:p-6 text-white">
-              <div className="flex items-center justify-between gap-3 mb-2">
-                <span className="text-xs sm:text-sm font-medium text-white/90 tracking-tight">
-                  Vault Summary
-                </span>
-                <VeridexLogo size="sm" theme="dark" showWordmark className="shrink-0" />
-              </div>
-              <div className="flex items-baseline gap-2.5">
-                <span className="text-2xl sm:text-3xl font-semibold tracking-tight text-white tabular-nums">
-                  ₹8,500
-                </span>
-                <span className="text-base sm:text-xl font-normal text-[#B8D8C9]">
-                  Locked
-                </span>
-              </div>
-              <div className="mt-2.5 pt-2.5 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs text-[#CFE6DC]">
-                <span className="font-mono break-all sm:truncate">
-                  UPI ID: yusuff.a968-1@okhdfcbank
-                </span>
-                <button
-                  type="button"
-                  onClick={handleOpenJuryDemo}
-                  className="text-xs font-medium text-[#A7F3D0] hover:text-white underline-offset-4 hover:underline cursor-pointer"
-                >
-                  Verify Live Repository &rarr;
-                </button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
-              <div className="p-5 sm:p-6 rounded-2xl veridex-editorial-card flex flex-col justify-between gap-4">
-                <div className="space-y-3">
-                  <div className="flex items-start justify-between gap-3">
-                    <h2 className="font-editorial text-xl sm:text-2xl font-medium text-[#132019] leading-snug">
-                      Core Payment Gateway &amp; OAuth2 Microservice Contract
-                    </h2>
-                    <span className="px-3 py-1 rounded-full bg-[#DCFCE7] text-[#146C4E] text-xs font-semibold shrink-0">
-                      Active
-                    </span>
-                  </div>
-                  <ul className="space-y-1 text-xs sm:text-sm text-[#132019]">
-                    <li className="flex items-center gap-2">
-                      <span className="text-[#146C4E] font-bold">&bull;</span>
-                      <span>Audit Log</span>
-                    </li>
-                    <li className="flex items-center gap-2">
-                      <span className="text-[#146C4E] font-bold">&bull;</span>
-                      <span>Contract PDF</span>
-                    </li>
-                  </ul>
-                </div>
-
-                <div className="pt-3 border-t border-[#E6E2D6] flex items-center justify-between gap-3">
-                  <span className="text-xl sm:text-2xl font-semibold text-[#132019] tabular-nums">
-                    ₹2,275.00
-                  </span>
-                  <div className="flex -space-x-2 overflow-hidden">
-                    <img
-                      src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=900&q=80"
-                      alt="Developer"
-                      referrerPolicy="no-referrer"
-                      className="inline-block h-8 w-8 rounded-full ring-2 ring-white object-cover"
-                    />
-                    <img
-                      src="https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=900&q=80"
-                      alt="Client"
-                      referrerPolicy="no-referrer"
-                      className="inline-block h-8 w-8 rounded-full ring-2 ring-white object-cover"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div className="p-5 sm:p-6 rounded-2xl veridex-editorial-card flex flex-col justify-between gap-4">
-                <div className="space-y-3">
-                  <h2 className="font-editorial text-xl sm:text-2xl font-medium text-[#132019]">
-                    Escrow &amp; Payouts
-                  </h2>
-                  <div className="space-y-2 text-xs sm:text-sm">
-                    <div className="flex items-center justify-between gap-2 text-[#3D4D44]">
-                      <span>Escrow Details</span>
-                      <span className="font-semibold text-[#132019] tabular-nums">₹2,500.00</span>
-                    </div>
-                    <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#E6E2D6]">
-                      <span className="text-base sm:text-lg font-semibold text-[#132019] tabular-nums">
-                        ₹2,275.00
-                      </span>
-                      <span className="font-mono text-xs text-[#3D4D44]">yusuff.a968-1</span>
-                    </div>
-                    <div className="flex items-center justify-between gap-2 pt-0.5 text-[#3D4D44]">
-                      <span>Freeze Request</span>
-                      <span className="font-semibold text-[#132019]">Veridex Vault</span>
-                    </div>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => onOpenAuth('CREATE_ACCOUNT')}
-                  className="w-full py-3 px-4 min-h-[44px] rounded-xl bg-[#146C4E] hover:bg-[#0F5A40] text-white text-xs sm:text-sm font-semibold text-center shadow-xs transition-colors cursor-pointer"
-                >
-                  Freeze ₹2,500.00 into Veridex Vault
-                </button>
-              </div>
             </div>
           </div>
         </div>

@@ -404,10 +404,10 @@ export function ZeroLoginProofSandbox({
                 &larr; Back to Landing Page
               </button>
             )}
-            <div className="flex items-center gap-2.5 min-w-0">
-              <VeridexLogo size="sm" theme="light" showWordmark={false} />
-              <span className="font-editorial text-lg sm:text-2xl font-medium tracking-tight text-[#132019] truncate">
-                Veridex: Contracts &amp; Escrow
+            <div className="flex items-center gap-2 min-w-0">
+              <VeridexLogo size="sm" theme="light" showWordmark />
+              <span className="hidden sm:inline text-xs font-mono text-[#526058]">
+                / 45-Sec Jury Live Speed Demo
               </span>
             </div>
           </div>
@@ -423,45 +423,20 @@ export function ZeroLoginProofSandbox({
       </header>
 
       <main className="flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-5">
-        {/* SIGNATURE DEEP FOREST EMERALD VAULT SUMMARY BANNER */}
+        {/* COMPACT 1-LINE GUIDANCE BAR */}
         <section
           aria-label="Jury live verification guidance"
-          className="veridex-vault-hero px-5 sm:px-7 py-4 sm:py-5 text-white"
+          className="veridex-vault-hero px-4 py-3 text-white flex flex-wrap items-center justify-between gap-2"
         >
-          <div className="relative z-10 flex items-center justify-between gap-3">
-            <span className="text-sm sm:text-base font-medium text-white/95 tracking-tight">
-              Vault Summary
-            </span>
-            <div className="flex items-center gap-2">
-              <VeridexLogo size="sm" theme="dark" showWordmark={false} />
-              <span className="text-sm sm:text-base font-semibold tracking-tight text-white">
-                Veridex
-              </span>
-            </div>
-          </div>
-
-          <div className="relative z-10 mt-2.5 flex flex-wrap items-baseline justify-between gap-3">
-            <div className="flex flex-wrap items-baseline gap-2.5">
-              <span className="text-2xl sm:text-4xl font-semibold tracking-tight text-white tabular-nums">
-                ₹8,500
-              </span>
-              <span className="text-base sm:text-xl font-normal text-white/80">
-                Locked
-              </span>
-            </div>
-            <span className="px-2.5 py-0.5 rounded-md bg-white/10 text-[11px] font-mono text-white/90 shrink-0">
-              Step {wizardStep} of 3
-            </span>
-          </div>
-
-          <div className="relative z-10 mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-white/85">
-            <span className="font-normal break-all sm:truncate">
-              UPI ID: <span className="text-white/95">{VERIDEX_ESCROW_VAULT_UPI}</span>
-            </span>
-            <span className="text-[11px] sm:text-xs font-mono text-[#6EE7B7]">
+          <div className="relative z-10 flex items-center gap-2 min-w-0">
+            <span className="inline-block w-2 h-2 rounded-full bg-[#34D399] shrink-0" />
+            <span className="text-xs sm:text-sm font-semibold">
               ⚡ Live GitHub AST Audit &middot; 3/3 Pass Prints Instant UPI Receipt &middot; Any Failure Blocks Payout (₹0)
             </span>
           </div>
+          <span className="relative z-10 px-2.5 py-0.5 rounded-md bg-white/10 text-[11px] font-mono text-white/90 shrink-0">
+            Step {wizardStep} of 3
+          </span>
         </section>
 
         {/* 3-STEP PROGRESS STEPPER HEADER */}
@@ -856,84 +831,151 @@ export function ZeroLoginProofSandbox({
 
             {allPassed ? (
               <div data-testid="sandbox-thermal-receipt" className="space-y-4">
-                {/* 3-Party Escrow Flow & Live 0ms Native SVG Vault QR Card */}
-                <div className="rounded-2xl bg-white border border-[#059669]/35 p-4 sm:p-5 space-y-4 shadow-2xs">
+                {/* 6-STAGE CASHFREE SANDBOX PAYMENT & SETTLEMENT LEDGER */}
+                <div
+                  data-testid="payment-exchange-ledger"
+                  className="rounded-2xl bg-white border border-[#E6E2D6] p-4 sm:p-5 space-y-4 shadow-2xs"
+                >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#ECFDF5] border border-[#A7F3D0] text-[10px] font-mono font-bold text-[#047857] mb-1">
-                        <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#059669] animate-pulse" />
-                        <span>● LIVE NPCI UPI QR · Scan with GPay / PhonePe / Paytm</span>
+                      <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#E8F3EE] border border-[#146C4E]/25 text-[10px] font-mono font-bold text-[#146C4E] mb-1">
+                        <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#146C4E]" />
+                        <span>CASHFREE PG SANDBOX &middot; 6-STAGE SETTLEMENT LEDGER</span>
                       </div>
-                      <h3 className="text-sm sm:text-base font-bold text-[#0F172A]">
-                        Client &rarr; Veridex Vault &rarr; Developer UPI
+                      <h3 className="text-sm sm:text-base font-bold text-[#132019]">
+                        Client &rarr; Cashfree Sandbox Payment &rarr; Veridex Funding &rarr; Client Approval &rarr; Settlement &rarr; Developer
                       </h3>
                     </div>
                     <button
                       type="button"
                       onClick={() => setPrivacyBlur((prev) => !prev)}
-                      className="px-2.5 py-1.5 rounded-lg bg-[#F8FAFC] hover:bg-slate-100 border border-[#102A24]/15 text-[11px] font-mono font-semibold text-[#0F172A] cursor-pointer shrink-0"
+                      className="px-2.5 py-1.5 rounded-lg bg-[#F7F5EE] hover:bg-[#EFECE2] border border-[#E6E2D6] text-[11px] font-mono font-semibold text-[#132019] cursor-pointer shrink-0"
                     >
-                      {privacyBlur ? '👁️ Show UPI/Bank' : '🔒 Blur for Video'}
+                      {privacyBlur ? '👁️ Show IDs' : '🔒 Blur for Video'}
                     </button>
                   </div>
 
-                  {/* 0ms Native SVG QR + Deep Link + 1-Click Bilateral VPA Switcher */}
-                  <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#102A24]/10 flex flex-col sm:flex-row items-center gap-3.5">
-                    <div className="p-2 rounded-xl bg-white border border-[#102A24]/12 shrink-0">
-                      <NativeUpiQrSvg
-                        uri={upiUri}
-                        size={126}
-                        label={`Scannable UPI QR for ${activeQrUpi}`}
-                      />
+                  {/* 6-Stage Cashfree Sandbox Payment Pipeline */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs font-mono">
+                    <div className="p-3 rounded-xl bg-[#F7F5EE] border border-[#E6E2D6] space-y-1 min-w-0">
+                      <div className="flex items-center justify-between gap-1 text-[10px] text-[#526058]">
+                        <span>1. CLIENT</span>
+                        <span className="text-[#146C4E] font-bold">PAYER</span>
+                      </div>
+                      <div className="font-bold text-[#132019] truncate">Aabitha (Contract Payer)</div>
+                      <div className={`text-[11px] text-[#526058] break-all sm:truncate ${blurCls}`}>
+                        {VERIDEX_DEFAULT_COUNTERPARTY_UPI}
+                      </div>
                     </div>
-                    <div className="flex-1 min-w-0 space-y-2 text-center sm:text-left w-full">
-                      <div className="text-[10px] font-mono uppercase tracking-wider text-[#059669] font-bold">
-                        {activeQrUpi === VERIDEX_ESCROW_VAULT_UPI
-                          ? VERIDEX_ESCROW_VAULT_NAME
-                          : 'Developer Payout Corridor'}
+
+                    <div className="p-3 rounded-xl bg-[#F7F5EE] border border-[#E6E2D6] space-y-1 min-w-0">
+                      <div className="flex items-center justify-between gap-1 text-[10px] text-[#526058]">
+                        <span>2. CASHFREE SANDBOX PAYMENT</span>
+                        <span className="text-[#146C4E] font-bold">₹1.00</span>
+                      </div>
+                      <div className="font-bold text-[#132019] break-all sm:truncate">
+                        Order: CF_ORDER_JURY01
+                      </div>
+                      <div className="text-[11px] text-[#526058] break-all sm:truncate">
+                        Pay ID: cf_pay_{holdUtr} &middot; testsuccess@gocash
+                      </div>
+                    </div>
+
+                    <div className="p-3 rounded-xl bg-[#F7F5EE] border border-[#E6E2D6] space-y-1 min-w-0">
+                      <div className="flex items-center justify-between gap-1 text-[10px] text-[#526058]">
+                        <span>3. VERIDEX FUNDING STATUS</span>
+                        <span className="text-[#146C4E] font-bold">VERIFIED</span>
+                      </div>
+                      <div className="font-bold text-[#146C4E] truncate">FUNDED IN SANDBOX</div>
+                      <div className="text-[11px] text-[#526058] truncate">
+                        Session: session_sandbox_{holdUtr.slice(0, 8)}
+                      </div>
+                    </div>
+
+                    <div className="p-3 rounded-xl bg-[#F7F5EE] border border-[#E6E2D6] space-y-1 min-w-0">
+                      <div className="flex items-center justify-between gap-1 text-[10px] text-[#526058]">
+                        <span>4. CLIENT APPROVAL</span>
+                        <span className="text-[#146C4E] font-bold">3/3 PASS</span>
+                      </div>
+                      <div className="font-bold text-[#132019] truncate">HUMAN SIGN-OFF RECORDED</div>
+                      <div className="text-[11px] text-[#526058] truncate">
+                        AST + Workflow Gates Passed
+                      </div>
+                    </div>
+
+                    <div className="p-3 rounded-xl bg-[#F7F5EE] border border-[#E6E2D6] space-y-1 min-w-0">
+                      <div className="flex items-center justify-between gap-1 text-[10px] text-[#526058]">
+                        <span>5. SANDBOX SETTLEMENT WORKFLOW</span>
+                        <span className="text-[#146C4E] font-bold">CAP OK</span>
+                      </div>
+                      <div className="font-bold text-[#132019] break-all sm:truncate">
+                        cf_settle_{releaseUtr}
+                      </div>
+                      <div className="text-[11px] text-[#526058] truncate">
+                        Policy Cap Enforced (₹1.00 / ₹1.00)
+                      </div>
+                    </div>
+
+                    <div className="p-3 rounded-xl bg-[#E8F3EE] border border-[#146C4E]/30 space-y-1 min-w-0">
+                      <div className="flex items-center justify-between gap-1 text-[10px] text-[#146C4E]">
+                        <span>6. DEVELOPER PAYMENT STATUS</span>
+                        <span className="font-bold">+₹1.00</span>
+                      </div>
+                      <div className="font-bold text-[#146C4E] truncate">
+                        SETTLED TO DEVELOPER (SANDBOX)
                       </div>
                       <div
                         data-testid="vault-upi-id"
-                        className={`text-xs font-mono font-bold text-[#0F172A] break-all sm:truncate ${blurCls}`}
+                        className={`text-[11px] text-[#132019] break-all sm:truncate ${blurCls}`}
                       >
-                        {activeQrUpi}
+                        Yusuf &middot; {activeQrUpi}
                       </div>
-                      <div className={`text-[11px] font-mono text-[#64748B] ${blurCls}`}>
-                        IFSC: {VERIDEX_ESCROW_VAULT_IFSC}
-                      </div>
+                    </div>
+                  </div>
 
-                      {/* 1-Click Bilateral UPI Rail Switcher (Avoids self-transfer errors on either phone) */}
-                      <div className="flex flex-wrap items-center justify-center sm:justify-start gap-1.5 pt-0.5">
-                        <button
-                          type="button"
-                          onClick={() => setActiveQrUpi(VERIDEX_ESCROW_VAULT_UPI)}
-                          className={`px-2 py-1 rounded-md text-[10px] font-mono font-semibold border transition cursor-pointer ${
-                            activeQrUpi === VERIDEX_ESCROW_VAULT_UPI
-                              ? 'bg-[#ECFDF5] border-[#059669] text-[#065F46]'
-                              : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'
-                          }`}
-                        >
-                          Vault: {VERIDEX_ESCROW_VAULT_UPI}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setActiveQrUpi(VERIDEX_DEFAULT_COUNTERPARTY_UPI)}
-                          className={`px-2 py-1 rounded-md text-[10px] font-mono font-semibold border transition cursor-pointer ${
-                            activeQrUpi === VERIDEX_DEFAULT_COUNTERPARTY_UPI
-                              ? 'bg-[#ECFDF5] border-[#059669] text-[#065F46]'
-                              : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'
-                          }`}
-                        >
-                          Payout: {VERIDEX_DEFAULT_COUNTERPARTY_UPI}
-                        </button>
+                  {/* Compact Sandbox Verification Reference Row */}
+                  <div className="p-3 rounded-xl bg-[#F7F5EE] border border-[#E6E2D6] flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="p-1.5 rounded-lg bg-white border border-[#E6E2D6] shrink-0">
+                        <NativeUpiQrSvg
+                          uri={upiUri}
+                          size={56}
+                          label={`Cashfree Sandbox verification payload for ${activeQrUpi}`}
+                        />
                       </div>
-
+                      <div className="text-[11px] text-[#526058] leading-relaxed min-w-0">
+                        <strong className="text-[#132019]">Cashfree Sandbox Mode:</strong> Proves test payment verification, funding status, client approval gating, and settlement workflow integration. Does not execute live bank money movement or custodial escrow.
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setActiveQrUpi(VERIDEX_ESCROW_VAULT_UPI)}
+                        className={`px-2 py-1 rounded-md text-[10px] font-mono font-semibold border transition cursor-pointer ${
+                          activeQrUpi === VERIDEX_ESCROW_VAULT_UPI
+                            ? 'bg-[#E8F3EE] border-[#146C4E] text-[#146C4E]'
+                            : 'bg-white border-[#E6E2D6] text-[#526058]'
+                        }`}
+                      >
+                        Ref: {VERIDEX_ESCROW_VAULT_UPI}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setActiveQrUpi(VERIDEX_DEFAULT_COUNTERPARTY_UPI)}
+                        className={`px-2 py-1 rounded-md text-[10px] font-mono font-semibold border transition cursor-pointer ${
+                          activeQrUpi === VERIDEX_DEFAULT_COUNTERPARTY_UPI
+                            ? 'bg-[#E8F3EE] border-[#146C4E] text-[#146C4E]'
+                            : 'bg-white border-[#E6E2D6] text-[#526058]'
+                        }`}
+                      >
+                        Dev: {VERIDEX_DEFAULT_COUNTERPARTY_UPI}
+                      </button>
                       <a
                         href={upiUri}
                         data-testid="open-upi-app-link"
-                        className="w-full sm:w-auto min-h-[40px] px-4 py-2 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-semibold text-center inline-flex items-center justify-center gap-1.5 transition-colors mt-1"
+                        className="px-2.5 py-1 rounded-md bg-[#146C4E] text-white text-[10px] font-mono font-semibold"
                       >
-                        Open GPay / PhonePe (₹1.00)
+                        Test URI (₹1.00)
                       </a>
                     </div>
                   </div>

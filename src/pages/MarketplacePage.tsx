@@ -957,22 +957,22 @@ export function MarketplacePage({
                     </p>
                   </div>
                 ) : (
-                  <div className="p-4 sm:p-5 rounded-2xl bg-white border-2 border-[#059669] space-y-3.5 shadow-xs">
+                  <div className="p-4 sm:p-5 rounded-2xl bg-white border-2 border-[#146C4E] space-y-3.5 shadow-xs">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="space-y-1 min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="px-2.5 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-mono font-semibold">
-                            MANDATORY STEP 1 · FREEZE INTO VERIDEX VAULT
+                            MANDATORY STEP 1 &middot; CASHFREE SANDBOX FUNDING
                           </span>
-                          <span className="text-xs font-mono text-[#059669] font-semibold break-all">
+                          <span className="text-xs font-mono text-[#146C4E] font-semibold break-all">
                             🔒 {VERIDEX_ESCROW_VAULT_UPI}
                           </span>
                         </div>
-                        <h3 className="text-base font-bold text-[#0F172A]">
-                          Freeze ₹{ms1Inr.toLocaleString('en-IN')} into {VERIDEX_ESCROW_VAULT_NAME}
+                        <h3 className="text-base font-bold text-[#132019]">
+                          Fund ₹{ms1Inr.toLocaleString('en-IN')} via Cashfree Sandbox Checkout
                         </h3>
-                        <p className="text-xs text-[#334155] leading-relaxed">
-                          Scan the live Veridex Escrow Vault UPI QR (<code className="font-mono font-semibold">{VERIDEX_ESCROW_VAULT_UPI}</code>) or open GPay / PhonePe / Paytm, then verify your 12-digit Hold UTR to lock funds before {confirmedContractInfo.developerName} submits code.
+                        <p className="text-xs text-[#526058] leading-relaxed">
+                          Complete the Cashfree Payments Sandbox checkout (<code className="font-mono font-semibold">testsuccess@gocash</code>) to verify milestone funding in <code className="font-mono font-semibold">{VERIDEX_ESCROW_VAULT_UPI}</code> before {confirmedContractInfo.developerName} submits code.
                         </p>
                       </div>
                     </div>
@@ -987,21 +987,21 @@ export function MarketplacePage({
                             confirmedContractInfo.firstMilestoneAmountCents
                           )
                         }
-                        className="w-full sm:w-auto px-5 py-2.5 min-h-[44px] rounded-full bg-[#059669] hover:bg-[#047857] disabled:opacity-50 text-white text-xs font-bold shadow-sm transition text-center cursor-pointer"
+                        className="w-full sm:w-auto px-5 py-2.5 min-h-[44px] rounded-full bg-[#146C4E] hover:bg-[#0F5A40] disabled:opacity-50 text-white text-xs font-bold shadow-sm transition text-center cursor-pointer"
                       >
                         {escrowFreezing
-                          ? 'Freezing Escrow Hold...'
-                          : `🔒 Freeze ₹${ms1Inr.toLocaleString('en-IN')} into Veridex Vault (UPI QR + Hold UTR)`}
+                          ? 'Processing Sandbox Funding...'
+                          : `🔒 Fund ₹${ms1Inr.toLocaleString('en-IN')} via Cashfree Sandbox Checkout`}
                       </button>
                       <button
                         type="button"
                         data-testid="marketplace-open-1inr-hold-modal-btn"
                         disabled={escrowFreezing}
                         onClick={() => setHoldVaultModalAmountCents(100)}
-                        className="w-full sm:w-auto px-4 py-2.5 min-h-[44px] rounded-full bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#059669]/35 text-[#059669] text-xs font-semibold transition text-center cursor-pointer"
-                        title="Open Veridex Escrow Vault UPI QR modal for ₹1.00 live hold"
+                        className="w-full sm:w-auto px-4 py-2.5 min-h-[44px] rounded-full bg-[#F7F5EE] hover:bg-[#EFECE2] border border-[#146C4E]/35 text-[#146C4E] text-xs font-semibold transition text-center cursor-pointer"
+                        title="Open Cashfree Sandbox checkout for ₹1.00 test hold"
                       >
-                        ⚡ Freeze ₹1.00 Live Vault Hold
+                        ⚡ Fund ₹1.00 Sandbox Test Hold
                       </button>
                     </div>
                   </div>
@@ -1012,6 +1012,7 @@ export function MarketplacePage({
                   mode="HOLD"
                   amountCents={holdVaultModalAmountCents ?? confirmedContractInfo.firstMilestoneAmountCents}
                   milestoneTitle={confirmedContractInfo.title}
+                  clientName={currentUser?.name || 'Client'}
                   developerName={confirmedContractInfo.developerName}
                   developerUpiId={assignedDevProfile?.upiId}
                   submitting={escrowFreezing}

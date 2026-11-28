@@ -21,8 +21,6 @@ import {
   getUserFullProfile,
   isDemoSandboxUser,
 } from '../../utils/developerProfiles.ts';
-import { VERIDEX_ESCROW_VAULT_UPI } from '../../utils/escrowVault.ts';
-import { getLocalMilestoneState } from '../../utils/localWorkflowStore.ts';
 
 interface AppShellProps {
   currentUser: User | null;
@@ -137,23 +135,6 @@ export function AppShell({
         { path: '/trust', label: 'Evidence Passport' },
       ];
 
-  const desktopTabLinks: Array<{ path: string; label: string }> =
-    role === 'CLIENT'
-      ? [
-          { path: '/', label: 'Dashboard' },
-          { path: '/marketplace', label: 'Developer Directory' },
-          { path: '/dashboard', label: 'Contracts' },
-          { path: '/reviews', label: 'Escrow & Payouts' },
-          { path: '/intelligence', label: 'Reports' },
-        ]
-      : [
-          { path: '/', label: 'Dashboard' },
-          { path: '/marketplace', label: 'Workspace' },
-          { path: '/dashboard', label: 'Contracts' },
-          { path: '/reviews', label: 'Submit Delivery' },
-          { path: '/trust', label: 'Evidence Passport' },
-        ];
-
   const personas = [
     {
       id: 'client_01',
@@ -202,45 +183,54 @@ export function AppShell({
     }
   };
 
-  // Compute live Vault Summary figures for the persistent Deep Forest Emerald Vault Banner
-  const firstMsId = activeContract?.milestones?.[0]?.id || 'ms_seed_01';
-  const localMsState = activeContract
-    ? getLocalMilestoneState(activeContract.id, firstMsId)
-    : null;
-  const vaultCents = activeContract?.totalBudgetCents && activeContract.totalBudgetCents > 0
-    ? activeContract.totalBudgetCents
-    : 850000;
-  const vaultInrFormatted = `₹${Math.round(vaultCents / 100).toLocaleString('en-IN')}`;
-  const isSettledVault =
-    activeContract?.status === 'COMPLETED' ||
-    localMsState?.paypalTx?.status === 'CAPTURED';
-  const vaultStatusWord = isSettledVault ? 'Settled' : 'Locked';
+  const _unusedActiveContract = activeContract;
 
   return (
     <div className="min-h-[100dvh] bg-[#F7F5EE] text-[#132019] flex flex-col font-sans selection:bg-[#146C4E] selection:text-white">
       {/* ─────────────────────────────────────────────────────────────
-          TOP EDITORIAL HEADER & UNDERLINE TABS (Matches image_06a832f0.png)
+          TOP SINGLE-ROW HEADER (Warm Ivory & Deep Forest Emerald Palette)
       ───────────────────────────────────────────────────────────── */}
       <header className="sticky top-0 z-40 bg-[#F7F5EE]/95 backdrop-blur-xl border-b border-[#E6E2D6]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          {/* Top Row: Editorial Brand Title + Search Pill + Account & Primary Action */}
           <div className="flex items-center justify-between h-14 sm:h-16 gap-2 sm:gap-4">
-            {/* ZONE 1: EDITORIAL SERIF TITLE ("Veridex: Contracts & Escrow") */}
+            {/* ZONE 1: CLEAN VERIDEX BRAND LOGO */}
             <div className="flex items-center gap-2.5 shrink-0 min-w-0">
-              <Link to="/" className="flex items-center gap-2.5 group min-w-0">
-                <VeridexLogo size="sm" theme="light" showWordmark={false} className="group-hover:opacity-90 transition shrink-0" />
-                <span className="font-editorial text-lg sm:text-2xl font-medium text-[#132019] tracking-tight truncate">
-                  Veridex<span className="hidden md:inline">: Contracts &amp; Escrow</span>
-                </span>
+              <Link to="/" className="flex items-center group min-w-0">
+                <VeridexLogo size="sm" theme="light" showWordmark className="group-hover:opacity-90 transition shrink-0" />
               </Link>
             </div>
 
-            {/* ZONE 2: PILL SEARCH INPUT + ACCOUNT SWITCHER + PRIMARY FOREST-EMERALD CTA */}
+            {/* ZONE 2: SINGLE-ROW CENTER NAVIGATION PILL */}
+            <nav
+              aria-label="Primary Navigation"
+              className="hidden md:flex items-center gap-1 p-1 rounded-full bg-white/90 border border-[#E6E2D6] shadow-2xs"
+            >
+              {navDestinations.map((dest) => {
+                const isActive =
+                  currentPath === dest.path ||
+                  (dest.path !== '/' && currentPath.startsWith(dest.path));
+                return (
+                  <Link
+                    key={dest.path}
+                    to={dest.path}
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors ${
+                      isActive
+                        ? 'bg-[#146C4E] text-white font-semibold shadow-2xs'
+                        : 'text-[#3D4D44] hover:text-[#132019] hover:bg-[#F7F5EE]'
+                    }`}
+                  >
+                    {dest.label}
+                  </Link>
+                );
+              })}
+            </nav>
+
+            {/* ZONE 3: PILL SEARCH INPUT + ACCOUNT SWITCHER + PRIMARY FOREST-EMERALD CTA */}
             <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-              {/* Soft Cream Search Pill (Matches "Q Search" in image_06a832f0.png) */}
+              {/* Soft Cream Search Pill */}
               <button
                 onClick={onOpenSearch}
-                className="hidden sm:flex items-center gap-2 px-3.5 py-1.5 min-w-[148px] rounded-xl bg-white/90 hover:bg-white border border-[#E2DEC9] text-xs text-[#64746B] hover:text-[#132019] shadow-2xs transition cursor-pointer"
+                className="hidden sm:flex items-center gap-2 px-3.5 py-1.5 min-w-[140px] rounded-xl bg-white/90 hover:bg-white border border-[#E2DEC9] text-xs text-[#64746B] hover:text-[#132019] shadow-2xs transition cursor-pointer"
                 title="Search (Press / or ⌘K)"
               >
                 <svg className="w-3.5 h-3.5 text-[#64746B] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -406,32 +396,6 @@ export function AppShell({
               </button>
             </div>
           </div>
-
-          {/* Second Row (Desktop & Tablet): Editorial Underline Navigation Bar (Dashboard | Contracts | Escrow | Reports) */}
-          <nav
-            aria-label="Primary Editorial Navigation"
-            className="hidden md:flex items-center gap-6 -mb-px overflow-x-auto no-scrollbar"
-          >
-            {desktopTabLinks.map((tab) => {
-              const isActive =
-                tab.path === '/'
-                  ? currentPath === '/' || currentPath === '/onboarding'
-                  : currentPath === tab.path || currentPath.startsWith(tab.path);
-              return (
-                <Link
-                  key={tab.path}
-                  to={tab.path}
-                  className={`py-2.5 text-xs sm:text-sm whitespace-nowrap border-b-2 transition-colors ${
-                    isActive
-                      ? 'border-[#146C4E] text-[#132019] font-semibold'
-                      : 'border-transparent text-[#64746B] hover:text-[#132019] font-normal'
-                  }`}
-                >
-                  {tab.label}
-                </Link>
-              );
-            })}
-          </nav>
         </div>
       </header>
 
@@ -458,52 +422,8 @@ export function AppShell({
         </div>
       )}
 
-      {/* Main Workspace Canvas — Every page displays the signature Deep Forest Emerald Vault Summary Card at the top */}
+      {/* Main Workspace Canvas */}
       <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7">
-        {/* SIGNATURE DEEP FOREST EMERALD VAULT SUMMARY HERO BANNER (Laptop & Mobile Parity from image_06a832f0.png) */}
-        <section
-          data-testid="global-vault-summary-banner"
-          className="veridex-vault-hero rounded-2xl p-4 sm:p-6 text-white mb-5 sm:mb-6 transition-all"
-        >
-          <div className="flex items-center justify-between gap-3 mb-2">
-            <span className="text-xs sm:text-sm font-medium text-white/90 tracking-tight">
-              Vault Summary
-            </span>
-            <VeridexLogo size="sm" theme="dark" showWordmark className="shrink-0" />
-          </div>
-
-          <div className="flex flex-wrap items-baseline justify-between gap-3">
-            <div className="flex items-baseline gap-2.5 min-w-0">
-              <span className="text-2xl sm:text-3xl font-semibold tracking-tight text-white tabular-nums">
-                {vaultInrFormatted}
-              </span>
-              <span className="text-base sm:text-xl font-normal text-[#B8D8C9]">
-                {vaultStatusWord}
-              </span>
-            </div>
-
-            {activeContract?.title && (
-              <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs text-[#E2F2EA] truncate max-w-xs">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#4ADE80]" />
-                <span className="truncate">{activeContract.title}</span>
-              </span>
-            )}
-          </div>
-
-          <div className="mt-2.5 pt-2.5 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs text-[#CFE6DC]">
-            <span className="font-mono break-all sm:truncate">
-              UPI ID: {VERIDEX_ESCROW_VAULT_UPI}
-            </span>
-            <button
-              type="button"
-              onClick={() => navigate('/reviews')}
-              className="text-xs font-medium text-[#A7F3D0] hover:text-white underline-offset-4 hover:underline cursor-pointer shrink-0"
-            >
-              Escrow &amp; Payouts &rarr;
-            </button>
-          </div>
-        </section>
-
         <div className={currentPath === '/' ? '-mx-4 sm:-mx-6 lg:-mx-8' : ''}>
           {children}
         </div>

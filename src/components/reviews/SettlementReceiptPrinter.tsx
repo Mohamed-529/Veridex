@@ -120,10 +120,10 @@ export function SettlementReceiptPrinter({
         >
           <div className="text-center border-b border-dashed border-[#0b1f17]/25 pb-3 space-y-0.5">
             <div className="text-xs font-bold tracking-[0.12em] sm:tracking-[0.18em] uppercase text-[#0b1f17]">
-              VERIDEX INR ESCROW RECEIPT
+              VERIDEX CASHFREE SANDBOX RECEIPT
             </div>
             <div className="text-[10px] text-[#59636e]">
-              BILATERAL UPI / IMPS EXCHANGE &bull; NON-CUSTODIAL SETTLEMENT
+              CASHFREE PG SANDBOX &bull; TEST PAYMENT &amp; SETTLEMENT LEDGER
             </div>
           </div>
 
@@ -135,13 +135,13 @@ export function SettlementReceiptPrinter({
               </span>
             </div>
             <div className="flex justify-between gap-2">
-              <span className="text-[#59636e] shrink-0">EXCHANGE STATUS</span>
+              <span className="text-[#59636e] shrink-0">SANDBOX STATUS</span>
               <span
                 className={`font-bold text-right ${
-                  isSettled ? 'text-[#1f883d]' : 'text-amber-700'
+                  isSettled ? 'text-[#146C4E]' : 'text-amber-700'
                 }`}
               >
-                {isSettled ? 'SETTLED & CREDITED' : paymentState}
+                {isSettled ? 'SETTLED TO DEVELOPER (SANDBOX)' : paymentState}
               </span>
             </div>
 
@@ -156,9 +156,9 @@ export function SettlementReceiptPrinter({
             )}
             {clientUpiId && (
               <div className="flex justify-between gap-2">
-                <span className="text-[#59636e] shrink-0">CLIENT UPI (DEBIT)</span>
+                <span className="text-[#59636e] shrink-0">TEST VPA (SANDBOX)</span>
                 <span className={`font-semibold text-[#0b1f17] text-right min-w-0 flex-1 break-all sm:truncate ${blurCls}`}>
-                  {clientUpiId}
+                  testsuccess@gocash
                 </span>
               </div>
             )}
@@ -181,8 +181,8 @@ export function SettlementReceiptPrinter({
               </div>
             )}
             <div className="flex justify-between gap-2">
-              <span className="text-[#59636e] shrink-0">DEV UPI (CREDIT)</span>
-              <span className={`font-bold text-[#059669] text-right min-w-0 flex-1 break-all sm:truncate ${blurCls}`}>
+              <span className="text-[#59636e] shrink-0">DEV PAYOUT (SANDBOX)</span>
+              <span className={`font-bold text-[#146C4E] text-right min-w-0 flex-1 break-all sm:truncate ${blurCls}`}>
                 {developerUpiId ? developerUpiId : 'dev.payout@okhdfcbank'}
               </span>
             </div>
@@ -197,9 +197,9 @@ export function SettlementReceiptPrinter({
 
             {utrNumber && (
               <div className="flex justify-between gap-2 pt-1 border-t border-dashed border-[#0b1f17]/10">
-                <span className="text-[#59636e] shrink-0">IMPS / UPI UTR</span>
+                <span className="text-[#59636e] shrink-0">SANDBOX SETTLE ID</span>
                 <span className="font-bold text-[#0b1f17] text-right min-w-0 flex-1 break-all sm:truncate">
-                  {utrNumber}
+                  cf_settle_{utrNumber.replace(/^UTR/i, '')}
                 </span>
               </div>
             )}
@@ -213,25 +213,27 @@ export function SettlementReceiptPrinter({
             )}
             {holdUtr && (
               <div className="flex justify-between gap-2">
-                <span className="text-[#59636e] shrink-0">HOLD UTR</span>
-                <span className="text-right min-w-0 flex-1 break-all sm:truncate">{holdUtr}</span>
+                <span className="text-[#59636e] shrink-0">CF PAYMENT ID</span>
+                <span className="text-right min-w-0 flex-1 break-all sm:truncate">cf_pay_{holdUtr}</span>
               </div>
             )}
             {releaseUtr && (
               <div className="flex justify-between gap-2">
-                <span className="text-[#59636e] shrink-0">RELEASE UTR</span>
-                <span className="text-right min-w-0 flex-1 break-all sm:truncate">{releaseUtr}</span>
+                <span className="text-[#59636e] shrink-0">CF SETTLEMENT ID</span>
+                <span className="text-right min-w-0 flex-1 break-all sm:truncate">cf_settle_{releaseUtr}</span>
               </div>
             )}
             {orderId && (
               <div className="flex justify-between gap-2">
-                <span className="text-[#59636e] shrink-0">ORDER ID</span>
-                <span className="text-right min-w-0 flex-1 break-all sm:truncate">{orderId}</span>
+                <span className="text-[#59636e] shrink-0">CF ORDER ID</span>
+                <span className="text-right min-w-0 flex-1 break-all sm:truncate">
+                  {orderId.startsWith('CF_ORDER_') ? orderId : `CF_ORDER_${orderId}`}
+                </span>
               </div>
             )}
             {authId && (
               <div className="flex justify-between gap-2">
-                <span className="text-[#59636e] shrink-0">AUTH HOLD</span>
+                <span className="text-[#59636e] shrink-0">FUNDING REF</span>
                 <span className="text-right min-w-0 flex-1 break-all sm:truncate">{authId}</span>
               </div>
             )}
@@ -250,14 +252,19 @@ export function SettlementReceiptPrinter({
             </div>
             <div className="flex justify-between">
               <span className="text-[#59636e]">Late / Risk Penalty</span>
-              <span className={penaltyCents > 0 ? 'text-rose-700' : 'text-[#1f883d]'}>
+              <span className={penaltyCents > 0 ? 'text-rose-700' : 'text-[#146C4E]'}>
                 -{fmtInr(penaltyCents)}
               </span>
             </div>
             <div className="flex justify-between pt-2 border-t border-[#0b1f17]/15 text-sm font-bold text-[#0b1f17]">
               <span>NET DISBURSEMENT</span>
-              <span className="text-[#1f883d]">{fmtInr(netCents)}</span>
+              <span className="text-[#146C4E]">{fmtInr(netCents)}</span>
             </div>
+          </div>
+
+          {/* Honest Cashfree Sandbox Disclosure Badge */}
+          <div className="p-2.5 rounded-lg bg-[#F7F5EE] border border-[#E6E2D6] text-[10px] font-sans text-[#3D4D44] leading-snug text-left">
+            <strong className="text-[#132019]">Cashfree Sandbox Mode:</strong> Proves test payment verification, funding status, client approval gating, and settlement workflow integration. Does not execute live bank money movement or custodial escrow.
           </div>
 
           {/* Faux Barcode Strip + Hash */}
@@ -271,7 +278,7 @@ export function SettlementReceiptPrinter({
               }}
             />
             <div className="text-[9px] text-[#59636e] tracking-wider">
-              SHA-256 SEALED &bull; 29-DAY AUTH HOLD (PAYMENT_CAPTURE: 0)
+              SHA-256 SEALED &bull; CASHFREE SANDBOX TEST SETTLEMENT
             </div>
           </div>
         </div>
