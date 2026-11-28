@@ -640,8 +640,53 @@ export function ReviewsPage({
         )}
       </div>
 
+      {/* COMPACT STICKY MOBILE STAGE SWITCHER (<1024px) */}
+      <div
+        aria-label="Mobile Stage Switcher"
+        className="lg:hidden sticky top-14 z-30 -mx-4 px-4 py-2 bg-[#F8FAFC]/95 backdrop-blur-md border-b border-[rgba(11,31,23,0.08)]"
+      >
+        <div className="grid grid-cols-4 gap-1.5">
+          {currentStages.map((stage) => {
+            const isActive = activeStage === stage.id;
+            const isStageLocked =
+              (stage.id === 2 && !isStage1Complete) ||
+              (stage.id === 3 && !isStage2Complete) ||
+              (stage.id === 4 && !isStage3Complete);
+            const compactLabels: Record<1 | 2 | 3 | 4, string> = {
+              1: '1. Deliver',
+              2: '2. AI Audit',
+              3: '3. Sign-Off',
+              4: '4. Settlement',
+            };
+            return (
+              <button
+                key={`mobile-sticky-${stage.id}`}
+                type="button"
+                disabled={isStageLocked}
+                onClick={() => {
+                  if (!isStageLocked) setActiveStage(stage.id);
+                }}
+                className={`min-h-[38px] px-1.5 py-1.5 rounded-xl text-[11px] font-semibold text-center leading-tight border transition-all truncate ${
+                  isStageLocked
+                    ? 'bg-slate-100 border-slate-200 text-slate-400 opacity-60 cursor-not-allowed'
+                    : isActive
+                    ? isDeveloper
+                      ? 'bg-[#2563eb] border-[#2563eb] text-white shadow-xs cursor-pointer'
+                      : 'bg-[#0b1f17] border-[#0b1f17] text-white shadow-xs cursor-pointer'
+                    : stage.isComplete
+                    ? 'bg-[#ECFDF5] border-[#059669]/30 text-[#065F46] cursor-pointer'
+                    : 'bg-white border-[rgba(11,31,23,0.12)] text-[#3d5248] cursor-pointer'
+                }`}
+              >
+                {stage.isComplete ? `✓ ${compactLabels[stage.id].slice(3)}` : isStageLocked ? `🔒 ${stage.number}` : compactLabels[stage.id]}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {/* 1. TOP ANIMATED PIPELINE STEPPER (Strictly Gated: Next Stage Unlocks Only After Previous Stage Completes) */}
-      <div className="p-4 sm:p-5 rounded-3xl bg-white border border-[rgba(11,31,23,0.08)] shadow-[0_4px_24px_-4px_rgba(11,31,23,0.05)]">
+      <div className="hidden lg:block p-4 sm:p-5 rounded-3xl bg-white border border-[rgba(11,31,23,0.08)] shadow-[0_4px_24px_-4px_rgba(11,31,23,0.05)]">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 relative">
           {currentStages.map((stage) => {
             const isActive = activeStage === stage.id;
@@ -722,10 +767,10 @@ export function ReviewsPage({
       </div>
 
       {/* 2. MAIN LAYOUT: CENTER HERO SPOTLIGHT (70%) + STICKY SIDEBAR (30%) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
         {/* CENTER HERO SPOTLIGHT STAGE (Col-span 8) */}
-        <div className="lg:col-span-8 space-y-4">
-          <div className="p-4 sm:p-6 lg:p-7 rounded-3xl bg-white border border-[rgba(11,31,23,0.08)] shadow-[0_4px_24px_-4px_rgba(11,31,23,0.06)] min-h-0 lg:min-h-[480px] flex flex-col justify-between transition-all">
+        <div className="lg:col-span-8 space-y-4 min-w-0">
+          <div className="p-3.5 sm:p-6 lg:p-7 rounded-2xl sm:rounded-3xl bg-white border border-[rgba(11,31,23,0.08)] shadow-[0_4px_24px_-4px_rgba(11,31,23,0.06)] min-h-0 lg:min-h-[480px] flex flex-col justify-between transition-all">
             {/* ============================================================== */}
             {/* STAGE 1 SPOTLIGHT: DELIVERY EVIDENCE & CUSTOM INTAKE          */}
             {/* ============================================================== */}
@@ -2558,8 +2603,70 @@ export function ReviewsPage({
         {/* ============================================================== */}
         {/* 3. STICKY SIDEBAR TAILORED BY ROLE (Col-span 4)                */}
         {/* ============================================================== */}
-        <div className="lg:col-span-4 space-y-4">
-          <div className="lg:sticky lg:top-6 p-4 sm:p-6 rounded-3xl bg-white border border-[rgba(11,31,23,0.08)] shadow-[0_4px_24px_-4px_rgba(11,31,23,0.06)] space-y-5">
+        <div className="lg:col-span-4 space-y-4 min-w-0">
+          {/* MOBILE (<1024px) PROGRESSIVE DISCLOSURE DRAWER TO PREVENT SCROLL FATIGUE */}
+          <details className="lg:hidden rounded-2xl bg-white border border-[rgba(11,31,23,0.1)] shadow-xs overflow-hidden group">
+            <summary className="list-none cursor-pointer p-3.5 flex items-center justify-between gap-2 select-none">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className={`w-2 h-2 rounded-full shrink-0 ${isDeveloper ? 'bg-[#2563eb]' : 'bg-[#10b981]'}`} />
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-[#0b1f17] truncate">
+                    {isDeveloper ? 'Developer Earnings Vault' : 'Client Fiduciary Vault'} &bull;{' '}
+                    <span className="font-mono">{formatUsdCents(policy?.permittedAmountCents ?? 227500)}</span>
+                  </div>
+                  <div className="text-[11px] font-mono text-[#6b7f75] truncate">
+                    Tap for Escrow Status, Passport &amp; Dispute Pack
+                  </div>
+                </div>
+              </div>
+              <span className="text-xs font-mono text-[#475569] shrink-0 transition-transform group-open:rotate-180">
+                ▾
+              </span>
+            </summary>
+
+            <div className="px-3.5 pb-4 pt-2 border-t border-[rgba(11,31,23,0.08)] space-y-3.5">
+              <div className="space-y-2 text-xs font-mono">
+                <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[#f8fafc] border border-[rgba(11,31,23,0.06)] min-w-0">
+                  <span className="text-[#6b7f75] shrink-0">
+                    {isDeveloper ? 'Deliverable:' : 'Submission:'}
+                  </span>
+                  <span className="font-semibold text-[#0b1f17] break-all sm:truncate min-w-0 flex-1 text-right">
+                    {latestSub
+                      ? !isDeveloper && !isCaptured
+                        ? '🔒 Locked until SETTLED'
+                        : latestSub.repoUrl.split('/').pop() || 'Repository'
+                      : 'Pending'}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[#f8fafc] border border-[rgba(11,31,23,0.06)] min-w-0">
+                  <span className="text-[#6b7f75] shrink-0">Escrow Hold:</span>
+                  <span className="font-semibold text-[#0b1f17] break-all sm:truncate min-w-0 flex-1 text-right">
+                    {isCaptured ? 'SETTLED' : isAuthorized ? 'AUTHORIZED (29d)' : 'PENDING'}
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2">
+                <button
+                  type="button"
+                  onClick={onOpenPassport}
+                  className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-[#f6f5f0] hover:bg-[#ecebe4] text-[#0b1f17] text-xs font-medium border border-[rgba(11,31,23,0.08)] transition flex items-center justify-center gap-1.5"
+                >
+                  <span>🛡️</span> <span>Inspect Evidence Passport</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onOpenDisputePack}
+                  className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-white hover:bg-[#f6f5f0] text-[#0b1f17] text-xs font-medium border border-[rgba(11,31,23,0.12)] transition flex items-center justify-center gap-1.5 shadow-sm"
+                >
+                  <span>📂</span> <span>Generate Dispute Evidence Pack</span>
+                </button>
+              </div>
+            </div>
+          </details>
+
+          {/* DESKTOP (lg:) FULL STICKY RIGHT SIDEBAR (UNCHANGED) */}
+          <div className="hidden lg:block lg:sticky lg:top-6 p-4 sm:p-6 rounded-3xl bg-white border border-[rgba(11,31,23,0.08)] shadow-[0_4px_24px_-4px_rgba(11,31,23,0.06)] space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[rgba(11,31,23,0.08)] pb-3.5">
               <div className="flex items-center gap-2 min-w-0">
                 <span className={`w-2 h-2 rounded-full animate-pulse shrink-0 ${isDeveloper ? 'bg-[#2563eb]' : 'bg-[#10b981]'}`} />
@@ -2592,11 +2699,11 @@ export function ReviewsPage({
 
             {/* Status Checks Tailored by Persona */}
             <div className="space-y-2.5 text-xs font-mono">
-              <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white border border-[rgba(11,31,23,0.06)]">
+              <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white border border-[rgba(11,31,23,0.06)] min-w-0">
                 <span className="text-[#6b7f75] shrink-0">
                   {isDeveloper ? 'My Code Deliverable:' : 'Developer Submission:'}
                 </span>
-                <span className="font-semibold text-[#0b1f17] truncate min-w-0 text-right">
+                <span className="font-semibold text-[#0b1f17] break-all sm:truncate min-w-0 flex-1 text-right">
                   {latestSub
                     ? !isDeveloper && !isCaptured
                       ? '🔒 Locked until SETTLED'
@@ -2604,23 +2711,23 @@ export function ReviewsPage({
                     : 'Pending'}
                 </span>
               </div>
-              <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white border border-[rgba(11,31,23,0.06)]">
+              <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white border border-[rgba(11,31,23,0.06)] min-w-0">
                 <span className="text-[#6b7f75] shrink-0">AI Verification:</span>
-                <span className="font-semibold text-[#10b981] truncate min-w-0 text-right">
+                <span className="font-semibold text-[#10b981] break-all sm:truncate min-w-0 flex-1 text-right">
                   {latestEval ? `${latestEval.arbitratorRecommendation.recommendedOutcome} (3/3 AC)` : 'PENDING'}
                 </span>
               </div>
-              <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white border border-[rgba(11,31,23,0.06)]">
+              <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white border border-[rgba(11,31,23,0.06)] min-w-0">
                 <span className="text-[#6b7f75] shrink-0">
                   {isDeveloper ? 'Escrow Protection:' : 'Bank Escrow Hold:'}
                 </span>
-                <span className="font-semibold text-[#0b1f17] truncate min-w-0 text-right">
+                <span className="font-semibold text-[#0b1f17] break-all sm:truncate min-w-0 flex-1 text-right">
                   {isCaptured ? 'SETTLED' : isAuthorized ? 'AUTHORIZED (29d)' : 'PENDING'}
                 </span>
               </div>
-              <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white border border-[rgba(11,31,23,0.06)]">
+              <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white border border-[rgba(11,31,23,0.06)] min-w-0">
                 <span className="text-[#6b7f75] shrink-0">Audit Trail:</span>
-                <span className="font-semibold text-[#2f7a50] truncate min-w-0 text-right">
+                <span className="font-semibold text-[#2f7a50] break-all sm:truncate min-w-0 flex-1 text-right">
                   SHA-256 VERIFIED
                 </span>
               </div>

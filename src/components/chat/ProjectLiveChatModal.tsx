@@ -327,11 +327,12 @@ export function ProjectLiveChatModal({
 
       {/* FULL-PAGE / LARGE SPLIT-SCREEN PROJECT CHAT OVERLAY */}
       {isOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-2 sm:p-5 animate-fadeIn">
-          <div className="bg-white w-full max-w-6xl h-[94dvh] sm:h-[92vh] rounded-2xl sm:rounded-[20px] border border-[#171717]/12 shadow-[0_8px_24px_rgba(0,0,0,0.12)] overflow-hidden flex flex-col lg:flex-row">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fadeIn">
+          <div className="bg-white w-full max-w-6xl h-[90dvh] sm:h-[92vh] max-h-[90dvh] sm:max-h-[92vh] rounded-t-2xl sm:rounded-2xl pb-[calc(1rem+env(safe-area-inset-bottom))] sm:pb-0 border border-[#171717]/12 shadow-[0_8px_24px_rgba(0,0,0,0.12)] overflow-hidden flex flex-col lg:flex-row">
             {/* LEFT PANEL: Contract Context, Participants & Shared Screenshot Drop Gallery */}
-            <aside className="w-full lg:w-80 bg-[#0f0f10] text-[#ededed] p-3.5 sm:p-5 flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-white/[0.08] shrink-0 max-h-[26dvh] lg:max-h-none overflow-y-auto">
-              <div className="space-y-5">
+            <aside className="w-full lg:w-80 bg-[#0f0f10] text-[#ededed] p-3.5 sm:p-5 flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-white/[0.08] shrink-0 max-h-[28dvh] lg:max-h-none overflow-y-auto touch-scroll">
+              <div className="space-y-4 sm:space-y-5">
+                <div aria-hidden="true" className="w-10 h-1 rounded-full bg-slate-300/60 mx-auto mb-2 sm:hidden" />
                 <div className="flex items-center justify-between">
                   <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-[6px] bg-[#19191b] border border-white/[0.08] text-[#4cc38a] text-xs font-mono font-medium">
                     <span className="w-1.5 h-1.5 rounded-full bg-[#4cc38a]" />

@@ -211,11 +211,11 @@ export function ZeroLoginProofSandbox({
   return (
     <div
       data-testid="zero-login-proof-sandbox"
-      className="min-h-screen w-full bg-[#F8FAFC] text-[#0F172A] flex flex-col overflow-x-hidden"
+      className="min-h-[100dvh] w-full bg-[#F8FAFC] text-[#0F172A] flex flex-col overflow-x-hidden pb-[env(safe-area-inset-bottom)]"
     >
       {/* DEDICATED FULL-SCREEN TOP NAVIGATION BAR */}
       <header className="sticky top-0 z-40 w-full bg-white/95 backdrop-blur-md border-b border-[#102A24]/10">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
             {onBack && (
               <button
@@ -245,11 +245,11 @@ export function ZeroLoginProofSandbox({
         </div>
       </header>
 
-      <main className="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-6">
+      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-5 sm:space-y-6">
         {/* TOP JURY GUIDANCE BANNER */}
         <section
           aria-label="Jury live verification guidance"
-          className="rounded-2xl bg-[#0B1F17] text-white p-4 sm:p-6 border border-[#059669]/35 shadow-sm space-y-2.5"
+          className="rounded-2xl bg-[#0B1F17] text-white p-3.5 sm:p-6 border border-[#059669]/35 shadow-sm space-y-2.5"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-[11px] font-mono uppercase tracking-[0.14em] text-[#4CC38A] font-semibold">
@@ -276,7 +276,7 @@ export function ZeroLoginProofSandbox({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* LEFT COLUMN (Cols 1-7): Presets, 3 Requirement Inputs, Repo URL, & Per-Requirement Breakdown */}
           <div className="lg:col-span-7 space-y-5 min-w-0">
-            <div className="rounded-2xl bg-white border border-[#102A24]/12 p-4 sm:p-6 space-y-5 shadow-2xs">
+            <div className="rounded-2xl bg-white border border-[#102A24]/12 p-3.5 sm:p-6 space-y-5 shadow-2xs">
               {/* 1-Tap Jury Presets */}
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -621,7 +621,7 @@ export function ZeroLoginProofSandbox({
                       </div>
                       <div
                         data-testid="vault-upi-id"
-                        className={`text-xs font-mono font-bold text-[#0F172A] break-all ${blurCls}`}
+                        className={`text-xs font-mono font-bold text-[#0F172A] break-all sm:truncate ${blurCls}`}
                       >
                         {VERIDEX_ESCROW_VAULT_UPI}
                       </div>
@@ -688,7 +688,7 @@ export function ZeroLoginProofSandbox({
               /* STRICTLY LOCKED ESCROW PANEL (No Receipt Printed Until 3/3 Pass) */
               <div
                 data-testid="sandbox-receipt-locked"
-                className="rounded-2xl bg-white border border-[#102A24]/12 p-5 sm:p-6 space-y-4 shadow-2xs"
+                className="rounded-2xl bg-white border border-[#102A24]/12 p-3.5 sm:p-6 space-y-4 shadow-2xs"
               >
                 <div className="flex items-center justify-between gap-2 border-b border-[#102A24]/10 pb-3">
                   <div>
@@ -719,9 +719,9 @@ export function ZeroLoginProofSandbox({
                 </p>
 
                 <div className="rounded-xl bg-[#F8FAFC] border border-[#102A24]/10 p-3.5 space-y-2 text-xs font-mono">
-                  <div className="flex justify-between gap-2">
-                    <span className="text-[#64748B]">VERIDEX VAULT</span>
-                    <span className="font-semibold text-[#0F172A] break-all text-right">
+                  <div className="flex justify-between gap-2 min-w-0">
+                    <span className="text-[#64748B] shrink-0">VERIDEX VAULT</span>
+                    <span className="font-semibold text-[#0F172A] break-all sm:truncate min-w-0 flex-1 text-right">
                       {VERIDEX_ESCROW_VAULT_UPI}
                     </span>
                   </div>

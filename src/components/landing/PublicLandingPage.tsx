@@ -31,7 +31,9 @@ export function PublicLandingPage({
 }: PublicLandingPageProps) {
   const [heroEmail, setHeroEmail] = useState('');
   const [taglineSettled, setTaglineSettled] = useState(false);
-  const [juryDemoOpen, setJuryDemoOpen] = useState(false);
+  const [juryDemoOpen, setJuryDemoOpen] = useState<boolean>(
+    () => typeof window !== 'undefined' && window.location.hash === '#jury-speed-demo'
+  );
   const videoSectionRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -40,13 +42,43 @@ export function PublicLandingPage({
     return () => window.clearTimeout(timer);
   }, []);
 
+  // Predictable Android hardware Back button & iOS swipe-back handling for Jury Speed Demo
+  useEffect(() => {
+    const handlePopState = (event: PopStateEvent) => {
+      const isJuryHash =
+        window.location.hash === '#jury-speed-demo' ||
+        Boolean((event.state as { veridexJuryDemo?: boolean } | null)?.veridexJuryDemo);
+      setJuryDemoOpen(isJuryHash);
+      if (!isJuryHash) {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
   const handleHeroSignUp = (e: React.FormEvent) => {
     e.preventDefault();
     onOpenAuth('CREATE_ACCOUNT', heroEmail.trim());
   };
 
   const handleOpenJuryDemo = () => {
+    if (window.location.hash !== '#jury-speed-demo') {
+      window.history.pushState({ veridexJuryDemo: true }, '', '#jury-speed-demo');
+    }
     setJuryDemoOpen(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleCloseJuryDemo = () => {
+    setJuryDemoOpen(false);
+    if (window.location.hash === '#jury-speed-demo') {
+      window.history.replaceState(
+        null,
+        '',
+        `${window.location.pathname}${window.location.search}`
+      );
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -57,12 +89,9 @@ export function PublicLandingPage({
   if (juryDemoOpen) {
     return (
       <ZeroLoginProofSandbox
-        onBack={() => {
-          setJuryDemoOpen(false);
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
+        onBack={handleCloseJuryDemo}
         onStartFullContract={() => {
-          setJuryDemoOpen(false);
+          handleCloseJuryDemo();
           onOpenAuth('CREATE_ACCOUNT');
         }}
       />
@@ -70,10 +99,10 @@ export function PublicLandingPage({
   }
 
   return (
-    <div className="min-h-screen bg-[#fafafa] text-[#171717] flex flex-col selection:bg-[#16a34a] selection:text-white font-sans">
+    <div className="min-h-[100dvh] bg-[#fafafa] text-[#171717] flex flex-col selection:bg-[#16a34a] selection:text-white font-sans">
       {/* QUIET NAVIGATION: Logo, section links, Sign in + Start Escrow */}
       <header className="sticky top-0 z-40 w-full bg-[#fafafa]/95 backdrop-blur-md border-b border-[#171717]/[0.08]">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
           <div className="flex items-center gap-4 lg:gap-8 min-w-0">
             <button
               type="button"

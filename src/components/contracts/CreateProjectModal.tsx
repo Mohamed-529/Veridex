@@ -374,10 +374,12 @@ export function CreateProjectModal({
     new Date(Date.now() + 28 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#0b1f17]/40 backdrop-blur-sm animate-fadeIn">
-      <div className="bg-[#f6f5f0] border border-[rgba(11,31,23,0.12)] rounded-3xl w-full max-w-2xl max-h-[92vh] overflow-y-auto shadow-2xl flex flex-col font-sans text-[#0b1f17]">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[#0b1f17]/40 backdrop-blur-sm animate-fadeIn">
+      <div className="bg-[#f6f5f0] border border-[rgba(11,31,23,0.12)] rounded-t-2xl sm:rounded-2xl w-full max-w-2xl max-h-[90dvh] overflow-y-auto touch-scroll pb-[calc(1rem+env(safe-area-inset-bottom))] sm:pb-6 shadow-2xl flex flex-col font-sans text-[#0b1f17]">
         {/* HEADER WITH 3-STEP WIZARD INDICATOR */}
-        <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-[rgba(11,31,23,0.08)] bg-white flex items-start sm:items-center justify-between gap-3 sticky top-0 z-20">
+        <div className="px-4 sm:px-6 pt-2.5 sm:pt-4 pb-3.5 sm:pb-4 border-b border-[rgba(11,31,23,0.08)] bg-white sticky top-0 z-20">
+          <div aria-hidden="true" className="w-10 h-1 rounded-full bg-slate-300 mx-auto mb-2 sm:hidden" />
+          <div className="flex items-start sm:items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
               <span className="text-[10px] font-mono font-medium px-2.5 py-0.5 rounded-full bg-[#e9efe6] text-[#2f7a50] border border-[rgba(47,122,80,0.15)] uppercase">
@@ -402,13 +404,14 @@ export function CreateProjectModal({
           >
             ✕
           </button>
+          </div>
         </div>
 
         {/* ============================================================== */}
         {/* STEP 1 — PROJECT INTAKE ONLY                                   */}
         {/* ============================================================== */}
         {wizardStep === 1 && (
-          <div className="p-4 sm:p-6 space-y-5 text-xs">
+          <div className="p-3.5 sm:p-6 space-y-5 text-xs">
             {/* 3-TAB INTAKE SELECTOR */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 p-1 bg-[#e9efe6]/70 rounded-2xl border border-[rgba(11,31,23,0.08)]">
               <button

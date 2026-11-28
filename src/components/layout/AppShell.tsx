@@ -121,12 +121,12 @@ export function AppShell({
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex flex-col font-sans selection:bg-[#059669] selection:text-white">
+    <div className="min-h-[100dvh] bg-[#F8FAFC] text-[#0F172A] flex flex-col font-sans selection:bg-[#059669] selection:text-white">
       {/* ─────────────────────────────────────────────────────────────
           TOP NAVBAR: Crisp Stripe / Xflow Enterprise Header (1280px)
       ───────────────────────────────────────────────────────────── */}
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-xl border-b border-[#E2E8F0]">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-14 sm:h-16 gap-2 sm:gap-4">
             
             {/* ZONE 1: CLEAN VERIDEX BRAND LOGO */}
@@ -336,7 +336,7 @@ export function AppShell({
         className={`flex-1 w-full mx-auto ${
           currentPath === '/'
             ? 'px-0 py-0 max-w-full'
-            : 'max-w-7xl px-3 sm:px-6 lg:px-8 py-5 sm:py-8'
+            : 'max-w-7xl px-4 sm:px-6 lg:px-8 py-5 sm:py-8'
         }`}
       >
         {children}

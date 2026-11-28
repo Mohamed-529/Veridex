@@ -112,12 +112,13 @@ export function UpiEscrowVaultModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#0F172A]/60 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[#0F172A]/60 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-labelledby="upi-escrow-vault-modal-title"
     >
-      <div className="bg-white rounded-3xl max-w-lg w-full max-h-[92dvh] overflow-y-auto p-4 sm:p-6 space-y-4 border border-[#E2E8F0] shadow-2xl text-[#0F172A]">
+      <div className="bg-white rounded-t-2xl sm:rounded-2xl max-w-lg w-full max-h-[90dvh] overflow-y-auto touch-scroll p-3.5 sm:p-6 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:pb-6 space-y-4 border border-[#E2E8F0] shadow-2xl text-[#0F172A]">
+        <div aria-hidden="true" className="w-10 h-1 rounded-full bg-slate-300 mx-auto mb-2 sm:hidden" />
         {/* Header */}
         <div className="flex items-start justify-between gap-3 border-b border-[#E2E8F0] pb-3.5">
           <div className="space-y-1 min-w-0">

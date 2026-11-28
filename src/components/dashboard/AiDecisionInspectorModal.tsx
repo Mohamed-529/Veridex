@@ -31,8 +31,9 @@ export function AiDecisionInspectorModal({
   const milestone = reviewDetails.milestone;
 
   return (
-    <div className="fixed inset-0 bg-[#0b1f17]/40 backdrop-blur-sm flex items-center justify-center p-4 z-50 overflow-y-auto font-sans">
-      <div className="bg-[#f6f5f0] border border-[rgba(11,31,23,0.12)] rounded-3xl max-w-2xl w-full p-6 space-y-5 shadow-2xl my-8 text-[#0b1f17]">
+    <div className="fixed inset-0 bg-[#0b1f17]/40 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 z-50 overflow-y-auto font-sans">
+      <div className="bg-[#f6f5f0] border border-[rgba(11,31,23,0.12)] rounded-t-2xl sm:rounded-2xl max-w-2xl w-full max-h-[90dvh] overflow-y-auto touch-scroll p-3.5 sm:p-6 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:pb-6 space-y-4 sm:space-y-5 shadow-2xl sm:my-8 text-[#0b1f17]">
+        <div aria-hidden="true" className="w-10 h-1 rounded-full bg-slate-300 mx-auto mb-2 sm:hidden" />
         {/* Header */}
         <div className="flex items-center justify-between border-b border-[rgba(11,31,23,0.08)] pb-4">
           <div className="flex items-center gap-3">
