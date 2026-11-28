@@ -6,584 +6,828 @@ interface VeridexShowcasePlayerProps {
   onLaunchJuryDemo?: () => void;
 }
 
-interface SpotlightStage {
-  id: 1 | 2 | 3 | 4;
-  tabLabel: string;
-  shortLabel: string;
-  durationMs: number;
-  headline: string;
-  client: {
-    persona: string;
-    upi: string;
-    actionLabel: string;
-    amountTag: string;
-    statusLabel: string;
-    statusTone: 'emerald' | 'amber' | 'rose';
-    telemetry: string[];
-  };
-  core: {
-    engineTitle: string;
-    vaultOrGate: string;
-    verdictLabel: string;
-    verdictTone: 'emerald' | 'both' | 'slate';
-    negativeCheck?: {
-      label: string;
-      detail: string;
-    };
-    positiveCheck: {
-      label: string;
-      detail: string;
-    };
-    metrics: { label: string; value: string }[];
-  };
-  developer: {
-    persona: string;
-    upi: string;
-    workspaceState: string;
-    stateTone: 'emerald' | 'amber' | 'slate';
-    deliverableOrCredit: string;
-    telemetry: string[];
-  };
-}
-
-const SPOTLIGHT_STAGES: SpotlightStage[] = [
-  {
-    id: 1,
-    tabLabel: '01 · Freeze Hold',
-    shortLabel: '01 · Hold',
-    durationMs: 6500,
-    headline: 'Client freezes milestone ₹ into Veridex Vault before Developer writes code',
-    client: {
-      persona: 'Aabitha · Client Buyer',
-      upi: 'aabithaansari2007@okhdfcbank',
-      actionLabel: 'Pre-Work UPI Escrow Hold',
-      amountTag: '-₹25,000.00',
-      statusLabel: 'HOLD UTR VERIFIED',
-      statusTone: 'emerald',
-      telemetry: [
-        'Vault Target: yusuff.a968-1@okhdfcbank',
-        'Hold UTR: 419283746510 (12-Digit NPCI)',
-        'Hold Window: 29-Day Non-Custodial Lock',
-      ],
-    },
-    core: {
-      engineTitle: 'Veridex Escrow Vault Ledger',
-      vaultOrGate: 'yusuff.a968-1@okhdfcbank',
-      verdictLabel: 'ESCROW FROZEN · 29D HOLD',
-      verdictTone: 'emerald',
-      negativeCheck: {
-        label: '✗ Unverified / <12-Digit UTR Rejected',
-        detail: 'Malformed UTR strings cannot unlock Developer start state',
-      },
-      positiveCheck: {
-        label: '✓ ₹25,000.00 Frozen in Platform Vault',
-        detail: 'Zero-dependency Native SVG UPI QR + 12-digit Hold UTR sealed',
-      },
-      metrics: [
-        { label: 'VAULT STATE', value: 'FROZEN' },
-        { label: 'HOLD CAP', value: '₹25,000.00' },
-        { label: 'REPO ACCESS', value: 'LOCKED' },
-      ],
-    },
-    developer: {
-      persona: 'Yusuf · Assigned Developer',
-      upi: 'yusuff.a968-1@okhdfcbank',
-      workspaceState: '✓ Escrow Locked — Safe to Code',
-      stateTone: 'emerald',
-      deliverableOrCredit: 'Milestone 1 Unlocked for Delivery',
-      telemetry: [
-        'Guaranteed Vault Backing: ₹25,000.00',
-        'Source Protection: Client Locked Until Payout',
-        'Stage 1 GitHub PR & SHA Intake Ready',
-      ],
-    },
-  },
-  {
-    id: 2,
-    tabLabel: '02 · AI Code Audit (Pass vs Fail)',
-    shortLabel: '02 · AI Audit',
-    durationMs: 7500,
-    headline: '5-Layer Tri-Agent Deep Code Audit blocks mismatches (₹0) & verifies 3/3 workflows',
-    client: {
-      persona: 'Aabitha · Client Buyer',
-      upi: 'aabithaansari2007@okhdfcbank',
-      actionLabel: 'Live Verification Telemetry',
-      amountTag: '₹25,000.00 HELD',
-      statusLabel: 'SOURCE CODE PROTECTED',
-      statusTone: 'amber',
-      telemetry: [
-        'Client sees file-level proof & line counts',
-        'Raw repository archive stays locked until payout',
-        'Zero risk of paying for stub or empty repos',
-      ],
-    },
-    core: {
-      engineTitle: 'Tri-Agent Deep Source & AST Engine',
-      vaultOrGate: 'Evidence · Risk · Deterministic Policy',
-      verdictLabel: 'PASS VS FAIL GATE',
-      verdictTone: 'both',
-      negativeCheck: {
-        label: '✗ Mismatch Blocked (₹0.00 Permitted)',
-        detail: 'octocat/Hello-World or TODO stubs → 0/3 Pass · Stage 3 Locked',
-      },
-      positiveCheck: {
-        label: '✓ 3/3 Verified (100% Match · 0 CVEs)',
-        detail: 'Mohamed-529/Veridex · SHA 3e4e90ce6cee · 210+ files audited',
-      },
-      metrics: [
-        { label: 'AST / DIFF', value: '3/3 PASS' },
-        { label: 'CVE SCAN', value: '0 CRIT/HIGH' },
-        { label: 'PAYOUT CAP', value: '100% (₹25K)' },
-      ],
-    },
-    developer: {
-      persona: 'Yusuf · Assigned Developer',
-      upi: 'yusuff.a968-1@okhdfcbank',
-      workspaceState: '✓ PR #1 & SHA 3e4e90ce6cee Verified',
-      stateTone: 'emerald',
-      deliverableOrCredit: 'ReviewsPage.tsx +135 · deepCodeVerifier.ts +94',
-      telemetry: [
-        'Repo: github.com/Mohamed-529/Veridex',
-        'Evidence Agent: 3/3 Requirements Mapped',
-        'Policy Engine: ₹25,000.00 Eligible for Sign-Off',
-      ],
-    },
-  },
-  {
-    id: 3,
-    tabLabel: '03 · Fiduciary Sign-Off',
-    shortLabel: '03 · Sign-Off',
-    durationMs: 6000,
-    headline: 'Human fiduciary approval gate prevents autonomous AI capture without Client sign-off',
-    client: {
-      persona: 'Aabitha · Client Reviewer',
-      upi: 'aabithaansari2007@okhdfcbank',
-      actionLabel: 'Stage 3 Fiduciary Approval',
-      amountTag: 'APPROVE ₹25,000.00',
-      statusLabel: 'HUMAN SIGN-OFF RECORDED',
-      statusTone: 'emerald',
-      telemetry: [
-        'Reviewed 3/3 verified requirements & file diffs',
-        'Signed fiduciary rationale on audit ledger',
-        'Unlocked Client-Controlled Stage 4 UPI Release',
-      ],
-    },
-    core: {
-      engineTitle: 'Deterministic Settlement Policy Gate',
-      vaultOrGate: 'Human-in-the-Loop Fiduciary Lock',
-      verdictLabel: 'RELEASE AUTHORIZED',
-      verdictTone: 'emerald',
-      negativeCheck: {
-        label: '✗ Zero Autonomous AI Payout Capture',
-        detail: 'AI agents can recommend, never transfer or capture funds',
-      },
-      positiveCheck: {
-        label: '✓ Client Fiduciary Signature Sealed',
-        detail: 'Destination UPI locked to yusuff.a968-1@okhdfcbank',
-      },
-      metrics: [
-        { label: 'AI VERDICT', value: 'APPROVE' },
-        { label: 'HUMAN GATE', value: 'SIGNED' },
-        { label: 'RELEASE CAP', value: '₹25,000.00' },
-      ],
-    },
-    developer: {
-      persona: 'Yusuf · Assigned Developer',
-      upi: 'yusuff.a968-1@okhdfcbank',
-      workspaceState: '✓ Client Signed Off — Payout Queued',
-      stateTone: 'emerald',
-      deliverableOrCredit: 'Registered UPI QR Active for Instant Credit',
-      telemetry: [
-        'Beneficiary UPI: yusuff.a968-1@okhdfcbank',
-        'Bank Rail: HDFC0001234 · 9182••••4821',
-        'Awaiting 12-Digit Release UTR Confirmation',
-      ],
-    },
-  },
-  {
-    id: 4,
-    tabLabel: '04 · UPI Release & Receipt',
-    shortLabel: '04 · Settlement',
-    durationMs: 7000,
-    headline: 'Bilateral UPI release prints thermal receipt, unlocks GitHub code & starts 45-day warranty',
-    client: {
-      persona: 'Aabitha · Client Buyer',
-      upi: 'aabithaansari2007@okhdfcbank',
-      actionLabel: 'Delivery & Warranty Unlocked',
-      amountTag: 'SETTLED · ₹25,000.00',
-      statusLabel: '🔓 SOURCE CODE UNLOCKED',
-      statusTone: 'emerald',
-      telemetry: [
-        'Unlocked: Mohamed-529/Veridex Full Source Archive',
-        '45-Day Post-Settlement Warranty Active (45d left)',
-        'SHA-256 Cryptographic Evidence Passport Sealed',
-      ],
-    },
-    core: {
-      engineTitle: 'Thermal Settlement Receipt Printer',
-      vaultOrGate: 'HOLD 419283746510 → REL 519299887766',
-      verdictLabel: 'SETTLED · BILATERAL PROOF',
-      verdictTone: 'emerald',
-      positiveCheck: {
-        label: '✓ 3-Party Bilateral Exchange Sealed',
-        detail: 'Client Debit → Veridex Vault → Developer Credit (+🔒 Video Blur Toggle)',
-      },
-      metrics: [
-        { label: 'HOLD UTR', value: '419283746510' },
-        { label: 'RELEASE UTR', value: '519299887766' },
-        { label: 'WARRANTY', value: '45 DAYS' },
-      ],
-    },
-    developer: {
-      persona: 'Yusuf · Assigned Developer',
-      upi: 'yusuff.a968-1@okhdfcbank',
-      workspaceState: '+₹25,000.00 CREDITED TO UPI',
-      stateTone: 'emerald',
-      deliverableOrCredit: 'Release UTR: 519299887766 · Instant INR Payout',
-      telemetry: [
-        'Credited: +₹25,000.00 to yusuff.a968-1@okhdfcbank',
-        'Thermal Receipt & Audit Ledger Exported',
-        '45-Day Defect & Support SLA Timer Running',
-      ],
-    },
-  },
-];
+const SCENARIO_DURATION_MS = 3500;
 
 export function VeridexShowcasePlayer({
   onGetStarted,
   onLaunchJuryDemo,
 }: VeridexShowcasePlayerProps) {
-  const [activeIdx, setActiveIdx] = useState(0);
-  const [isPlaying, setIsPlaying] = useState(true);
-  const [stageProgress, setStageProgress] = useState(0);
-  const [privacyBlur, setPrivacyBlur] = useState(false);
+  const [scenarioIdx, setScenarioIdx] = useState<0 | 1 | 2>(0);
+  const [progressPct, setProgressPct] = useState(0);
 
-  const currentStage = SPOTLIGHT_STAGES[activeIdx];
-
+  // 100% Automatic 3.5-Second Looping Visual Scenario Theater (No manual toggles)
   useEffect(() => {
-    if (!isPlaying) return;
-    const stepMs = 50;
-    const increment = (stepMs / currentStage.durationMs) * 100;
+    const tickMs = 50;
+    const step = (tickMs / SCENARIO_DURATION_MS) * 100;
 
     const timer = window.setInterval(() => {
-      setStageProgress((prev) => {
-        if (prev + increment >= 100) {
-          setActiveIdx((idx) => (idx + 1) % SPOTLIGHT_STAGES.length);
+      setProgressPct((prev) => {
+        if (prev + step >= 100) {
+          setScenarioIdx((idx) => ((idx + 1) % 3) as 0 | 1 | 2);
           return 0;
         }
-        return prev + increment;
+        return prev + step;
       });
-    }, stepMs);
+    }, tickMs);
 
     return () => window.clearInterval(timer);
-  }, [isPlaying, activeIdx, currentStage.durationMs]);
+  }, [scenarioIdx]);
 
-  const handleSelectStage = (index: number) => {
-    setActiveIdx(index);
-    setStageProgress(0);
+  const handleOpenLiveTest = () => {
+    if (onLaunchJuryDemo) {
+      onLaunchJuryDemo();
+    } else {
+      window.location.hash = '#jury-speed-demo';
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    }
   };
 
-  const maskValue = (val: string) => {
-    if (!privacyBlur) return val;
-    return val
-      .replace(/([a-zA-Z0-9._-]{3})[a-zA-Z0-9._-]+(@[a-zA-Z0-9]+)/g, '$1••••$2')
-      .replace(/\b(\d{4})\d{4}(\d{4})\b/g, '$1••••$2');
-  };
+  // SVG circular progress ring geometry (r = 12 => circumference ≈ 75.4)
+  const ringCircumference = 2 * Math.PI * 12;
+  const ringDashOffset = ringCircumference * (1 - progressPct / 100);
+
+  const scenarioTitles = [
+    '01 · Scope Mismatch Blocked (₹0)',
+    '02 · Half-Finished Code Rejected (2/3)',
+    '03 · 100% Verified → UPI Payout & Privacy Shield',
+  ] as const;
 
   return (
-    <div className="w-full max-w-7xl mx-auto">
-      <div className="rounded-2xl overflow-hidden bg-[#FFFFFF] border border-[#171717]/[0.08] shadow-[0_12px_36px_-12px_rgba(15,23,42,0.08)]">
-        {/* TOP STUDIO HEADER BAR: Quiet Pause/Restart Dot + 4 Minimal Magnetic Stage Tabs with Live Progress Fill */}
-        <div className="bg-[#0F172A] text-[#F8FAFC] px-3.5 sm:px-5 py-3 border-b border-white/10">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            {/* Left: Quiet one-click pause/restart dot + stage label */}
-            <div className="flex items-center justify-between sm:justify-start gap-3 min-w-0">
-              <button
-                type="button"
-                onClick={() => setIsPlaying((prev) => !prev)}
-                aria-label={isPlaying ? 'Pause bilateral simulation' : 'Resume bilateral simulation'}
-                title={isPlaying ? 'Pause auto-cycle' : 'Resume auto-cycle'}
-                className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[11px] font-mono text-[#E2E8F0] transition-colors cursor-pointer shrink-0"
-              >
-                <span
-                  className={`w-2 h-2 rounded-full transition-colors ${
-                    isPlaying ? 'bg-[#10B981]' : 'bg-amber-400'
-                  }`}
+    <div className="w-full max-w-7xl mx-auto space-y-5">
+      {/* AUTOMATIC 3-SCENARIO VISUAL THEATER (Zero manual toggles, pure animated vector graphics) */}
+      <div className="rounded-3xl bg-[#0F172A] text-white border border-white/10 p-5 sm:p-8 shadow-2xl overflow-hidden relative">
+        {/* Ambient Studio Glow Matching Active Auto-Scenario */}
+        <div
+          className={`pointer-events-none absolute inset-0 transition-opacity duration-500 ${
+            scenarioIdx === 0
+              ? 'bg-[radial-gradient(circle_at_50%_45%,rgba(225,29,72,0.20),transparent_68%)]'
+              : scenarioIdx === 1
+              ? 'bg-[radial-gradient(circle_at_50%_45%,rgba(245,158,11,0.18),transparent_68%)]'
+              : 'bg-[radial-gradient(circle_at_50%_45%,rgba(16,185,129,0.22),transparent_68%)]'
+          }`}
+        />
+
+        {/* Top Theater Header: Active Scenario Title + Automatic 3.5s Progress Ring + 3 Step Dots */}
+        <div className="relative z-10 flex items-center justify-between gap-3 pb-5 border-b border-white/10">
+          <div className="flex items-center gap-3 min-w-0">
+            {/* Smooth SVG Progress Ring */}
+            <div className="relative w-8 h-8 flex items-center justify-center shrink-0">
+              <svg className="w-8 h-8 -rotate-90" viewBox="0 0 32 32">
+                <circle
+                  cx="16"
+                  cy="16"
+                  r="12"
+                  fill="none"
+                  stroke="rgba(255,255,255,0.14)"
+                  strokeWidth="2.5"
                 />
-                <span>{isPlaying ? 'LIVE SYNC' : 'PAUSED'}</span>
-              </button>
-
-              <span className="text-[11px] font-mono text-[#94A3B8] truncate">
-                Bilateral Client ⇄ Veridex Core ⇄ Developer Telemetry
-              </span>
+                <circle
+                  cx="16"
+                  cy="16"
+                  r="12"
+                  fill="none"
+                  stroke={
+                    scenarioIdx === 0
+                      ? '#F43F5E'
+                      : scenarioIdx === 1
+                      ? '#F59E0B'
+                      : '#10B981'
+                  }
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeDasharray={ringCircumference}
+                  strokeDashoffset={ringDashOffset}
+                />
+              </svg>
+              <strong className="absolute text-[10px] font-mono text-white">
+                0{scenarioIdx + 1}
+              </strong>
             </div>
 
-            {/* Right: 4 Minimal Magnetic Pill Tabs with Live Progress Fill */}
-            <div
-              role="tablist"
-              aria-label="Veridex 4-Gate Bilateral Spotlight"
-              className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 w-full lg:w-auto"
+            <h3 className="text-sm sm:text-lg font-semibold tracking-tight text-white truncate">
+              {scenarioTitles[scenarioIdx]}
+            </h3>
+          </div>
+
+          {/* Automatic Scenario Indicator Bars */}
+          <div className="flex items-center gap-1.5 shrink-0" aria-hidden="true">
+            {[0, 1, 2].map((i) => (
+              <div
+                key={i}
+                className={`h-1.5 rounded-full transition-all duration-300 ${
+                  scenarioIdx === i
+                    ? i === 0
+                      ? 'w-7 bg-rose-500'
+                      : i === 1
+                      ? 'w-7 bg-amber-400'
+                      : 'w-7 bg-[#10B981]'
+                    : 'w-2 bg-white/20'
+                }`}
+              />
+            ))}
+          </div>
+        </div>
+
+        {/* CENTER PURE VISUAL ANIMATION STAGE (No text paragraphs, pure moving vector choreography) */}
+        <div className="relative z-10 min-h-[260px] sm:min-h-[300px] flex items-center justify-center py-6">
+          {/* =================================================================
+              AUTO-SCENARIO A (0): Scope Mismatch Blocked (₹0) — Red Visual Loop
+             ================================================================= */}
+          {scenarioIdx === 0 && (
+            <motion.div
+              key="auto-scenario-a"
+              initial={{ opacity: 0, scale: 0.96 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+              className="w-full max-w-2xl"
             >
-              {SPOTLIGHT_STAGES.map((stage, idx) => {
-                const isActive = idx === activeIdx;
-                const isCompleted = idx < activeIdx;
-                return (
-                  <button
-                    key={stage.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    onClick={() => handleSelectStage(idx)}
-                    className={`relative overflow-hidden min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-lg text-left border transition-all cursor-pointer ${
-                      isActive
-                        ? 'bg-[#1E293B] border-[#059669] text-white shadow-2xs'
-                        : isCompleted
-                        ? 'bg-white/[0.04] border-white/15 text-[#CBD5E1] hover:bg-white/[0.08]'
-                        : 'bg-white/[0.03] border-white/10 text-[#94A3B8] hover:text-white hover:bg-white/[0.06]'
-                    }`}
+              <svg
+                viewBox="0 0 600 210"
+                className="w-full h-auto overflow-visible"
+                role="img"
+                aria-label="Scope mismatch blocked at AI gate with zero rupees released"
+              >
+                {/* Horizontal Conduit Track: GitHub (100) -> AI Gate (300) -> INR Vault (500) */}
+                <line
+                  x1="130"
+                  y1="105"
+                  x2="270"
+                  y2="105"
+                  stroke="#F43F5E"
+                  strokeWidth="4"
+                  strokeLinecap="round"
+                />
+                <line
+                  x1="330"
+                  y1="105"
+                  x2="470"
+                  y2="105"
+                  stroke="rgba(255,255,255,0.14)"
+                  strokeWidth="4"
+                  strokeDasharray="7 7"
+                  strokeLinecap="round"
+                />
+
+                {/* Traveling Red Mismatched Code Block from GitHub toward AI Gate */}
+                <motion.g
+                  initial={{ x: 135, opacity: 0 }}
+                  animate={{ x: [135, 242, 242], opacity: [0, 1, 0] }}
+                  transition={{
+                    duration: 1.7,
+                    repeat: Infinity,
+                    ease: [0.22, 1, 0.36, 1],
+                  }}
+                >
+                  <rect
+                    x="0"
+                    y="87"
+                    width="36"
+                    height="36"
+                    rx="9"
+                    fill="#E11D48"
+                    stroke="#FDA4AF"
+                    strokeWidth="2"
+                  />
+                  <path
+                    d="M12 99L24 111M24 99L12 111"
+                    stroke="#FFFFFF"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                  />
+                </motion.g>
+
+                {/* Node 1: GitHub Icon (x=95, y=105) */}
+                <g transform="translate(55, 65)">
+                  <rect
+                    width="80"
+                    height="80"
+                    rx="22"
+                    fill="#1E293B"
+                    stroke="rgba(255,255,255,0.18)"
+                    strokeWidth="2"
+                  />
+                  <circle cx="28" cy="28" r="5" fill="none" stroke="#F8FAFC" strokeWidth="2.4" />
+                  <circle cx="52" cy="28" r="5" fill="none" stroke="#F8FAFC" strokeWidth="2.4" />
+                  <circle cx="40" cy="54" r="5" fill="none" stroke="#F8FAFC" strokeWidth="2.4" />
+                  <path
+                    d="M28 33v5a8 8 0 008 8h8a8 8 0 008-8v-5M40 46v3"
+                    fill="none"
+                    stroke="#F8FAFC"
+                    strokeWidth="2.4"
+                    strokeLinecap="round"
+                  />
+                  <text
+                    x="40"
+                    y="104"
+                    textAnchor="middle"
+                    fill="#CBD5E1"
+                    fontSize="12"
+                    fontFamily="JetBrains Mono, monospace"
+                    fontWeight="700"
                   >
-                    {/* Live magnetic progress bar along the bottom edge */}
-                    <span
-                      className="absolute bottom-0 left-0 h-[2px] bg-[#10B981] transition-all duration-75"
-                      style={{
-                        width: isActive ? `${stageProgress}%` : isCompleted ? '100%' : '0%',
-                      }}
+                    GitHub PR
+                  </text>
+                </g>
+
+                {/* Animated Red Laser Barrier Dropping Down + Shield Icon (✕) at Center (x=300) */}
+                <motion.line
+                  x1="300"
+                  y1="25"
+                  x2="300"
+                  y2="185"
+                  stroke="#F43F5E"
+                  strokeWidth="4"
+                  strokeLinecap="round"
+                  initial={{ y2: 40 }}
+                  animate={{ y2: 185 }}
+                  transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+                />
+
+                <g transform="translate(256, 61)">
+                  <motion.rect
+                    width="88"
+                    height="88"
+                    rx="24"
+                    fill="#9F1239"
+                    stroke="#F43F5E"
+                    strokeWidth="3"
+                    animate={{ scale: [1, 1.05, 1] }}
+                    transition={{ duration: 1.5, repeat: Infinity }}
+                  />
+                  {/* Shield + X Vector */}
+                  <path
+                    d="M44 18L66 26V44C66 59 56 70 44 74C32 70 22 59 22 44V26L44 18Z"
+                    fill="#E11D48"
+                    stroke="#FDA4AF"
+                    strokeWidth="2.2"
+                  />
+                  <path
+                    d="M36 38L52 54M52 38L36 54"
+                    stroke="#FFFFFF"
+                    strokeWidth="3"
+                    strokeLinecap="round"
+                  />
+                  <text
+                    x="44"
+                    y="112"
+                    textAnchor="middle"
+                    fill="#FDA4AF"
+                    fontSize="12"
+                    fontFamily="JetBrains Mono, monospace"
+                    fontWeight="700"
+                  >
+                    ✕ Blocked
+                  </text>
+                </g>
+
+                {/* Node 3: Tightly Padlocked INR Vault Safe (₹0) (x=505) */}
+                <g transform="translate(465, 65)">
+                  <rect
+                    width="80"
+                    height="80"
+                    rx="22"
+                    fill="#1E293B"
+                    stroke="#475569"
+                    strokeWidth="2.5"
+                  />
+                  {/* Closed Padlock Vector */}
+                  <path
+                    d="M31 37V30a9 9 0 0118 0v7"
+                    fill="none"
+                    stroke="#94A3B8"
+                    strokeWidth="2.8"
+                    strokeLinecap="round"
+                  />
+                  <rect
+                    x="25"
+                    y="37"
+                    width="30"
+                    height="24"
+                    rx="6"
+                    fill="#0F172A"
+                    stroke="#94A3B8"
+                    strokeWidth="2.4"
+                  />
+                  <text
+                    x="40"
+                    y="53"
+                    textAnchor="middle"
+                    fill="#F43F5E"
+                    fontSize="11"
+                    fontFamily="JetBrains Mono, monospace"
+                    fontWeight="800"
+                  >
+                    ₹0
+                  </text>
+                  <text
+                    x="40"
+                    y="104"
+                    textAnchor="middle"
+                    fill="#94A3B8"
+                    fontSize="12"
+                    fontFamily="JetBrains Mono, monospace"
+                    fontWeight="700"
+                  >
+                    Vault Locked
+                  </text>
+                </g>
+              </svg>
+            </motion.div>
+          )}
+
+          {/* =================================================================
+              AUTO-SCENARIO B (1): Half-Finished Code Rejected (2/3) — Amber/Red Loop
+             ================================================================= */}
+          {scenarioIdx === 1 && (
+            <motion.div
+              key="auto-scenario-b"
+              initial={{ opacity: 0, scale: 0.96 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+              className="w-full max-w-2xl"
+            >
+              <svg
+                viewBox="0 0 600 220"
+                className="w-full h-auto overflow-visible"
+                role="img"
+                aria-label="Two passed blocks and one failed third block rejected, returning funds to Client Shield"
+              >
+                {/* 3 Feature Blocks Passing Under Scanner Beam (2 Green ✓ + 1 Flashing Amber/Red ✕) */}
+                {/* Block 1: Green ✓ */}
+                <g transform="translate(55, 42)">
+                  <rect
+                    width="72"
+                    height="62"
+                    rx="16"
+                    fill="rgba(16,185,129,0.16)"
+                    stroke="#10B981"
+                    strokeWidth="2.5"
+                  />
+                  <path
+                    d="M25 32l8 8 16-16"
+                    fill="none"
+                    stroke="#34D399"
+                    strokeWidth="3.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  <text
+                    x="36"
+                    y="82"
+                    textAnchor="middle"
+                    fill="#6EE7B7"
+                    fontSize="11"
+                    fontFamily="JetBrains Mono, monospace"
+                    fontWeight="700"
+                  >
+                    1/3 ✓
+                  </text>
+                </g>
+
+                {/* Block 2: Green ✓ */}
+                <g transform="translate(145, 42)">
+                  <rect
+                    width="72"
+                    height="62"
+                    rx="16"
+                    fill="rgba(16,185,129,0.16)"
+                    stroke="#10B981"
+                    strokeWidth="2.5"
+                  />
+                  <path
+                    d="M25 32l8 8 16-16"
+                    fill="none"
+                    stroke="#34D399"
+                    strokeWidth="3.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  <text
+                    x="36"
+                    y="82"
+                    textAnchor="middle"
+                    fill="#6EE7B7"
+                    fontSize="11"
+                    fontFamily="JetBrains Mono, monospace"
+                    fontWeight="700"
+                  >
+                    2/3 ✓
+                  </text>
+                </g>
+
+                {/* Block 3: Flashing Amber/Red Warning Block Flagged by Scanner Beam */}
+                <g transform="translate(235, 42)">
+                  <motion.rect
+                    width="76"
+                    height="62"
+                    rx="16"
+                    fill="rgba(245,158,11,0.22)"
+                    stroke="#F59E0B"
+                    strokeWidth="3"
+                    animate={{
+                      stroke: ['#F59E0B', '#F43F5E', '#F59E0B'],
+                      scale: [1, 1.06, 1],
+                    }}
+                    transition={{ duration: 1.1, repeat: Infinity }}
+                  />
+                  <path
+                    d="M38 18L54 46H22L38 18Z"
+                    fill="none"
+                    stroke="#FBBF24"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                  <line x1="38" y1="28" x2="38" y2="36" stroke="#FBBF24" strokeWidth="2.5" strokeLinecap="round" />
+                  <circle cx="38" cy="41" r="1.5" fill="#FBBF24" />
+                  <text
+                    x="38"
+                    y="82"
+                    textAnchor="middle"
+                    fill="#FCD34D"
+                    fontSize="11"
+                    fontFamily="JetBrains Mono, monospace"
+                    fontWeight="700"
+                  >
+                    3/3 ✕
+                  </text>
+                </g>
+
+                {/* Vertical Sweeping Scanner Laser Beam Over the 3 Blocks */}
+                <motion.line
+                  x1="50"
+                  y1="26"
+                  x2="50"
+                  y2="112"
+                  stroke="#F59E0B"
+                  strokeWidth="3.5"
+                  strokeLinecap="round"
+                  animate={{ x1: [55, 295, 273], x2: [55, 295, 273] }}
+                  transition={{ duration: 1.9, repeat: Infinity, ease: 'easeInOut' }}
+                />
+
+                {/* Vault Arrow Curving Back Toward Client Shield Icon ("Protected") */}
+                <motion.path
+                  d="M 335 74 C 390 74, 415 165, 210 172"
+                  fill="none"
+                  stroke="#F59E0B"
+                  strokeWidth="3.5"
+                  strokeLinecap="round"
+                  initial={{ pathLength: 0 }}
+                  animate={{ pathLength: 1 }}
+                  transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1] }}
+                />
+                {/* Arrowhead pointing to Client Shield */}
+                <polygon points="210,165 196,172 210,179" fill="#F59E0B" />
+
+                {/* Client Shield Icon (Protected) */}
+                <g transform="translate(88, 142)">
+                  <rect
+                    width="105"
+                    height="56"
+                    rx="16"
+                    fill="#1E293B"
+                    stroke="#10B981"
+                    strokeWidth="2.5"
+                  />
+                  <path
+                    d="M28 15L42 20V30C42 39 36 45 28 48C20 45 14 39 14 30V20L28 15Z"
+                    fill="rgba(16,185,129,0.22)"
+                    stroke="#34D399"
+                    strokeWidth="2"
+                  />
+                  <text
+                    x="68"
+                    y="33"
+                    textAnchor="middle"
+                    fill="#6EE7B7"
+                    fontSize="11"
+                    fontFamily="JetBrains Mono, monospace"
+                    fontWeight="700"
+                  >
+                    Protected
+                  </text>
+                </g>
+
+                {/* Right Vault Node Remaining Unreleased (₹0) */}
+                <g transform="translate(455, 52)">
+                  <rect
+                    width="90"
+                    height="90"
+                    rx="24"
+                    fill="#1E293B"
+                    stroke="#F59E0B"
+                    strokeWidth="2.5"
+                  />
+                  <text
+                    x="45"
+                    y="46"
+                    textAnchor="middle"
+                    fill="#FCD34D"
+                    fontSize="15"
+                    fontFamily="JetBrains Mono, monospace"
+                    fontWeight="800"
+                  >
+                    2/3
+                  </text>
+                  <text
+                    x="45"
+                    y="66"
+                    textAnchor="middle"
+                    fill="#FDA4AF"
+                    fontSize="12"
+                    fontFamily="JetBrains Mono, monospace"
+                    fontWeight="700"
+                  >
+                    ₹0 Paid
+                  </text>
+                </g>
+              </svg>
+            </motion.div>
+          )}
+
+          {/* =================================================================
+              AUTO-SCENARIO C (2): 100% Verified -> Instant UPI Payout & Privacy Shield
+             ================================================================= */}
+          {scenarioIdx === 2 && (
+            <motion.div
+              key="auto-scenario-c"
+              initial={{ opacity: 0, scale: 0.96 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+              className="w-full max-w-2xl"
+            >
+              <svg
+                viewBox="0 0 620 225"
+                className="w-full h-auto overflow-visible"
+                role="img"
+                aria-label="Three verified emerald blocks unlock the vault, stream rupees to developer phone with automatic privacy lens, and pop open the ZIP archive"
+              >
+                {/* 3 Glowing Emerald ✓ Blocks Passing Cleanly Through AI Gate */}
+                {[0, 1, 2].map((bIdx) => (
+                  <g key={bIdx} transform={`translate(${24 + bIdx * 42}, 76)`}>
+                    <rect
+                      width="36"
+                      height="52"
+                      rx="10"
+                      fill="rgba(16,185,129,0.22)"
+                      stroke="#10B981"
+                      strokeWidth="2.2"
                     />
-                    <span className="block text-[11px] font-mono font-semibold tabular-nums truncate">
-                      <span className="hidden xl:inline">{stage.tabLabel}</span>
-                      <span className="xl:hidden">{stage.tabLabel}</span>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
+                    <path
+                      d="M11 26l5 5 10-10"
+                      fill="none"
+                      stroke="#6EE7B7"
+                      strokeWidth="2.6"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </g>
+                ))}
+                <text
+                  x="85"
+                  y="152"
+                  textAnchor="middle"
+                  fill="#6EE7B7"
+                  fontSize="12"
+                  fontFamily="JetBrains Mono, monospace"
+                  fontWeight="700"
+                >
+                  3/3 Verified ✓
+                </text>
 
-        {/* STAGE SUBHEADER BAR: Active Gate Headline + Optional Privacy Blur Toggle on Stage 4 */}
-        <div className="px-4 sm:px-6 py-3 bg-[#FAFAFA] border-b border-[#171717]/[0.08] flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="text-xs font-mono font-semibold text-[#059669] tabular-nums shrink-0">
-              GATE 0{currentStage.id} / 04
-            </span>
-            <span className="text-[#171717]/20" aria-hidden="true">
-              ·
-            </span>
-            <p className="text-xs sm:text-sm font-medium text-[#0F172A] truncate">
-              {currentStage.headline}
-            </p>
-          </div>
+                {/* Open Vault Padlock Physically Unlatching (Center-Left, x=215) */}
+                <g transform="translate(185, 62)">
+                  <rect
+                    width="78"
+                    height="78"
+                    rx="22"
+                    fill="#064E3B"
+                    stroke="#10B981"
+                    strokeWidth="2.8"
+                  />
+                  {/* Unlatched Shackle Animating Upward */}
+                  <motion.path
+                    d="M28 34V24a11 11 0 0122 0"
+                    fill="none"
+                    stroke="#6EE7B7"
+                    strokeWidth="3"
+                    strokeLinecap="round"
+                    initial={{ y: 6 }}
+                    animate={{ y: -3 }}
+                    transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+                  />
+                  <rect
+                    x="23"
+                    y="35"
+                    width="32"
+                    height="24"
+                    rx="6"
+                    fill="#10B981"
+                  />
+                  <text
+                    x="39"
+                    y="102"
+                    textAnchor="middle"
+                    fill="#6EE7B7"
+                    fontSize="12"
+                    fontFamily="JetBrains Mono, monospace"
+                    fontWeight="700"
+                  >
+                    Unlatched
+                  </text>
+                </g>
 
-          <div className="flex items-center gap-3 shrink-0">
-            <button
-              type="button"
-              onClick={() => setPrivacyBlur((prev) => !prev)}
-              className={`px-2.5 py-1 rounded-md border text-[11px] font-mono transition-colors cursor-pointer ${
-                privacyBlur
-                  ? 'bg-[#0F172A] border-[#0F172A] text-white'
-                  : 'bg-white border-[#171717]/15 text-[#525252] hover:text-[#0F172A]'
-              }`}
-            >
-              {privacyBlur ? '🔒 UTR/UPI Blurred' : '🔒 Blur for Video'}
-            </button>
-          </div>
-        </div>
-
-        {/* MAIN SYNCHRONIZED BILATERAL STAGE: Client (Left) ⇄ Veridex Core (Center) ⇄ Developer (Right) */}
-        <div className="p-3.5 sm:p-6 bg-[#FAFAFA]">
-          <motion.div
-            key={currentStage.id}
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-            className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4 items-stretch"
-          >
-            {/* COLUMN 1 (Cols 1-4): CLIENT WORKSPACE */}
-            <div className="lg:col-span-4 rounded-xl bg-white border border-[#171717]/[0.08] p-3.5 sm:p-5 flex flex-col justify-between gap-4 min-w-0 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-              <div className="space-y-3 min-w-0">
-                <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#171717]/[0.06]">
-                  <div className="min-w-0">
-                    <div className="text-[10px] font-mono uppercase tracking-wider text-[#64748B]">
-                      CLIENT SIDE · PAYER
-                    </div>
-                    <div className="text-sm font-semibold text-[#0F172A] truncate">
-                      {currentStage.client.persona}
-                    </div>
-                  </div>
-                  <span className="text-xs font-mono font-semibold text-[#059669] tabular-nums shrink-0">
-                    {currentStage.client.amountTag}
-                  </span>
-                </div>
-
-                <div className="space-y-1">
-                  <div className="text-[11px] font-mono text-[#64748B] break-all sm:truncate">
-                    UPI: {maskValue(currentStage.client.upi)}
-                  </div>
-                  <div className="flex items-center justify-between gap-2 pt-1">
-                    <span className="text-xs font-medium text-[#0F172A]">
-                      {currentStage.client.actionLabel}
-                    </span>
-                    <span
-                      className={`text-[10px] font-mono font-semibold tabular-nums ${
-                        currentStage.client.statusTone === 'emerald'
-                          ? 'text-[#059669]'
-                          : currentStage.client.statusTone === 'amber'
-                          ? 'text-amber-700'
-                          : 'text-rose-600'
-                      }`}
+                {/* Animated Rupee Coins / Particles (₹) Streaming into Developer UPI Phone */}
+                <line
+                  x1="268"
+                  y1="101"
+                  x2="352"
+                  y2="101"
+                  stroke="#10B981"
+                  strokeWidth="3.5"
+                  strokeLinecap="round"
+                />
+                {[0, 1, 2].map((coinIdx) => (
+                  <motion.g
+                    key={coinIdx}
+                    initial={{ x: 272, opacity: 0 }}
+                    animate={{ x: [272, 345], opacity: [0, 1, 0] }}
+                    transition={{
+                      duration: 1.4,
+                      delay: coinIdx * 0.42,
+                      repeat: Infinity,
+                      ease: 'linear',
+                    }}
+                  >
+                    <circle cx="0" cy="101" r="11" fill="#10B981" stroke="#A7F3D0" strokeWidth="2" />
+                    <text
+                      x="0"
+                      y="105"
+                      textAnchor="middle"
+                      fill="#022C22"
+                      fontSize="12"
+                      fontFamily="JetBrains Mono, monospace"
+                      fontWeight="800"
                     >
-                      {currentStage.client.statusLabel}
-                    </span>
-                  </div>
-                </div>
-              </div>
+                      ₹
+                    </text>
+                  </motion.g>
+                ))}
 
-              <div className="space-y-1.5 pt-2 border-t border-[#171717]/[0.06]">
-                {currentStage.client.telemetry.map((line, idx) => (
-                  <div
-                    key={idx}
-                    className="flex items-start gap-2 text-[11px] font-mono text-[#334155] leading-relaxed min-w-0"
+                {/* Developer UPI Phone Icon + Automatic Frosted Privacy Lens Sweeping Across •••• 4821 */}
+                <g transform="translate(358, 36)">
+                  <rect
+                    width="118"
+                    height="132"
+                    rx="22"
+                    fill="#1E293B"
+                    stroke="#10B981"
+                    strokeWidth="2.5"
+                  />
+                  {/* Phone Speaker Notch */}
+                  <rect x="44" y="10" width="30" height="4" rx="2" fill="#475569" />
+                  {/* Green UPI Check Badge */}
+                  <circle cx="59" cy="40" r="14" fill="rgba(16,185,129,0.22)" stroke="#10B981" strokeWidth="2" />
+                  <path
+                    d="M53 40l4 4 9-9"
+                    fill="none"
+                    stroke="#6EE7B7"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  <text
+                    x="59"
+                    y="72"
+                    textAnchor="middle"
+                    fill="#FFFFFF"
+                    fontSize="13"
+                    fontFamily="JetBrains Mono, monospace"
+                    fontWeight="800"
                   >
-                    <span className="text-[#059669] shrink-0">→</span>
-                    <span className="min-w-0 break-words">{maskValue(line)}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
+                    +₹25,000
+                  </text>
 
-            {/* COLUMN 2 (Cols 5-8): VERIDEX CORE / ESCROW VAULT & AI GATE */}
-            <div className="lg:col-span-4 rounded-xl bg-[#0F172A] text-[#F8FAFC] border border-[#0F172A] p-3.5 sm:p-5 flex flex-col justify-between gap-3.5 min-w-0 shadow-[0_8px_24px_-6px_rgba(15,23,42,0.25)]">
-              <div className="space-y-3 min-w-0">
-                <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-white/10">
-                  <div className="min-w-0">
-                    <div className="text-[10px] font-mono uppercase tracking-wider text-[#6EE7B7]">
-                      VERIDEX CORE ENGINE
-                    </div>
-                    <div className="text-sm font-semibold text-white truncate">
-                      {currentStage.core.engineTitle}
-                    </div>
-                  </div>
-                  <span className="text-[10px] font-mono font-semibold text-[#6EE7B7] tabular-nums shrink-0">
-                    {currentStage.core.verdictLabel}
-                  </span>
-                </div>
-
-                <div className="text-[11px] font-mono text-[#94A3B8] break-all sm:truncate">
-                  {maskValue(currentStage.core.vaultOrGate)}
-                </div>
-
-                {/* Negative vs Positive Verification Proof Cards */}
-                <div className="space-y-2">
-                  {currentStage.core.negativeCheck && (
-                    <div className="p-2.5 rounded-lg bg-rose-950/60 border border-rose-500/30 space-y-0.5">
-                      <div className="text-[11px] font-mono font-semibold text-rose-300">
-                        {currentStage.core.negativeCheck.label}
-                      </div>
-                      <div className="text-[11px] text-rose-200/80 leading-snug">
-                        {currentStage.core.negativeCheck.detail}
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="p-2.5 rounded-lg bg-[#059669]/15 border border-[#10B981]/35 space-y-0.5">
-                    <div className="text-[11px] font-mono font-semibold text-[#6EE7B7]">
-                      {currentStage.core.positiveCheck.label}
-                    </div>
-                    <div className="text-[11px] text-[#E2E8F0] leading-snug">
-                      {maskValue(currentStage.core.positiveCheck.detail)}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Tabular-nums Telemetry Footer */}
-              <div className="grid grid-cols-3 gap-2 pt-2.5 border-t border-white/10">
-                {currentStage.core.metrics.map((m) => (
-                  <div key={m.label} className="min-w-0">
-                    <div className="text-[9px] font-mono text-[#94A3B8] truncate">{m.label}</div>
-                    <div className="text-[11px] font-mono font-semibold text-white tabular-nums truncate">
-                      {maskValue(m.value)}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* COLUMN 3 (Cols 9-12): DEVELOPER WORKSPACE */}
-            <div className="lg:col-span-4 rounded-xl bg-white border border-[#171717]/[0.08] p-3.5 sm:p-5 flex flex-col justify-between gap-4 min-w-0 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-              <div className="space-y-3 min-w-0">
-                <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#171717]/[0.06]">
-                  <div className="min-w-0">
-                    <div className="text-[10px] font-mono uppercase tracking-wider text-[#64748B]">
-                      DEVELOPER SIDE · PAYEE
-                    </div>
-                    <div className="text-sm font-semibold text-[#0F172A] truncate">
-                      {currentStage.developer.persona}
-                    </div>
-                  </div>
-                  <span className="text-[10px] font-mono font-semibold text-[#059669] tabular-nums shrink-0">
-                    VERIFIED DEV
-                  </span>
-                </div>
-
-                <div className="space-y-1">
-                  <div className="text-[11px] font-mono text-[#64748B] break-all sm:truncate">
-                    UPI: {maskValue(currentStage.developer.upi)}
-                  </div>
-                  <div className="text-xs font-mono font-semibold text-[#059669] pt-1">
-                    {currentStage.developer.workspaceState}
-                  </div>
-                  <div className="text-[11px] font-mono text-[#0F172A] break-words">
-                    {maskValue(currentStage.developer.deliverableOrCredit)}
-                  </div>
-                </div>
-              </div>
-
-              <div className="space-y-1.5 pt-2 border-t border-[#171717]/[0.06]">
-                {currentStage.developer.telemetry.map((line, idx) => (
-                  <div
-                    key={idx}
-                    className="flex items-start gap-2 text-[11px] font-mono text-[#334155] leading-relaxed min-w-0"
+                  {/* Bank Digits Box */}
+                  <rect
+                    x="14"
+                    y="84"
+                    width="90"
+                    height="28"
+                    rx="8"
+                    fill="#0F172A"
+                    stroke="rgba(255,255,255,0.14)"
+                  />
+                  <text
+                    x="59"
+                    y="102"
+                    textAnchor="middle"
+                    fill="#94A3B8"
+                    fontSize="11"
+                    fontFamily="JetBrains Mono, monospace"
+                    fontWeight="700"
                   >
-                    <span className="text-[#059669] shrink-0">✓</span>
-                    <span className="min-w-0 break-words">{maskValue(line)}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </motion.div>
+                    •••• 4821
+                  </text>
+
+                  {/* Automatic Frosted Privacy Lens Sweeping Across Bank Digits */}
+                  <motion.rect
+                    x="14"
+                    y="84"
+                    width="46"
+                    height="28"
+                    rx="8"
+                    fill="rgba(16,185,129,0.32)"
+                    stroke="#6EE7B7"
+                    strokeWidth="1.5"
+                    animate={{ x: [14, 58, 14] }}
+                    transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
+                  />
+
+                  <text
+                    x="59"
+                    y="154"
+                    textAnchor="middle"
+                    fill="#6EE7B7"
+                    fontSize="12"
+                    fontFamily="JetBrains Mono, monospace"
+                    fontWeight="700"
+                  >
+                    UPI + Privacy
+                  </text>
+                </g>
+
+                {/* 3D .ZIP Folder Popping Open (🔓) (Right, x=512) */}
+                <g transform="translate(506, 62)">
+                  <motion.rect
+                    width="82"
+                    height="78"
+                    rx="22"
+                    fill="#059669"
+                    stroke="#A7F3D0"
+                    strokeWidth="2.5"
+                    initial={{ scale: 0.9 }}
+                    animate={{ scale: [0.95, 1.04, 1] }}
+                    transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
+                  />
+                  <path
+                    d="M41 20L59 29L41 38L23 29L41 20Z"
+                    fill="none"
+                    stroke="#FFFFFF"
+                    strokeWidth="2.2"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M23 33V49L41 58L59 49V33"
+                    fill="none"
+                    stroke="#FFFFFF"
+                    strokeWidth="2.2"
+                    strokeLinejoin="round"
+                  />
+                  <text
+                    x="41"
+                    y="102"
+                    textAnchor="middle"
+                    fill="#6EE7B7"
+                    fontSize="12"
+                    fontFamily="JetBrains Mono, monospace"
+                    fontWeight="700"
+                  >
+                    🔓 .ZIP Open
+                  </text>
+                </g>
+              </svg>
+            </motion.div>
+          )}
+        </div>
+      </div>
+
+      {/* FULL-WIDTH INSTANT SANDBOX LAUNCH BAR */}
+      <div className="rounded-3xl bg-[#0F172A] text-white p-6 sm:p-8 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 border border-white/10 shadow-xl">
+        <div className="space-y-2 max-w-2xl min-w-0">
+          <div className="text-xs font-mono font-semibold text-[#6EE7B7]">
+            ⚡ 45-Second Live Proof
+          </div>
+          <h3 className="text-xl sm:text-2xl font-semibold tracking-tight text-white leading-snug">
+            Test any public GitHub repo against 3 requirements right now.
+          </h3>
         </div>
 
-        {/* BOTTOM RIM ACTION BAR: Single Clean Bar with Two Direct Actions */}
-        <div className="px-4 sm:px-6 py-3.5 bg-white border-t border-[#171717]/[0.08] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-          <div className="text-xs font-mono text-[#525252] truncate">
-            Vault ID: <span className="text-[#0F172A] font-semibold">yusuff.a968-1@okhdfcbank</span> · 100% deterministic policy gate
-          </div>
-
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                if (onLaunchJuryDemo) {
-                  onLaunchJuryDemo();
-                } else {
-                  window.location.hash = '#jury-speed-demo';
-                  window.dispatchEvent(new PopStateEvent('popstate'));
-                }
-              }}
-              className="w-full sm:w-auto min-h-[42px] px-4 py-2 rounded-[10px] bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-semibold text-center whitespace-normal sm:whitespace-nowrap transition-colors cursor-pointer"
-            >
-              ⚡ Try Live with Any GitHub Repo (45s) &rarr;
-            </button>
-
-            <button
-              type="button"
-              onClick={onGetStarted}
-              className="w-full sm:w-auto min-h-[42px] px-4 py-2 rounded-[10px] bg-[#059669] hover:bg-[#047857] text-white text-xs font-semibold text-center whitespace-normal sm:whitespace-nowrap transition-colors cursor-pointer"
-            >
-              Start Full Contract &rarr;
-            </button>
-          </div>
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full lg:w-auto shrink-0">
+          <button
+            type="button"
+            onClick={handleOpenLiveTest}
+            className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-xl bg-[#059669] hover:bg-[#047857] text-white text-xs sm:text-sm font-semibold text-center transition-colors cursor-pointer shadow-sm"
+          >
+            Launch 45-Sec Live Repo Test &rarr;
+          </button>
+          <button
+            type="button"
+            onClick={onGetStarted}
+            className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-xs sm:text-sm font-semibold text-center transition-colors cursor-pointer"
+          >
+            Start Full Contract &rarr;
+          </button>
         </div>
       </div>
     </div>

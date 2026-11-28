@@ -86,48 +86,98 @@ export function PublicLandingPage({
     videoSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
 
-  const [activeGateCycle, setActiveGateCycle] = useState(0);
-  const [scrollConduitPct, setScrollConduitPct] = useState(25);
-  const gatesGridRef = useRef<HTMLDivElement | null>(null);
+  const [activeChapter, setActiveChapter] = useState<0 | 1 | 2 | 3>(0);
+  const [scrollProgress, setScrollProgress] = useState(0);
+  const [autoAuditClean, setAutoAuditClean] = useState(false);
+  const scrollTrackRef = useRef<HTMLDivElement | null>(null);
 
-  // Looping 2.6s micro-UI phase ticker so every Gate card runs a live fiduciary choreography
+  const STORY_CHAPTERS = [
+    {
+      id: 0 as const,
+      num: '01',
+      title: 'Freeze INR Vault',
+      mobileLabel: '01 Freeze Vault',
+    },
+    {
+      id: 1 as const,
+      num: '02',
+      title: 'Push GitHub PR',
+      mobileLabel: '02 Push Git PR',
+    },
+    {
+      id: 2 as const,
+      num: '03',
+      title: '5-Layer AST Audit',
+      mobileLabel: '03 AI AST Audit',
+    },
+    {
+      id: 3 as const,
+      num: '04',
+      title: 'Instant UPI & ZIP Unlock',
+      mobileLabel: '04 UPI & Unlock',
+    },
+  ];
+
+  // Automatic 2.2s oscillation between Broken Code (Blocked ₹0) and Clean Code (100% Verified) inside Stage 03
   useEffect(() => {
     const timer = window.setInterval(() => {
-      setActiveGateCycle((prev) => (prev + 1) % 2);
-    }, 2600);
+      setAutoAuditClean((prev) => !prev);
+    }, 2200);
     return () => window.clearInterval(timer);
   }, []);
 
-  // Scroll-linked emerald progress conduit across the 4 Gates
+  // True 60fps Cursor-style scroll progress listener across the 260vh sticky track (0.00 -> 1.00)
   useEffect(() => {
-    const updateScrollConduit = () => {
-      const el = gatesGridRef.current;
-      if (!el) return;
-      const rect = el.getBoundingClientRect();
-      const vh = window.innerHeight || 800;
-      const raw = (vh * 0.85 - rect.top) / Math.max(240, rect.height + vh * 0.35);
-      const clamped = Math.max(18, Math.min(100, Math.round(raw * 100)));
-      setScrollConduitPct(clamped);
+    let rafId: number | null = null;
+
+    const updateScrollState = () => {
+      rafId = null;
+      const track = scrollTrackRef.current;
+      if (!track) return;
+      const rect = track.getBoundingClientRect();
+      const viewportH = window.innerHeight || 800;
+      const scrollableDistance = Math.max(1, rect.height - viewportH);
+      const scrolled = -rect.top;
+      const p = Math.max(0, Math.min(1, scrolled / scrollableDistance));
+
+      setScrollProgress(p);
+      const nextChapter: 0 | 1 | 2 | 3 =
+        p < 0.25 ? 0 : p < 0.5 ? 1 : p < 0.75 ? 2 : 3;
+      setActiveChapter(nextChapter);
     };
-    updateScrollConduit();
-    window.addEventListener('scroll', updateScrollConduit, { passive: true });
-    window.addEventListener('resize', updateScrollConduit);
+
+    const onScroll = () => {
+      if (rafId === null) {
+        rafId = window.requestAnimationFrame(updateScrollState);
+      }
+    };
+
+    updateScrollState();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
     return () => {
-      window.removeEventListener('scroll', updateScrollConduit);
-      window.removeEventListener('resize', updateScrollConduit);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
     };
   }, []);
 
-  const LEDGER_TAPE_TOKENS = [
-    'SHA-256 COMMIT PROVENANCE',
-    'AST ZERO-STUB & ZERO-TODO GATE',
-    'LINE-BY-LINE PR DIFF AUDIT',
-    '0 CRITICAL / HIGH CVE SHIELD',
-    'NON-CUSTODIAL INR VAULT (yusuff.a968-1@okhdfcbank)',
-    '12-DIGIT NPCI UTR VERIFICATION',
-    'BILATERAL CLIENT ⇄ DEVELOPER LEDGER',
-    '45-DAY POST-SETTLEMENT WARRANTY',
-  ];
+  const handleScrollToChapter = (chapterIndex: 0 | 1 | 2 | 3) => {
+    const track = scrollTrackRef.current;
+    if (!track) {
+      setActiveChapter(chapterIndex);
+      return;
+    }
+    const rect = track.getBoundingClientRect();
+    const trackTopDoc = window.scrollY + rect.top;
+    const viewportH = window.innerHeight || 800;
+    const scrollableDistance = Math.max(1, rect.height - viewportH);
+    const targetProgress = chapterIndex * 0.25 + 0.08;
+    window.scrollTo({
+      top: trackTopDoc + scrollableDistance * targetProgress,
+      behavior: 'smooth',
+    });
+  };
 
   if (juryDemoOpen) {
     return (
@@ -142,7 +192,7 @@ export function PublicLandingPage({
   }
 
   return (
-    <div className="min-h-[100dvh] bg-[#fafafa] text-[#171717] flex flex-col selection:bg-[#16a34a] selection:text-white font-sans">
+    <div className="min-h-[100dvh] max-w-[100vw] bg-[#fafafa] text-[#171717] flex flex-col selection:bg-[#16a34a] selection:text-white font-sans">
       {/* QUIET NAVIGATION: Logo, section links, Sign in + Start Escrow */}
       <header className="sticky top-0 z-40 w-full bg-[#fafafa]/95 backdrop-blur-md border-b border-[#171717]/[0.08]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
@@ -306,277 +356,361 @@ export function PublicLandingPage({
         </div>
       </section>
 
-      {/* LIVE CRYPTOGRAPHIC & ESCROW LEDGER TAPE (RIGHT BELOW THE HERO) */}
-      <div
-        aria-label="Live Cryptographic and Escrow Ledger Tape"
-        className="w-full bg-[#0F172A] text-[#F8FAFC] border-y border-white/10 py-2.5 overflow-hidden"
-      >
-        <motion.div
-          animate={{ x: ['0%', '-50%'] }}
-          transition={{ duration: 34, repeat: Infinity, ease: 'linear' }}
-          className="flex items-center gap-7 whitespace-nowrap w-max px-4"
-        >
-          {[...LEDGER_TAPE_TOKENS, ...LEDGER_TAPE_TOKENS].map((token, idx) => (
-            <div
-              key={`${token}-${idx}`}
-              className="inline-flex items-center gap-2.5 text-[11px] font-mono tracking-wider text-[#E2E8F0] tabular-nums"
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-[#059669]" />
-              <span>{token}</span>
-              <span className="text-white/25 pl-4" aria-hidden="true">
-                /
-              </span>
-            </div>
-          ))}
-        </motion.div>
-      </div>
-
-      {/* SECTION 2: SCROLL-LINKED 4-GATE FIDUCIARY PROTOCOL & BILATERAL SPOTLIGHT SIMULATOR */}
+      {/* SECTION 2: CURSOR-STYLE SCROLL-LINKED LEFT/RIGHT MORPHING STAGE (LAPTOP & MOBILE) + AUTOMATIC 3-SCENARIO VISUAL THEATER */}
       <section
         ref={videoSectionRef}
-        className="w-full bg-[#FAFAFA] py-14 sm:py-20 px-4 sm:px-6 lg:px-8"
+        className="w-full bg-[#FAFAFA] px-4 sm:px-6 lg:px-8"
       >
-        <div className="max-w-7xl mx-auto space-y-12">
-          {/* Scroll-Reactive 4-Gate Protocol Header + Emerald Progress Conduit */}
-          <div ref={gatesGridRef} className="space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-              <div>
-                <div className="text-xs font-mono text-[#059669] tabular-nums">
-                  4-Gate Fiduciary Escrow Choreography
-                </div>
-                <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[#0F172A] mt-1">
-                  Every rupee locked in vault until real source code passes audit
-                </h2>
-              </div>
-              <div className="text-xs font-mono text-[#525252] tabular-nums">
-                CONDUIT SYNC · {scrollConduitPct}% ACTIVE
-              </div>
-            </div>
-
-            {/* Scroll-Reactive Emerald Progress Conduit Rail */}
-            <div className="w-full h-1.5 rounded-full bg-[#0F172A]/[0.07] overflow-hidden">
-              <div
-                className="h-full bg-[#059669] transition-all duration-300"
-                style={{ width: `${scrollConduitPct}%` }}
-              />
-            </div>
-
-            {/* 4 Scroll-Linked Live Micro-UI Engine Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {/* GATE 01 CARD: Lock milestone budget in vault */}
-              <div className="rounded-2xl bg-[#FFFFFF] border border-[#171717]/[0.08] p-3.5 sm:p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col justify-between gap-3.5 min-w-0">
-                <div className="h-[175px] rounded-xl bg-[#FAFAFA] border border-[#171717]/[0.08] p-3 flex flex-col justify-between overflow-hidden">
-                  <div className="flex items-center justify-between gap-2 text-[10px] font-mono tabular-nums">
-                    <span className="text-[#525252]">GATE 01 · PRE-WORK HOLD</span>
-                    <span
-                      className={`font-semibold transition-colors duration-300 ${
-                        activeGateCycle === 1 ? 'text-[#059669]' : 'text-[#64748B]'
-                      }`}
-                    >
-                      {activeGateCycle === 1 ? '🔒 FROZEN · 29d Hold' : 'OPEN · AWAITING UPI'}
-                    </span>
+        <div className="max-w-7xl mx-auto">
+          {/* PART 1: TALL SCROLL-TRACK CONTAINER (min-h-[260vh]) WITH STICKY VIEWPORT STAGE */}
+          <div ref={scrollTrackRef} className="min-h-[260vh] relative">
+            <div className="sticky top-14 sm:top-16 h-[calc(100dvh-3.5rem)] sm:h-[calc(100dvh-4rem)] flex items-center py-4 sm:py-8">
+              {/* Same Scroll-Driven Split on Both Mobile (col-span-4 / col-span-8) and Laptop (lg:col-span-5 / lg:col-span-7) */}
+              <div className="w-full grid grid-cols-12 gap-3 sm:gap-6 lg:gap-10 items-center">
+                {/* LEFT COLUMN: Scroll-Linked Step Rail (Mobile: col-span-4 bold labels only, zero extra spans; Laptop: lg:col-span-5) */}
+                <div className="col-span-4 lg:col-span-5 space-y-4 lg:space-y-7 text-left min-w-0">
+                  {/* Headline visible on Laptop */}
+                  <div className="hidden lg:block space-y-2">
+                    <div className="text-xs font-mono uppercase tracking-widest text-[#059669]">
+                      Autonomous Escrow Architecture
+                    </div>
+                    <h2 className="text-3xl xl:text-4xl font-bold tracking-[-0.025em] text-[#0F172A] leading-[1.12] text-balance">
+                      Code verified by AI. Rupees released by math.
+                    </h2>
                   </div>
 
-                  {/* Animated Bilateral Transfer Rail */}
-                  <div className="space-y-2 my-auto">
-                    <div className="flex items-center justify-between text-[11px] font-mono text-[#0F172A] tabular-nums">
-                      <span className="truncate">Client UPI (-₹25,000.00)</span>
-                      <span className="text-[#059669] font-semibold">→ Vault</span>
-                    </div>
-                    <div className="relative h-2 rounded-full bg-[#0F172A]/10 overflow-hidden">
-                      <motion.div
-                        animate={{ x: ['-100%', '100%'] }}
-                        transition={{ duration: 2.2, repeat: Infinity, ease: [0.22, 1, 0.36, 1] }}
-                        className="w-1/2 h-full rounded-full bg-[#059669]"
+                  {/* Vertical Step Rail with Continuous Scroll-Filled Emerald Progress Line */}
+                  <div className="relative pl-3 sm:pl-5 space-y-2.5 sm:space-y-3.5">
+                    {/* Continuous Vertical Track + Scroll-Filled Emerald Progress Line */}
+                    <div className="absolute left-0 top-1 bottom-1 w-1 sm:w-1.5 rounded-full bg-slate-200 overflow-hidden">
+                      <div
+                        className="w-full bg-[#059669] transition-all duration-75"
+                        style={{ height: `${Math.round(scrollProgress * 100)}%` }}
                       />
                     </div>
-                    <div className="text-[10px] font-mono text-[#525252] truncate">
-                      Veridex Vault: <span className="text-[#0F172A] font-semibold">yusuff.a968-1@okhdfcbank</span>
-                    </div>
-                  </div>
 
-                  <div className="pt-2 border-t border-[#171717]/[0.06] flex items-center justify-between text-[10px] font-mono tabular-nums">
-                    <span className="text-[#059669] font-semibold">HOLD UTR: 419283746510</span>
-                    <span className="text-[#525252]">NPCI 12-DIGIT</span>
-                  </div>
-                </div>
-
-                <div className="space-y-1">
-                  <h3 className="text-sm sm:text-base font-semibold text-[#0F172A]">
-                    Lock milestone budget in vault
-                  </h3>
-                  <p className="text-xs text-[#525252] leading-relaxed">
-                    Client freezes ₹ into Veridex Vault via 12-digit Hold UTR before code begins.
-                  </p>
-                </div>
-              </div>
-
-              {/* GATE 02 CARD: Push GitHub PR & commit SHA */}
-              <div className="rounded-2xl bg-[#FFFFFF] border border-[#171717]/[0.08] p-3.5 sm:p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col justify-between gap-3.5 min-w-0">
-                <div className="h-[175px] rounded-xl bg-[#FAFAFA] border border-[#171717]/[0.08] p-3 flex flex-col justify-between overflow-hidden">
-                  <div className="flex items-center justify-between gap-2 text-[10px] font-mono tabular-nums">
-                    <span className="text-[#525252]">GATE 02 · GIT INTAKE</span>
-                    <span className="text-[#059669] font-semibold">
-                      {activeGateCycle === 1 ? 'PR #14 · 3/3 Scope Mapped' : 'COMMIT efad80c → main'}
-                    </span>
-                  </div>
-
-                  {/* Miniature Git Commit & Diff Stack */}
-                  <div className="space-y-1.5 my-auto font-mono text-[10px] tabular-nums">
-                    <div className="flex items-center justify-between px-2 py-1 rounded bg-white border border-[#171717]/[0.07]">
-                      <span className="text-[#0F172A] truncate">ReviewsPage.tsx</span>
-                      <span className="text-[#059669] font-semibold shrink-0">+135</span>
-                    </div>
-                    <div className="flex items-center justify-between px-2 py-1 rounded bg-white border border-[#171717]/[0.07]">
-                      <span className="text-[#0F172A] truncate">deepCodeVerifier.ts</span>
-                      <span className="text-[#059669] font-semibold shrink-0">+94</span>
-                    </div>
-                    <div className="flex items-center justify-between px-2 py-1 rounded bg-white border border-[#171717]/[0.07]">
-                      <span className="text-[#0F172A] truncate">escrowVault.ts</span>
-                      <span className="text-[#059669] font-semibold shrink-0">+62</span>
-                    </div>
-                  </div>
-
-                  <div className="pt-2 border-t border-[#171717]/[0.06] flex items-center justify-between text-[10px] font-mono tabular-nums">
-                    <span className="text-[#0F172A] font-semibold">SHA: efad80c → main</span>
-                    <span className="text-[#525252]">🔒 Source Protected</span>
+                    {STORY_CHAPTERS.map((chapter) => {
+                      const isActive = activeChapter === chapter.id;
+                      return (
+                        <button
+                          key={chapter.id}
+                          type="button"
+                          onClick={() => handleScrollToChapter(chapter.id)}
+                          className={`w-full min-h-[44px] sm:min-h-[54px] px-2 sm:px-4 py-2 sm:py-3 rounded-xl sm:rounded-2xl text-left transition-all duration-300 cursor-pointer flex items-center ${
+                            isActive
+                              ? 'bg-white shadow-sm border border-slate-200/90 text-[#0F172A] scale-[1.02] opacity-100'
+                              : 'bg-transparent border border-transparent text-[#0F172A] opacity-35 hover:opacity-70'
+                          }`}
+                        >
+                          <strong className="block text-xs sm:text-base lg:text-lg font-bold tracking-tight leading-snug break-words">
+                            {chapter.num} · {chapter.title}
+                          </strong>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
-                <div className="space-y-1">
-                  <h3 className="text-sm sm:text-base font-semibold text-[#0F172A]">
-                    Push GitHub PR &amp; commit SHA
-                  </h3>
-                  <p className="text-xs text-[#525252] leading-relaxed">
-                    Developer submits repository, PR diff, and commit SHA while source stays locked.
-                  </p>
-                </div>
-              </div>
-
-              {/* GATE 03 CARD: 5-Layer AI code & workflow audit */}
-              <div className="rounded-2xl bg-[#FFFFFF] border border-[#171717]/[0.08] p-3.5 sm:p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col justify-between gap-3.5 min-w-0">
-                <div className="h-[175px] rounded-xl bg-[#0F172A] text-[#F8FAFC] border border-[#0F172A] p-3 flex flex-col justify-between overflow-hidden relative">
-                  <div className="flex items-center justify-between gap-2 text-[10px] font-mono tabular-nums">
-                    <span className="text-[#94A3B8]">GATE 03 · 5-LAYER AUDIT</span>
-                    <span
-                      className={`font-semibold transition-colors duration-300 ${
-                        activeGateCycle === 0 ? 'text-rose-400' : 'text-[#6EE7B7]'
+                {/* RIGHT COLUMN: Pinned Morphing Visual Canvas (Mobile: col-span-8, Laptop: lg:col-span-7) */}
+                <div className="col-span-8 lg:col-span-7 min-w-0">
+                  <div className="min-h-[300px] sm:min-h-[390px] lg:min-h-[440px] rounded-2xl sm:rounded-3xl bg-[#0F172A] p-4 sm:p-8 lg:p-10 relative overflow-hidden shadow-2xl border border-white/10 flex flex-col justify-between">
+                    {/* Ambient Studio Lighting */}
+                    <div
+                      className={`pointer-events-none absolute inset-0 transition-opacity duration-500 ${
+                        activeChapter === 2 && !autoAuditClean
+                          ? 'bg-[radial-gradient(circle_at_50%_50%,rgba(225,29,72,0.22),transparent_68%)]'
+                          : 'bg-[radial-gradient(circle_at_50%_50%,rgba(16,185,129,0.22),transparent_68%)]'
                       }`}
-                    >
-                      {activeGateCycle === 0 ? '✗ BLOCKED · ₹0.00' : '✓ 100% VERIFIED'}
-                    </span>
-                  </div>
+                    />
 
-                  {/* Animated Code Scanner Window */}
-                  <div className="space-y-1.5 my-auto font-mono text-[10px]">
-                    {activeGateCycle === 0 ? (
-                      <div className="p-2 rounded bg-rose-950/70 border border-rose-500/40 text-rose-200 space-y-1">
-                        <div className="text-rose-300 font-semibold">
-                          line 42: TODO: mock payout stub
-                        </div>
-                        <div className="text-[9px] text-rose-300/80">
-                          AST Stub Gate triggered → Payout capped at ₹0.00
-                        </div>
+                    {/* Top Minimal Stage Header (No manual toggles, no extra span clutter) */}
+                    <div className="relative z-10 flex items-center justify-between gap-2">
+                      <strong className="text-xs sm:text-sm font-mono font-bold text-[#6EE7B7]">
+                        {STORY_CHAPTERS[activeChapter].num} · {STORY_CHAPTERS[activeChapter].title}
+                      </strong>
+                      <div className="text-[11px] font-mono text-slate-400 tabular-nums">
+                        0{activeChapter + 1} / 04
                       </div>
-                    ) : (
-                      <div className="space-y-1.5">
-                        <div className="text-[10px] text-[#E2E8F0] truncate">
-                          verifyHoldUtr(utr) &amp;&amp; runJuryRequirementAudit()
-                        </div>
-                        <div className="grid grid-cols-3 gap-1 text-[9px] font-semibold text-[#6EE7B7] tabular-nums">
-                          <span className="px-1.5 py-1 rounded bg-[#059669]/20 border border-[#10B981]/30 truncate">
-                            ✓ AST Clean
-                          </span>
-                          <span className="px-1.5 py-1 rounded bg-[#059669]/20 border border-[#10B981]/30 truncate">
-                            ✓ 0 CVEs
-                          </span>
-                          <span className="px-1.5 py-1 rounded bg-[#059669]/20 border border-[#10B981]/30 truncate">
-                            ✓ 3/3 Flows
-                          </span>
-                        </div>
-                      </div>
-                    )}
+                    </div>
+
+                    {/* CENTER-STAGE AUTOMATICALLY MORPHING SVG SCULPTURE */}
+                    <div className="relative z-10 my-auto py-4 sm:py-6 flex items-center justify-center">
+                      {/* STAGE 01 (Scroll 0.00 - 0.25): Freeze INR Vault */}
+                      {activeChapter === 0 && (
+                        <motion.div
+                          key="scroll-stage-01"
+                          initial={{ opacity: 0, scale: 0.92 }}
+                          animate={{ opacity: 1, scale: 1 }}
+                          transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+                          className="w-full max-w-md flex flex-col items-center gap-5"
+                        >
+                          <svg
+                            viewBox="0 0 360 150"
+                            className="w-full h-auto overflow-visible"
+                            role="img"
+                            aria-label="Client Rupees flowing into the Veridex INR Escrow Vault"
+                          >
+                            {/* Client ₹ Node */}
+                            <rect
+                              x="16"
+                              y="43"
+                              width="64"
+                              height="64"
+                              rx="18"
+                              fill="rgba(255,255,255,0.06)"
+                              stroke="rgba(255,255,255,0.2)"
+                              strokeWidth="2"
+                            />
+                            <text
+                              x="48"
+                              y="83"
+                              textAnchor="middle"
+                              fill="#FFFFFF"
+                              fontSize="26"
+                              fontFamily="JetBrains Mono, monospace"
+                              fontWeight="800"
+                            >
+                              ₹
+                            </text>
+
+                            {/* Energy Conduit Track */}
+                            <line
+                              x1="88"
+                              y1="75"
+                              x2="218"
+                              y2="75"
+                              stroke="rgba(255,255,255,0.14)"
+                              strokeWidth="5"
+                              strokeLinecap="round"
+                            />
+                            <motion.line
+                              x1="88"
+                              y1="75"
+                              x2="218"
+                              y2="75"
+                              stroke="#10B981"
+                              strokeWidth="5"
+                              strokeLinecap="round"
+                              initial={{ pathLength: 0 }}
+                              animate={{ pathLength: [0.15, 1, 0.15] }}
+                              transition={{ duration: 2.0, repeat: Infinity, ease: 'easeInOut' }}
+                            />
+                            {/* Streaming Rupee Orb */}
+                            <motion.circle
+                              r="7"
+                              cy="75"
+                              fill="#6EE7B7"
+                              animate={{ cx: [92, 212] }}
+                              transition={{ duration: 1.5, repeat: Infinity, ease: [0.22, 1, 0.36, 1] }}
+                            />
+
+                            {/* Rotating Vault Ring + QR Core */}
+                            <g transform="translate(285, 75)">
+                              <motion.circle
+                                r="56"
+                                fill="none"
+                                stroke="rgba(16,185,129,0.45)"
+                                strokeWidth="2.5"
+                                strokeDasharray="8 6"
+                                animate={{ rotate: 360 }}
+                                transition={{ duration: 18, repeat: Infinity, ease: 'linear' }}
+                              />
+                              <rect
+                                x="-38"
+                                y="-38"
+                                width="76"
+                                height="76"
+                                rx="20"
+                                fill="#064E3B"
+                                stroke="#10B981"
+                                strokeWidth="3"
+                              />
+                              {/* Vector QR Core */}
+                              <path
+                                d="M-18 -18h14v14h-14v-14zm4 4v6h6v-6h-6zm18 -4h14v14h-14v-14zm4 4v6h6v-6h-6zM-18 4h14v14h-14v-14zm4 4v6h6v-6h-6zm18 -4h6v6h-6v-6zm8 0h6v6h-6v-6zm-8 8h6v6h-6v-6zm8 0h6v6h-6v-6z"
+                                fill="#6EE7B7"
+                              />
+                            </g>
+                          </svg>
+
+                          <div className="px-4 py-1.5 rounded-full bg-[#059669]/20 border border-[#10B981]/50 text-xs sm:text-sm font-mono font-bold text-[#6EE7B7]">
+                            🔒 ₹25,000 Frozen
+                          </div>
+                        </motion.div>
+                      )}
+
+                      {/* STAGE 02 (Scroll 0.25 - 0.50): Push GitHub PR */}
+                      {activeChapter === 1 && (
+                        <motion.div
+                          key="scroll-stage-02"
+                          initial={{ opacity: 0, scale: 0.92 }}
+                          animate={{ opacity: 1, scale: 1 }}
+                          transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+                          className="w-full max-w-md flex flex-col items-center gap-5"
+                        >
+                          <svg
+                            viewBox="0 0 380 130"
+                            className="w-full h-auto overflow-visible"
+                            role="img"
+                            aria-label="Git commit branch merging into main"
+                          >
+                            {/* Main Branch Track */}
+                            <line
+                              x1="28"
+                              y1="95"
+                              x2="352"
+                              y2="95"
+                              stroke="rgba(255,255,255,0.18)"
+                              strokeWidth="4.5"
+                              strokeLinecap="round"
+                            />
+                            {/* Curved Feature Branch Merging into Main */}
+                            <motion.path
+                              d="M 68 95 C 110 95, 128 28, 190 28 C 252 28, 270 95, 312 95"
+                              fill="none"
+                              stroke="#10B981"
+                              strokeWidth="4.5"
+                              strokeLinecap="round"
+                              initial={{ pathLength: 0 }}
+                              animate={{ pathLength: 1 }}
+                              transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1] }}
+                            />
+                            {/* Traveling Commit Orb */}
+                            <motion.circle
+                              r="7"
+                              fill="#6EE7B7"
+                              animate={{
+                                cx: [68, 190, 312],
+                                cy: [95, 28, 95],
+                              }}
+                              transition={{ duration: 2.0, repeat: Infinity, ease: 'easeInOut' }}
+                            />
+                            <circle cx="68" cy="95" r="7" fill="#0F172A" stroke="#94A3B8" strokeWidth="3" />
+                            <circle cx="190" cy="28" r="8" fill="#10B981" />
+                            <circle cx="312" cy="95" r="9" fill="#10B981" stroke="#6EE7B7" strokeWidth="3" />
+                          </svg>
+
+                          {/* 3 Floating Glass File-Type Cubes (.tsx, .ts, .sql) */}
+                          <div className="flex items-center justify-center gap-3 sm:gap-4">
+                            {['.tsx', '.ts', '.sql'].map((ext) => (
+                              <div
+                                key={ext}
+                                className="px-3.5 sm:px-4 py-2 rounded-2xl bg-white/[0.08] border border-white/15 text-xs sm:text-sm font-mono font-bold text-[#6EE7B7] shadow-lg"
+                              >
+                                {ext}
+                              </div>
+                            ))}
+                          </div>
+                        </motion.div>
+                      )}
+
+                      {/* STAGE 03 (Scroll 0.50 - 0.75): 5-Layer AST Audit (Automatic Broken -> Clean Loop) */}
+                      {activeChapter === 2 && (
+                        <motion.div
+                          key={`scroll-stage-03-${autoAuditClean ? 'clean' : 'broken'}`}
+                          initial={{ opacity: 0, scale: 0.92 }}
+                          animate={{ opacity: 1, scale: 1 }}
+                          transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+                          className="w-full max-w-md flex flex-col items-center gap-5"
+                        >
+                          {/* Visual Vector Code Block with Automatic Sweeping Laser Beam */}
+                          <div className="relative w-full max-w-[260px] sm:max-w-xs rounded-2xl bg-slate-900/90 border border-white/15 p-4 sm:p-5 space-y-3 overflow-hidden">
+                            <motion.div
+                              animate={{ y: ['0%', '340%', '0%'] }}
+                              transition={{ duration: 2.1, repeat: Infinity, ease: 'easeInOut' }}
+                              className={`pointer-events-none absolute left-0 right-0 h-1 ${
+                                autoAuditClean
+                                  ? 'bg-[#10B981] shadow-[0_0_16px_#10B981]'
+                                  : 'bg-rose-500 shadow-[0_0_16px_#F43F5E]'
+                              }`}
+                            />
+                            <div className="h-2.5 w-3/4 rounded-full bg-emerald-400/40" />
+                            <div className="h-2.5 w-5/6 rounded-full bg-emerald-400/40" />
+                            <div
+                              className={`h-3 rounded-full transition-colors duration-300 ${
+                                autoAuditClean ? 'w-2/3 bg-emerald-400/60' : 'w-full bg-rose-500'
+                              }`}
+                            />
+                            <div className="h-2.5 w-1/2 rounded-full bg-emerald-400/40" />
+                          </div>
+
+                          {/* Automatic Status Verdict Pill */}
+                          <div
+                            className={`px-4 py-1.5 rounded-full text-xs sm:text-sm font-mono font-bold border transition-colors duration-300 ${
+                              autoAuditClean
+                                ? 'bg-[#059669]/20 border-[#10B981]/50 text-[#6EE7B7]'
+                                : 'bg-rose-500/20 border-rose-400/50 text-rose-300'
+                            }`}
+                          >
+                            {autoAuditClean ? '✓ 100% AST Verified' : '✕ Stub Blocked · ₹0'}
+                          </div>
+                        </motion.div>
+                      )}
+
+                      {/* STAGE 04 (Scroll 0.75 - 1.00): Instant UPI & ZIP Unlock */}
+                      {activeChapter === 3 && (
+                        <motion.div
+                          key="scroll-stage-04"
+                          initial={{ opacity: 0, scale: 0.92 }}
+                          animate={{ opacity: 1, scale: 1 }}
+                          transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+                          className="w-full max-w-md flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-6"
+                        >
+                          {/* Physical Thermal Receipt Card Sliding Out */}
+                          <div className="w-40 sm:w-48">
+                            <div className="h-2.5 rounded-t-full bg-slate-700 border border-white/15" />
+                            <motion.div
+                              initial={{ y: -14 }}
+                              animate={{ y: 0 }}
+                              transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                              className="mx-1.5 p-3.5 sm:p-4 rounded-b-2xl bg-white text-[#0F172A] shadow-xl border-t-2 border-dashed border-slate-300 text-center space-y-1"
+                            >
+                              <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
+                                UPI RECEIPT
+                              </div>
+                              <div className="text-xs sm:text-sm font-mono font-bold text-[#059669]">
+                                +₹25,000 Paid ✓
+                              </div>
+                            </motion.div>
+                          </div>
+
+                          {/* 3D Vector .ZIP Cube Unlocked */}
+                          <div className="flex flex-col items-center gap-2">
+                            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br from-[#059669] to-[#047857] border border-[#6EE7B7]/50 shadow-[0_0_30px_rgba(16,185,129,0.35)] flex flex-col items-center justify-center text-white">
+                              <svg className="w-6 h-6 sm:w-7 sm:h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+                              </svg>
+                              <strong className="text-[10px] font-mono font-bold">.ZIP</strong>
+                            </div>
+                            <div className="px-3 py-1 rounded-full bg-[#059669]/20 border border-[#10B981]/50 text-xs font-mono font-bold text-[#6EE7B7]">
+                              🔓 Code Unlocked
+                            </div>
+                          </div>
+                        </motion.div>
+                      )}
+                    </div>
+
+                    {/* Bottom Scroll Progress Indicator Bar */}
+                    <div className="relative z-10 flex items-center gap-2 pt-3 border-t border-white/10">
+                      {STORY_CHAPTERS.map((ch) => (
+                        <div
+                          key={ch.id}
+                          className={`h-1.5 rounded-full transition-all duration-300 ${
+                            activeChapter === ch.id
+                              ? 'flex-1 bg-[#10B981]'
+                              : 'w-3 sm:w-5 bg-white/20'
+                          }`}
+                        />
+                      ))}
+                    </div>
                   </div>
-
-                  <div className="pt-2 border-t border-white/10 flex items-center justify-between text-[10px] font-mono tabular-nums text-[#94A3B8]">
-                    <span>Tri-Agent AST + CVE Mesh</span>
-                    <span className="text-white font-semibold">
-                      {activeGateCycle === 0 ? '0/3 PASS' : '3/3 PASS'}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="space-y-1">
-                  <h3 className="text-sm sm:text-base font-semibold text-[#0F172A]">
-                    5-Layer AI code &amp; workflow audit
-                  </h3>
-                  <p className="text-xs text-[#525252] leading-relaxed">
-                    Blocks TODO stubs or mismatched repos (₹0) and verifies real AST, CVEs, and workflows.
-                  </p>
-                </div>
-              </div>
-
-              {/* GATE 04 CARD: Sign off, print receipt & unlock code */}
-              <div className="rounded-2xl bg-[#FFFFFF] border border-[#171717]/[0.08] p-3.5 sm:p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col justify-between gap-3.5 min-w-0">
-                <div className="h-[175px] rounded-xl bg-[#FAFAFA] border border-[#171717]/[0.08] p-3 flex flex-col justify-between overflow-hidden">
-                  <div className="flex items-center justify-between gap-2 text-[10px] font-mono tabular-nums">
-                    <span className="text-[#525252]">GATE 04 · SETTLEMENT</span>
-                    <span className="text-[#059669] font-semibold">SETTLED · 45D SLA</span>
-                  </div>
-
-                  {/* Miniature Graphite Thermal Printer Slot */}
-                  <div className="my-auto">
-                    <div className="h-2 rounded-t-md bg-[#0F172A]" />
-                    <motion.div
-                      animate={{ y: [0, 2, 0] }}
-                      transition={{ duration: 2.4, repeat: Infinity, ease: [0.22, 1, 0.36, 1] }}
-                      className="mx-1 p-2 rounded-b-md bg-white border-x border-b border-dashed border-[#0F172A]/25 font-mono text-[10px] space-y-1 shadow-2xs tabular-nums"
-                    >
-                      <div className="flex items-center justify-between text-[#059669] font-semibold">
-                        <span>+₹25,000.00 CREDITED</span>
-                        <span>PAID</span>
-                      </div>
-                      <div className="text-[9px] text-[#525252] truncate">
-                        REL UTR: 519299887766 · yusuff.a968-1@okhdfcbank
-                      </div>
-                    </motion.div>
-                  </div>
-
-                  <div className="pt-2 border-t border-[#171717]/[0.06] flex items-center justify-between text-[10px] font-mono tabular-nums">
-                    <span className="text-[#0F172A] font-semibold">
-                      {activeGateCycle === 1 ? '🔓 Source Unlocked · 45d Warranty' : '🔒 repo.zip → 🔓 Unlocked'}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="space-y-1">
-                  <h3 className="text-sm sm:text-base font-semibold text-[#0F172A]">
-                    Sign off, print receipt &amp; unlock code
-                  </h3>
-                  <p className="text-xs text-[#525252] leading-relaxed">
-                    Client releases UPI payout, printing the bilateral thermal receipt and unlocking code.
-                  </p>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Synchronized Bilateral Client ⇄ Veridex Core ⇄ Developer Spotlight Simulator */}
-          <div className="space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
-              <div>
-                <div className="text-xs font-mono text-[#059669]">
-                  Bilateral Client ⇄ Veridex Core ⇄ Developer Spotlight
-                </div>
-                <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[#0F172A] mt-1">
-                  From contract lock to ₹ settlement receipt
-                </h2>
-              </div>
-              <p className="text-xs text-[#525252] font-mono">
-                Select any gate tab to inspect live bilateral state transitions
-              </p>
-            </div>
-
+          {/* PART 2: 100% AUTOMATIC 3-SCENARIO LOOPING VISUAL THEATER */}
+          <div className="py-12 sm:py-16">
             <VeridexShowcasePlayer
               onGetStarted={() => onOpenAuth('CREATE_ACCOUNT')}
               onLaunchJuryDemo={handleOpenJuryDemo}
