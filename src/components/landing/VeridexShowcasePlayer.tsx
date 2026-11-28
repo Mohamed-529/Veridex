@@ -47,9 +47,9 @@ export function VeridexShowcasePlayer({
   const ringDashOffset = ringCircumference * (1 - progressPct / 100);
 
   const scenarioTitles = [
-    '01 · Scope Mismatch Blocked (₹0)',
-    '02 · Half-Finished Code Rejected (2/3)',
-    '03 · 100% Verified → UPI Payout & Privacy Shield',
+    'Scope Mismatch Blocked (₹0)',
+    'Half-Finished Code Rejected (2/3)',
+    '100% Verified → UPI Payout & Privacy Shield',
   ] as const;
 
   return (
@@ -67,50 +67,16 @@ export function VeridexShowcasePlayer({
           }`}
         />
 
-        {/* Top Theater Header: Active Scenario Title + Automatic 3.5s Progress Ring + 3 Step Dots */}
-        <div className="relative z-10 flex items-center justify-between gap-3 pb-5 border-b border-white/10">
-          <div className="flex items-center gap-3 min-w-0">
-            {/* Smooth SVG Progress Ring */}
-            <div className="relative w-8 h-8 flex items-center justify-center shrink-0">
-              <svg className="w-8 h-8 -rotate-90" viewBox="0 0 32 32">
-                <circle
-                  cx="16"
-                  cy="16"
-                  r="12"
-                  fill="none"
-                  stroke="rgba(255,255,255,0.14)"
-                  strokeWidth="2.5"
-                />
-                <circle
-                  cx="16"
-                  cy="16"
-                  r="12"
-                  fill="none"
-                  stroke={
-                    scenarioIdx === 0
-                      ? '#F43F5E'
-                      : scenarioIdx === 1
-                      ? '#F59E0B'
-                      : '#10B981'
-                  }
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                  strokeDasharray={ringCircumference}
-                  strokeDashoffset={ringDashOffset}
-                />
-              </svg>
-              <strong className="absolute text-[10px] font-mono text-white">
-                0{scenarioIdx + 1}
-              </strong>
-            </div>
-
-            <h3 className="text-sm sm:text-lg font-semibold tracking-tight text-white truncate">
+        {/* Top Theater Header: Centered Scenario Title (No numbers) */}
+        <div className="relative z-10 flex flex-col items-center justify-center gap-3 pb-5 border-b border-white/10 text-center">
+          <div className="w-full flex items-center justify-center min-w-0">
+            <h3 className="text-base sm:text-xl md:text-2xl lg:text-3xl font-bold tracking-tight text-white text-center text-balance">
               {scenarioTitles[scenarioIdx]}
             </h3>
           </div>
 
           {/* Automatic Scenario Indicator Bars */}
-          <div className="flex items-center gap-1.5 shrink-0" aria-hidden="true">
+          <div className="flex items-center justify-center gap-1.5 shrink-0" aria-hidden="true">
             {[0, 1, 2].map((i) => (
               <div
                 key={i}

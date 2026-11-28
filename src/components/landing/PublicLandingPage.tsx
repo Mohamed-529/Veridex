@@ -90,6 +90,33 @@ export function PublicLandingPage({
   const [scrollProgress, setScrollProgress] = useState(0);
   const [autoAuditClean, setAutoAuditClean] = useState(false);
   const scrollTrackRef = useRef<HTMLDivElement | null>(null);
+  const scenarioTheaterRef = useRef<HTMLDivElement | null>(null);
+
+  // Option C Bottom-Center Morphing Pill -> Elevated 4-Item Floating Capsule Navbar (Mobile < 768px)
+  const [mobileNavExpanded, setMobileNavExpanded] = useState(false);
+  const [mobileNavVisible, setMobileNavVisible] = useState(true);
+  const [mobileScrollPct, setMobileScrollPct] = useState(25);
+  const [activeLandingNav, setActiveLandingNav] = useState<'overview' | 'flow' | 'test' | 'escrow'>('overview');
+  const lastScrollYRef = useRef(0);
+  const mobileNavContainerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!mobileNavExpanded) return;
+    const handlePointerDown = (e: MouseEvent | TouchEvent) => {
+      if (
+        mobileNavContainerRef.current &&
+        !mobileNavContainerRef.current.contains(e.target as Node)
+      ) {
+        setMobileNavExpanded(false);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('touchstart', handlePointerDown, { passive: true });
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('touchstart', handlePointerDown);
+    };
+  }, [mobileNavExpanded]);
 
   const STORY_CHAPTERS = [
     {
@@ -126,12 +153,44 @@ export function PublicLandingPage({
     return () => window.clearInterval(timer);
   }, []);
 
-  // True 60fps Cursor-style scroll progress listener across the 260vh sticky track (0.00 -> 1.00)
+  // True 60fps Cursor-style scroll progress listener across the 260vh sticky track (0.00 -> 1.00) + Mobile Pill Hide/Show
   useEffect(() => {
     let rafId: number | null = null;
 
+    let initializedScroll = false;
+
     const updateScrollState = () => {
       rafId = null;
+      const currentY = window.scrollY || document.documentElement.scrollTop || 0;
+      const maxScroll = Math.max(
+        1,
+        document.documentElement.scrollHeight - window.innerHeight
+      );
+      const docPct = Math.min(100, Math.max(15, Math.round((currentY / maxScroll) * 100)));
+      setMobileScrollPct(currentY < 24 ? 25 : docPct);
+
+      if (!initializedScroll) {
+        // On initial page entry, always show the bottom-center menu button
+        initializedScroll = true;
+        lastScrollYRef.current = currentY;
+        setMobileNavVisible(true);
+      } else {
+        const delta = currentY - lastScrollYRef.current;
+        if (currentY < 64) {
+          setMobileNavVisible(true);
+          setActiveLandingNav('overview');
+        } else if (delta > 12) {
+          // Only hide when actively scrolling down toward the bottom
+          setMobileNavVisible(false);
+          setMobileNavExpanded(false);
+          lastScrollYRef.current = currentY;
+        } else if (delta < -6) {
+          // Show again when scrolling up
+          setMobileNavVisible(true);
+          lastScrollYRef.current = currentY;
+        }
+      }
+
       const track = scrollTrackRef.current;
       if (!track) return;
       const rect = track.getBoundingClientRect();
@@ -144,6 +203,9 @@ export function PublicLandingPage({
       const nextChapter: 0 | 1 | 2 | 3 =
         p < 0.25 ? 0 : p < 0.5 ? 1 : p < 0.75 ? 2 : 3;
       setActiveChapter(nextChapter);
+      if (rect.top <= viewportH * 0.45 && rect.bottom >= viewportH * 0.35) {
+        setActiveLandingNav('flow');
+      }
     };
 
     const onScroll = () => {
@@ -396,13 +458,13 @@ export function PublicLandingPage({
                           key={chapter.id}
                           type="button"
                           onClick={() => handleScrollToChapter(chapter.id)}
-                          className={`w-full min-h-[44px] sm:min-h-[54px] px-2 sm:px-4 py-2 sm:py-3 rounded-xl sm:rounded-2xl text-left transition-all duration-300 cursor-pointer flex items-center ${
+                          className={`w-full min-h-[48px] sm:min-h-[60px] lg:min-h-[68px] px-2.5 sm:px-4 lg:px-5 py-2.5 sm:py-3.5 rounded-xl sm:rounded-2xl text-left transition-all duration-300 cursor-pointer flex items-center ${
                             isActive
                               ? 'bg-white shadow-sm border border-slate-200/90 text-[#0F172A] scale-[1.02] opacity-100'
                               : 'bg-transparent border border-transparent text-[#0F172A] opacity-35 hover:opacity-70'
                           }`}
                         >
-                          <strong className="block text-xs sm:text-base lg:text-lg font-bold tracking-tight leading-snug break-words">
+                          <strong className="block text-sm sm:text-lg md:text-xl lg:text-2xl xl:text-[26px] font-bold tracking-tight leading-snug break-words">
                             {chapter.num} · {chapter.title}
                           </strong>
                         </button>
@@ -710,7 +772,7 @@ export function PublicLandingPage({
           </div>
 
           {/* PART 2: 100% AUTOMATIC 3-SCENARIO LOOPING VISUAL THEATER */}
-          <div className="py-12 sm:py-16">
+          <div ref={scenarioTheaterRef} className="py-12 sm:py-16">
             <VeridexShowcasePlayer
               onGetStarted={() => onOpenAuth('CREATE_ACCOUNT')}
               onLaunchJuryDemo={handleOpenJuryDemo}
@@ -721,6 +783,145 @@ export function PublicLandingPage({
 
       {/* SECTION 3: GLOBAL UNIFIED SITE FOOTER */}
       <SiteFooter onNavigateAuth={(mode) => onOpenAuth(mode)} variant="light" />
+
+      {/* MOBILE BOTTOM-CENTER CIRCULAR MENU BUTTON -> ELEVATED 4-ITEM FLOATING CAPSULE NAVBAR (Positioned above the bottom-left Embarko badge so neither overlaps) */}
+      <div
+        ref={mobileNavContainerRef}
+        className={`md:hidden fixed inset-x-0 bottom-[calc(3.25rem+env(safe-area-inset-bottom))] z-50 flex flex-col items-center pointer-events-none px-3 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          mobileNavVisible
+            ? 'translate-y-0 opacity-100'
+            : 'translate-y-32 opacity-0'
+        }`}
+      >
+        {/* EXPANDED 4-ITEM ELEVATED FLOATING CAPSULE NAVBAR (Appears slightly above the circular bottom-center button when triggered) */}
+        <div
+          data-testid="landing-mobile-floating-4-navbar"
+          aria-hidden={!mobileNavExpanded}
+          className={`w-full max-w-[358px] mb-3 rounded-full bg-[#E5E7EB]/95 backdrop-blur-2xl border border-white/85 shadow-[0_18px_42px_rgba(15,23,42,0.22),0_4px_12px_rgba(15,23,42,0.08)] p-1.5 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] origin-bottom ${
+            mobileNavExpanded
+              ? 'pointer-events-auto scale-100 opacity-100 translate-y-0'
+              : 'pointer-events-none scale-75 opacity-0 translate-y-6 h-0 mb-0 p-0 overflow-hidden border-0'
+          }`}
+        >
+          <div className="grid grid-cols-4 gap-1 items-center">
+            {[
+              {
+                id: 'overview' as const,
+                label: 'Overview',
+                action: () => {
+                  setActiveLandingNav('overview');
+                  setMobileNavExpanded(false);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                },
+                icon: (
+                  <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.1}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" />
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M14 2v6h6M9 15l2 2 4-4" />
+                  </svg>
+                ),
+              },
+              {
+                id: 'flow' as const,
+                label: 'How It Works',
+                action: () => {
+                  setActiveLandingNav('flow');
+                  setMobileNavExpanded(false);
+                  scrollToVideo();
+                },
+                icon: (
+                  <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.1}>
+                    <rect x="3" y="3" width="7" height="7" rx="1.75" />
+                    <rect x="14" y="3" width="7" height="7" rx="1.75" />
+                    <rect x="3" y="14" width="7" height="7" rx="1.75" />
+                    <rect x="14" y="14" width="7" height="7" rx="1.75" />
+                  </svg>
+                ),
+              },
+              {
+                id: 'test' as const,
+                label: '45s Test',
+                action: () => {
+                  setActiveLandingNav('test');
+                  setMobileNavExpanded(false);
+                  handleOpenJuryDemo();
+                },
+                icon: (
+                  <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.1}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                  </svg>
+                ),
+              },
+              {
+                id: 'escrow' as const,
+                label: 'Escrow',
+                action: () => {
+                  setActiveLandingNav('escrow');
+                  setMobileNavExpanded(false);
+                  onOpenAuth('CREATE_ACCOUNT');
+                },
+                icon: (
+                  <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.1}>
+                    <circle cx="12" cy="12" r="9" />
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4m0 4h.01" />
+                  </svg>
+                ),
+              },
+            ].map((item) => {
+              const isActive = activeLandingNav === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={item.action}
+                  className={`min-w-0 min-h-[52px] py-1.5 px-1 rounded-full flex flex-col items-center justify-center gap-0.5 transition-all duration-200 cursor-pointer active:scale-95 ${
+                    isActive
+                      ? 'bg-white/95 text-[#0F172A] shadow-[0_2px_10px_rgba(15,23,42,0.1)] font-bold'
+                      : 'text-[#4B5563] hover:text-[#111827] font-medium'
+                  }`}
+                >
+                  <div
+                    className={`w-7 h-7 rounded-xl flex items-center justify-center transition-colors ${
+                      isActive
+                        ? 'bg-[#2563EB] text-white shadow-xs'
+                        : 'text-[#4B5563]'
+                    }`}
+                  >
+                    {item.icon}
+                  </div>
+                  <span className="text-[10.5px] leading-tight truncate max-w-full px-1">
+                    {item.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* SOFT TACTILE CIRCULAR 2x2 GRID BUTTON AT BOTTOM-CENTER (Matches image_20a90cae.png) */}
+        <button
+          type="button"
+          data-testid="landing-mobile-morphing-nav-pill"
+          aria-expanded={mobileNavExpanded}
+          aria-label={
+            mobileNavExpanded
+              ? 'Collapse 4-item navigation menu'
+              : 'Expand 4-item navigation menu'
+          }
+          onClick={() => setMobileNavExpanded((prev) => !prev)}
+          className={`pointer-events-auto w-14 h-14 rounded-full flex items-center justify-center transition-all duration-200 active:scale-95 cursor-pointer border ${
+            mobileNavExpanded
+              ? 'bg-[#0F172A] text-white border-[#0F172A] shadow-[0_14px_30px_rgba(15,23,42,0.28)]'
+              : 'bg-gradient-to-b from-[#F4F5F7] to-[#E5E7EB] text-[#4B5563] border-white/90 shadow-[0_10px_24px_rgba(15,23,42,0.16),inset_0_1px_1px_rgba(255,255,255,0.9)]'
+          }`}
+        >
+          <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.85}>
+            <rect x="4" y="4" width="6.5" height="6.5" rx="1.8" />
+            <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8" />
+            <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8" />
+            <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8" />
+          </svg>
+        </button>
+      </div>
     </div>
   );
 }

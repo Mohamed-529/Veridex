@@ -51,17 +51,71 @@ export function AppShell({
   const role = currentUser?.role ?? 'CLIENT';
 
   const [personaMenuOpen, setPersonaMenuOpen] = useState(false);
+  const [mobileNavExpanded, setMobileNavExpanded] = useState(false);
+  const [mobileNavVisible, setMobileNavVisible] = useState(true);
+  const [mobileScrollPct, setMobileScrollPct] = useState(100);
   const personaRef = useRef<HTMLDivElement>(null);
+  const mobileNavRef = useRef<HTMLElement>(null);
+  const lastScrollYRef = useRef(0);
 
-  // Close persona dropdown when clicking outside
+  // Close persona dropdown and expanded mobile pill menu when clicking outside
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
       if (personaRef.current && !personaRef.current.contains(e.target as Node)) {
         setPersonaMenuOpen(false);
       }
+      if (mobileNavRef.current && !mobileNavRef.current.contains(e.target as Node)) {
+        setMobileNavExpanded(false);
+      }
     }
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  // Collapse expanded mobile pill whenever route changes
+  useEffect(() => {
+    setMobileNavExpanded(false);
+    setMobileNavVisible(true);
+  }, [currentPath]);
+
+  // Show mobile bottom menu button on page entry, hide only when scrolling down, show on scroll up
+  useEffect(() => {
+    let initializedScroll = false;
+
+    const handleScroll = () => {
+      const currentY = window.scrollY || 0;
+      const docHeight = Math.max(
+        1,
+        document.documentElement.scrollHeight - window.innerHeight
+      );
+      const pct = docHeight > 20 ? Math.min(100, Math.max(15, Math.round((currentY / docHeight) * 100))) : 100;
+      setMobileScrollPct(pct);
+
+      if (!initializedScroll) {
+        initializedScroll = true;
+        lastScrollYRef.current = currentY;
+        setMobileNavVisible(true);
+        return;
+      }
+
+      const delta = currentY - lastScrollYRef.current;
+      if (currentY < 48) {
+        setMobileNavVisible(true);
+      } else if (delta > 12) {
+        // Scrolling down -> hide & collapse
+        setMobileNavVisible(false);
+        setMobileNavExpanded(false);
+        lastScrollYRef.current = currentY;
+      } else if (delta < -6) {
+        // Scrolling up -> show
+        setMobileNavVisible(true);
+        lastScrollYRef.current = currentY;
+      }
+    };
+
+    handleScroll();
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
   const navDestinations: NavDestination[] = role === 'CLIENT'
@@ -347,79 +401,124 @@ export function AppShell({
         <SiteFooter onNavigatePath={(path) => navigate(path)} variant="subtle" />
       </div>
 
-      {/* Native-Style Mobile Bottom Workflow Bar (Unslop 16px SVG stroke 1.5 icons, zero emojis) */}
+      {/* Mobile Bottom-Center Circular Menu Button -> Expands into Elevated 4-Item Capsule Bar Above It (Positioned above the bottom-left Embarko badge) */}
       <nav
+        ref={mobileNavRef}
         aria-label="Mobile Workflow Navigation"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-xl border-t border-[#171717]/[0.08] shadow-[0_-4px_20px_rgba(0,0,0,0.04)] pb-[env(safe-area-inset-bottom)]"
+        className={`lg:hidden fixed inset-x-0 bottom-[calc(3.25rem+env(safe-area-inset-bottom))] z-40 flex flex-col items-center justify-center px-3 pointer-events-none transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          mobileNavVisible
+            ? 'translate-y-0 opacity-100'
+            : 'translate-y-32 opacity-0'
+        }`}
       >
-        <div className="grid grid-cols-4 h-16 px-1">
-          {navDestinations.map((dest) => {
-            const isActive =
-              currentPath === dest.path ||
-              (dest.path !== '/' && currentPath.startsWith(dest.path));
-            const shortLabel =
-              dest.path === '/marketplace'
-                ? role === 'CLIENT'
-                  ? 'Directory'
-                  : 'Workspace'
-                : dest.path === '/dashboard'
-                ? 'Contracts'
-                : dest.path === '/reviews'
-                ? role === 'CLIENT'
-                  ? 'Escrow'
-                  : 'Deliver'
-                : 'Passport';
+        {/* EXPANDED 4-ITEM FLOATING CAPSULE NAVBAR (Appears slightly above the circular bottom-center button when triggered) */}
+        <div
+          className={`pointer-events-auto w-full max-w-[358px] rounded-full bg-[#E5E7EB]/95 backdrop-blur-2xl border border-white/85 shadow-[0_18px_44px_rgba(15,23,42,0.22)] p-1.5 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] origin-bottom ${
+            mobileNavExpanded
+              ? 'mb-3 scale-100 opacity-100 translate-y-0'
+              : 'h-0 mb-0 p-0 border-0 scale-75 opacity-0 translate-y-6 overflow-hidden pointer-events-none'
+          }`}
+        >
+          <div className="grid grid-cols-4 items-center gap-1">
+            {navDestinations.map((dest) => {
+              const isActive =
+                currentPath === dest.path ||
+                (dest.path !== '/' && currentPath.startsWith(dest.path));
+              const shortLabel =
+                dest.path === '/marketplace'
+                  ? role === 'CLIENT'
+                    ? 'Directory'
+                    : 'Workspace'
+                  : dest.path === '/dashboard'
+                  ? 'Contracts'
+                  : dest.path === '/reviews'
+                  ? role === 'CLIENT'
+                    ? 'Escrow'
+                    : 'Deliver'
+                  : 'Passport';
 
-            return (
-              <Link
-                key={dest.path}
-                to={dest.path}
-                className={`flex flex-col items-center justify-center gap-1 rounded-[10px] transition-colors ${
-                  isActive
-                    ? 'text-[#171717] font-medium'
-                    : 'text-[#737373] hover:text-[#171717]'
-                }`}
-              >
-                <span
-                  className={`px-3 py-1 rounded-[8px] transition-colors ${
-                    isActive ? 'bg-[#f4f4f5] text-[#171717]' : 'text-[#737373]'
+              return (
+                <Link
+                  key={dest.path}
+                  to={dest.path}
+                  onClick={() => setMobileNavExpanded(false)}
+                  className={`min-h-[54px] py-1.5 px-1 rounded-full flex flex-col items-center justify-center gap-1 transition-all duration-200 ${
+                    isActive
+                      ? 'bg-[#D1D5DB]/90 text-[#0F172A] font-semibold shadow-inner'
+                      : 'text-[#4B5563] hover:text-[#0F172A]'
                   }`}
                 >
-                  <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-                    {dest.path === '/marketplace' ? (
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z" />
-                    ) : dest.path === '/dashboard' ? (
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 00.75-.75 2.25 2.25 0 00-.1-.664m-5.8 0A2.251 2.251 0 0113.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25z" />
-                    ) : dest.path === '/reviews' ? (
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
-                    ) : (
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
-                    )}
-                  </svg>
-                </span>
-                <span className="text-[11px] leading-tight truncate max-w-full">
-                  {shortLabel}
-                </span>
-              </Link>
-            );
-          })}
+                  <span
+                    className={`w-7 h-7 rounded-xl flex items-center justify-center transition-colors ${
+                      isActive
+                        ? 'bg-[#2563EB] text-white shadow-xs'
+                        : 'text-[#4B5563]'
+                    }`}
+                  >
+                    <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                      {dest.path === '/marketplace' ? (
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z" />
+                      ) : dest.path === '/dashboard' ? (
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 00.75-.75 2.25 2.25 0 00-.1-.664m-5.8 0A2.251 2.251 0 0113.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25z" />
+                      ) : dest.path === '/reviews' ? (
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
+                      ) : (
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
+                      )}
+                    </svg>
+                  </span>
+                  <span className="text-[11px] leading-none tracking-tight truncate max-w-full">
+                    {shortLabel}
+                  </span>
+                </Link>
+              );
+            })}
 
-          {/* 4th Mobile Action Button: + New Project (Client) or Contracts Overview (Developer) */}
-          <button
-            type="button"
-            onClick={role === 'CLIENT' ? onOpenCreateProject : () => navigate('/dashboard')}
-            className="flex flex-col items-center justify-center gap-1 text-[#16a34a] font-medium cursor-pointer"
-          >
-            <span className="px-3 py-1 rounded-[8px] bg-[#16a34a]/10 text-[#16a34a]">
-              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-              </svg>
-            </span>
-            <span className="text-[11px] leading-tight">
-              {role === 'CLIENT' ? 'New Project' : 'Overview'}
-            </span>
-          </button>
+            {/* 4th Capsule Item: New Project (Client) or Overview (Developer) */}
+            <button
+              type="button"
+              onClick={() => {
+                setMobileNavExpanded(false);
+                if (role === 'CLIENT') {
+                  onOpenCreateProject();
+                } else {
+                  navigate('/dashboard');
+                }
+              }}
+              className="min-h-[54px] py-1.5 px-1 rounded-full flex flex-col items-center justify-center gap-1 text-[#4B5563] hover:text-[#0F172A] transition-colors cursor-pointer"
+            >
+              <span className="w-7 h-7 rounded-xl bg-[#059669]/15 text-[#059669] flex items-center justify-center">
+                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                </svg>
+              </span>
+              <span className="text-[11px] leading-none tracking-tight font-medium">
+                {role === 'CLIENT' ? 'New Project' : 'Overview'}
+              </span>
+            </button>
+          </div>
         </div>
+
+        {/* SOFT TACTILE CIRCULAR 2x2 GRID BUTTON AT BOTTOM-CENTER (Matches image_20a90cae.png) */}
+        <button
+          type="button"
+          data-testid="mobile-morphing-nav-pill"
+          aria-expanded={mobileNavExpanded}
+          aria-label={mobileNavExpanded ? 'Close navigation menu' : 'Open navigation menu'}
+          onClick={() => setMobileNavExpanded((prev) => !prev)}
+          className={`pointer-events-auto w-14 h-14 rounded-full flex items-center justify-center transition-all duration-200 active:scale-95 cursor-pointer border ${
+            mobileNavExpanded
+              ? 'bg-[#0F172A] text-white border-[#0F172A] shadow-[0_14px_30px_rgba(15,23,42,0.28)]'
+              : 'bg-gradient-to-b from-[#F4F5F7] to-[#E5E7EB] text-[#4B5563] border-white/90 shadow-[0_10px_24px_rgba(15,23,42,0.16),inset_0_1px_1px_rgba(255,255,255,0.9)]'
+          }`}
+        >
+          <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.85}>
+            <rect x="4" y="4" width="6.5" height="6.5" rx="1.8" />
+            <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8" />
+            <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8" />
+            <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8" />
+          </svg>
+        </button>
       </nav>
     </div>
   );
