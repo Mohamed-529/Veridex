@@ -254,64 +254,67 @@ export function PublicLandingPage({
   }
 
   return (
-    <div className="min-h-[100dvh] max-w-[100vw] bg-[#fafafa] text-[#171717] flex flex-col selection:bg-[#16a34a] selection:text-white font-sans">
-      {/* QUIET NAVIGATION: Logo, section links, Sign in + Start Escrow */}
-      <header className="sticky top-0 z-40 w-full bg-[#fafafa]/95 backdrop-blur-md border-b border-[#171717]/[0.08]">
+    <div className="min-h-[100dvh] max-w-[100vw] bg-[#F7F5EE] text-[#132019] flex flex-col selection:bg-[#146C4E] selection:text-white font-sans">
+      {/* EDITORIAL NAVIGATION: Veridex: Contracts & Escrow + section links + Sign in & Start Escrow */}
+      <header className="sticky top-0 z-40 w-full bg-[#F7F5EE]/95 backdrop-blur-md border-b border-[#E6E2D6]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
           <div className="flex items-center gap-4 lg:gap-8 min-w-0">
             <button
               type="button"
               onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-              className="flex items-center cursor-pointer group shrink-0"
+              className="flex items-center gap-2.5 cursor-pointer group shrink-0 min-w-0"
             >
-              <VeridexLogo size="sm" theme="light" showWordmark className="group-hover:opacity-85 transition-opacity" />
+              <VeridexLogo size="sm" theme="light" showWordmark={false} className="group-hover:opacity-85 transition-opacity shrink-0" />
+              <span className="font-editorial text-lg sm:text-2xl font-medium text-[#132019] tracking-tight truncate">
+                Veridex<span className="hidden lg:inline">: Contracts &amp; Escrow</span>
+              </span>
             </button>
 
-            <nav className="hidden md:flex items-center gap-6 text-sm text-[#525252] font-normal">
+            <nav className="hidden md:flex items-center gap-6 text-sm text-[#3D4D44] font-normal">
               <button
                 type="button"
                 onClick={scrollToVideo}
-                className="hover:text-[#171717] transition-colors cursor-pointer whitespace-nowrap"
+                className="hover:text-[#132019] transition-colors cursor-pointer whitespace-nowrap"
               >
                 How it works
               </button>
               <button
                 type="button"
                 onClick={() => onOpenAuth('CREATE_ACCOUNT')}
-                className="hover:text-[#171717] transition-colors cursor-pointer whitespace-nowrap"
+                className="hover:text-[#132019] transition-colors cursor-pointer whitespace-nowrap"
               >
                 Clients
               </button>
               <button
                 type="button"
                 onClick={() => onOpenAuth('CREATE_ACCOUNT')}
-                className="hover:text-[#171717] transition-colors cursor-pointer whitespace-nowrap"
+                className="hover:text-[#132019] transition-colors cursor-pointer whitespace-nowrap"
               >
                 Developers
               </button>
               <button
                 type="button"
                 onClick={scrollToVideo}
-                className="hover:text-[#171717] transition-colors cursor-pointer whitespace-nowrap"
+                className="hover:text-[#132019] transition-colors cursor-pointer whitespace-nowrap"
               >
                 Verification
               </button>
             </nav>
           </div>
 
-          {/* Quiet text link for Sign in + 1 primary button */}
+          {/* Quiet text link for Sign in + 1 Deep Forest Emerald primary button */}
           <div className="flex items-center gap-2.5 sm:gap-4 shrink-0">
             <button
               type="button"
               onClick={() => onOpenAuth('SIGN_IN')}
-              className="text-sm font-normal text-[#525252] hover:text-[#171717] transition-colors cursor-pointer whitespace-nowrap px-1 py-2"
+              className="text-sm font-normal text-[#3D4D44] hover:text-[#132019] transition-colors cursor-pointer whitespace-nowrap px-1 py-2"
             >
               Sign in
             </button>
             <button
               type="button"
               onClick={() => onOpenAuth('CREATE_ACCOUNT')}
-              className="px-3 sm:px-4 py-2 min-h-[38px] rounded-[10px] bg-[#171717] hover:bg-[#262626] text-white text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shadow-xs"
+              className="px-3.5 sm:px-4 py-2 min-h-[38px] rounded-xl bg-[#146C4E] hover:bg-[#0F5A40] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap shadow-xs"
             >
               Start Escrow
             </button>
@@ -319,23 +322,23 @@ export function PublicLandingPage({
         </div>
       </header>
 
-      {/* SECTION 1: ARCHITECTURAL SPLIT HERO (Left: Headline, Single-Line Animated Tagline & Email CTA; Right/Mobile-Below: Live 3D Verification Node Mesh) */}
-      <section className="relative w-full overflow-hidden bg-[#F8F9FA] border-b border-[#102A24]/[0.08]">
+      {/* SECTION 1: ARCHITECTURAL SPLIT HERO (Left: Editorial Serif Headline, Tagline & Email CTA; Right/Mobile-Below: Live 3D Verification Node Mesh) */}
+      <section className="relative w-full overflow-hidden bg-[#F7F5EE] border-b border-[#E6E2D6]">
         {/* Animated Multi-Line Diagonal Architectural SVG Background with Center Readability Mask */}
         <ArchitecturalHeroBackground />
 
-        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16 lg:py-20">
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 lg:py-16">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
             {/* LEFT COLUMN (Cols 1-6): Main Headline, Letter-by-Letter Animated Tagline & Work Email CTA */}
             <div className="lg:col-span-6 space-y-6 text-left min-w-0">
-              <h1 className="text-3xl sm:text-5xl lg:text-[52px] font-bold tracking-[-0.03em] text-[#0F172A] leading-[1.06] text-balance">
+              <h1 className="font-editorial text-3xl sm:text-5xl lg:text-[50px] font-medium tracking-[-0.02em] text-[#132019] leading-[1.08] text-balance">
                 Get paid automatically when your code passes verification
               </h1>
 
               {/* Single-Line Letter-by-Letter Animated Tagline (Strictly constrained inside left column so it never overlaps 3D box) */}
               <p
                 aria-label={HERO_TAGLINE}
-                className="max-w-full overflow-hidden text-xs sm:text-[13px] font-medium tracking-[-0.01em] text-[#102A24]/90 leading-relaxed whitespace-normal break-words"
+                className="max-w-full overflow-hidden text-xs sm:text-[13px] font-medium tracking-[-0.01em] text-[#132019]/90 leading-relaxed whitespace-normal break-words"
               >
                 {HERO_TAGLINE_WORDS.map((wordObj, wIdx) => (
                   <React.Fragment key={`${wordObj.word}-${wIdx}`}>
@@ -355,7 +358,7 @@ export function PublicLandingPage({
                             }}
                             className={`inline-block ${
                               isAccent
-                                ? 'text-[#059669] font-semibold drop-shadow-[0_0_6px_rgba(5,150,105,0.28)]'
+                                ? 'text-[#146C4E] font-semibold drop-shadow-[0_0_6px_rgba(20,108,78,0.28)]'
                                 : ''
                             }`}
                           >
@@ -373,7 +376,7 @@ export function PublicLandingPage({
                     initial={{ opacity: 1 }}
                     animate={{ opacity: [1, 0.25, 1] }}
                     transition={{ duration: 0.65, repeat: Infinity, ease: 'easeInOut' }}
-                    className="inline-block w-[2px] h-[0.95em] ml-0.5 align-[-0.12em] bg-[#059669] shadow-[0_0_8px_rgba(5,150,105,0.55)]"
+                    className="inline-block w-[2px] h-[0.95em] ml-0.5 align-[-0.12em] bg-[#146C4E] shadow-[0_0_8px_rgba(20,108,78,0.55)]"
                   />
                 )}
               </p>
@@ -388,11 +391,11 @@ export function PublicLandingPage({
                       onChange={(e) => setHeroEmail(e.target.value)}
                       placeholder="Work email"
                       aria-label="Work email"
-                      className="w-full min-w-0 sm:flex-1 min-h-[44px] h-11 px-3.5 rounded-[10px] bg-white border border-[#102A24]/18 text-base sm:text-sm text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:border-[#059669] shadow-2xs transition-colors"
+                      className="w-full min-w-0 sm:flex-1 min-h-[44px] h-11 px-3.5 rounded-xl bg-white border border-[#D8D4C7] text-base sm:text-sm text-[#132019] placeholder:text-[#64746B] focus:outline-none focus:border-[#146C4E] shadow-2xs transition-colors"
                     />
                     <button
                       type="submit"
-                      className="w-full sm:w-auto min-h-[44px] h-11 px-6 rounded-[10px] bg-[#059669] hover:bg-[#047857] text-white text-sm font-semibold text-center transition-colors whitespace-normal sm:whitespace-nowrap cursor-pointer shadow-[0_2px_6px_rgba(5,150,105,0.22)]"
+                      className="w-full sm:w-auto min-h-[44px] h-11 px-6 rounded-xl bg-[#146C4E] hover:bg-[#0F5A40] text-white text-sm font-semibold text-center transition-colors whitespace-normal sm:whitespace-nowrap cursor-pointer shadow-[0_2px_6px_rgba(20,108,78,0.22)]"
                     >
                       Start Escrow
                     </button>
@@ -403,7 +406,7 @@ export function PublicLandingPage({
                   type="button"
                   data-testid="launch-jury-speed-demo-btn"
                   onClick={handleOpenJuryDemo}
-                  className="w-full min-h-[44px] px-4 py-2.5 rounded-[10px] bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs sm:text-sm font-semibold text-center transition-colors whitespace-normal sm:whitespace-nowrap cursor-pointer shadow-sm border border-[#059669]/35"
+                  className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-[#123126] hover:bg-[#1B4636] text-white text-xs sm:text-sm font-semibold text-center transition-colors whitespace-normal sm:whitespace-nowrap cursor-pointer shadow-sm border border-[#146C4E]/45"
                 >
                   ⚡ 45-Sec Jury Live Test (Verify Code &amp; Print Payout Receipt)
                 </button>
@@ -415,13 +418,122 @@ export function PublicLandingPage({
               <InteractiveEscrowPipeline3D />
             </div>
           </div>
+
+          {/* SIGNATURE VAULT SUMMARY + 2-COLUMN CONTRACT & ESCROW PREVIEW (Matches image_06a832f0.png on Laptop & Mobile) */}
+          <div className="mt-10 sm:mt-12 space-y-5">
+            <div className="veridex-vault-hero rounded-2xl p-5 sm:p-6 text-white">
+              <div className="flex items-center justify-between gap-3 mb-2">
+                <span className="text-xs sm:text-sm font-medium text-white/90 tracking-tight">
+                  Vault Summary
+                </span>
+                <VeridexLogo size="sm" theme="dark" showWordmark className="shrink-0" />
+              </div>
+              <div className="flex items-baseline gap-2.5">
+                <span className="text-2xl sm:text-3xl font-semibold tracking-tight text-white tabular-nums">
+                  ₹8,500
+                </span>
+                <span className="text-base sm:text-xl font-normal text-[#B8D8C9]">
+                  Locked
+                </span>
+              </div>
+              <div className="mt-2.5 pt-2.5 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs text-[#CFE6DC]">
+                <span className="font-mono break-all sm:truncate">
+                  UPI ID: yusuff.a968-1@okhdfcbank
+                </span>
+                <button
+                  type="button"
+                  onClick={handleOpenJuryDemo}
+                  className="text-xs font-medium text-[#A7F3D0] hover:text-white underline-offset-4 hover:underline cursor-pointer"
+                >
+                  Verify Live Repository &rarr;
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
+              <div className="p-5 sm:p-6 rounded-2xl veridex-editorial-card flex flex-col justify-between gap-4">
+                <div className="space-y-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <h2 className="font-editorial text-xl sm:text-2xl font-medium text-[#132019] leading-snug">
+                      Core Payment Gateway &amp; OAuth2 Microservice Contract
+                    </h2>
+                    <span className="px-3 py-1 rounded-full bg-[#DCFCE7] text-[#146C4E] text-xs font-semibold shrink-0">
+                      Active
+                    </span>
+                  </div>
+                  <ul className="space-y-1 text-xs sm:text-sm text-[#132019]">
+                    <li className="flex items-center gap-2">
+                      <span className="text-[#146C4E] font-bold">&bull;</span>
+                      <span>Audit Log</span>
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <span className="text-[#146C4E] font-bold">&bull;</span>
+                      <span>Contract PDF</span>
+                    </li>
+                  </ul>
+                </div>
+
+                <div className="pt-3 border-t border-[#E6E2D6] flex items-center justify-between gap-3">
+                  <span className="text-xl sm:text-2xl font-semibold text-[#132019] tabular-nums">
+                    ₹2,275.00
+                  </span>
+                  <div className="flex -space-x-2 overflow-hidden">
+                    <img
+                      src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=900&q=80"
+                      alt="Developer"
+                      referrerPolicy="no-referrer"
+                      className="inline-block h-8 w-8 rounded-full ring-2 ring-white object-cover"
+                    />
+                    <img
+                      src="https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=900&q=80"
+                      alt="Client"
+                      referrerPolicy="no-referrer"
+                      className="inline-block h-8 w-8 rounded-full ring-2 ring-white object-cover"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-5 sm:p-6 rounded-2xl veridex-editorial-card flex flex-col justify-between gap-4">
+                <div className="space-y-3">
+                  <h2 className="font-editorial text-xl sm:text-2xl font-medium text-[#132019]">
+                    Escrow &amp; Payouts
+                  </h2>
+                  <div className="space-y-2 text-xs sm:text-sm">
+                    <div className="flex items-center justify-between gap-2 text-[#3D4D44]">
+                      <span>Escrow Details</span>
+                      <span className="font-semibold text-[#132019] tabular-nums">₹2,500.00</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#E6E2D6]">
+                      <span className="text-base sm:text-lg font-semibold text-[#132019] tabular-nums">
+                        ₹2,275.00
+                      </span>
+                      <span className="font-mono text-xs text-[#3D4D44]">yusuff.a968-1</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 pt-0.5 text-[#3D4D44]">
+                      <span>Freeze Request</span>
+                      <span className="font-semibold text-[#132019]">Veridex Vault</span>
+                    </div>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => onOpenAuth('CREATE_ACCOUNT')}
+                  className="w-full py-3 px-4 min-h-[44px] rounded-xl bg-[#146C4E] hover:bg-[#0F5A40] text-white text-xs sm:text-sm font-semibold text-center shadow-xs transition-colors cursor-pointer"
+                >
+                  Freeze ₹2,500.00 into Veridex Vault
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
       {/* SECTION 2: CURSOR-STYLE SCROLL-LINKED LEFT/RIGHT MORPHING STAGE (LAPTOP & MOBILE) + AUTOMATIC 3-SCENARIO VISUAL THEATER */}
       <section
         ref={videoSectionRef}
-        className="w-full bg-[#FAFAFA] px-4 sm:px-6 lg:px-8"
+        className="w-full bg-[#F7F5EE] px-4 sm:px-6 lg:px-8"
       >
         <div className="max-w-7xl mx-auto">
           {/* PART 1: TALL SCROLL-TRACK CONTAINER (min-h-[260vh]) WITH STICKY VIEWPORT STAGE */}

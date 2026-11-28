@@ -12,7 +12,7 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import { Link, usePathname, useNavigate } from '../../router/Router.tsx';
-import type { User } from '../../types/domain.ts';
+import type { Contract, User } from '../../types/domain.ts';
 import { SiteFooter } from './SiteFooter.tsx';
 import { VeridexLogo } from '../brand/VeridexLogo.tsx';
 import {
@@ -21,9 +21,12 @@ import {
   getUserFullProfile,
   isDemoSandboxUser,
 } from '../../utils/developerProfiles.ts';
+import { VERIDEX_ESCROW_VAULT_UPI } from '../../utils/escrowVault.ts';
+import { getLocalMilestoneState } from '../../utils/localWorkflowStore.ts';
 
 interface AppShellProps {
   currentUser: User | null;
+  activeContract?: Contract | null;
   onSwitchPersona: (userId: string) => Promise<void>;
   statusBanner: { type: 'success' | 'error' | 'info'; message: string } | null;
   onStartTour: () => void;
@@ -42,12 +45,13 @@ interface NavDestination {
 
 export function AppShell({
   currentUser,
+  activeContract,
   onSwitchPersona,
   statusBanner,
   onStartTour,
   onOpenSearch,
   onOpenCreateProject,
-  onOpenAuthPortal,
+  onOpenAuthPortal: _onOpenAuthPortal,
   onSignOut,
   children,
 }: AppShellProps) {
@@ -58,7 +62,7 @@ export function AppShell({
   const [personaMenuOpen, setPersonaMenuOpen] = useState(false);
   const [mobileNavExpanded, setMobileNavExpanded] = useState(false);
   const [mobileNavVisible, setMobileNavVisible] = useState(true);
-  const [mobileScrollPct, setMobileScrollPct] = useState(100);
+  const [_mobileScrollPct, setMobileScrollPct] = useState(100);
   const personaRef = useRef<HTMLDivElement>(null);
   const mobileNavRef = useRef<HTMLElement>(null);
   const lastScrollYRef = useRef(0);
@@ -107,12 +111,10 @@ export function AppShell({
       if (currentY < 48) {
         setMobileNavVisible(true);
       } else if (delta > 12) {
-        // Scrolling down -> hide & collapse
         setMobileNavVisible(false);
         setMobileNavExpanded(false);
         lastScrollYRef.current = currentY;
       } else if (delta < -6) {
-        // Scrolling up -> show
         setMobileNavVisible(true);
         lastScrollYRef.current = currentY;
       }
@@ -135,6 +137,23 @@ export function AppShell({
         { path: '/trust', label: 'Evidence Passport' },
       ];
 
+  const desktopTabLinks: Array<{ path: string; label: string }> =
+    role === 'CLIENT'
+      ? [
+          { path: '/', label: 'Dashboard' },
+          { path: '/marketplace', label: 'Developer Directory' },
+          { path: '/dashboard', label: 'Contracts' },
+          { path: '/reviews', label: 'Escrow & Payouts' },
+          { path: '/intelligence', label: 'Reports' },
+        ]
+      : [
+          { path: '/', label: 'Dashboard' },
+          { path: '/marketplace', label: 'Workspace' },
+          { path: '/dashboard', label: 'Contracts' },
+          { path: '/reviews', label: 'Submit Delivery' },
+          { path: '/trust', label: 'Evidence Passport' },
+        ];
+
   const personas = [
     {
       id: 'client_01',
@@ -143,7 +162,7 @@ export function AppShell({
       org: 'Acme FinTech Buyer',
       avatar: 'EV',
       avatarUrl: DEFAULT_DEVELOPER_AVATARS['client_01'],
-      color: 'bg-emerald-600',
+      color: 'bg-[#146C4E]',
     },
     {
       id: 'dev_01',
@@ -152,7 +171,7 @@ export function AppShell({
       org: 'Core Systems Lead',
       avatar: 'MC',
       avatarUrl: DEFAULT_DEVELOPER_AVATARS['dev_01'],
-      color: 'bg-blue-600',
+      color: 'bg-[#1B4636]',
     },
   ];
 
@@ -169,7 +188,7 @@ export function AppShell({
           : personas.find((p) => p.id === currentUser.id)?.org ?? currentUser.email,
         avatar: getInitials(currentUser.name),
         avatarUrl: savedUserProfile?.avatarUrl || DEFAULT_DEVELOPER_AVATARS[currentUser.id],
-        color: currentUser.role === 'DEVELOPER' ? 'bg-blue-600' : 'bg-emerald-600',
+        color: currentUser.role === 'DEVELOPER' ? 'bg-[#1B4636]' : 'bg-[#146C4E]',
       }
     : personas[0];
 
@@ -183,56 +202,53 @@ export function AppShell({
     }
   };
 
+  // Compute live Vault Summary figures for the persistent Deep Forest Emerald Vault Banner
+  const firstMsId = activeContract?.milestones?.[0]?.id || 'ms_seed_01';
+  const localMsState = activeContract
+    ? getLocalMilestoneState(activeContract.id, firstMsId)
+    : null;
+  const vaultCents = activeContract?.totalBudgetCents && activeContract.totalBudgetCents > 0
+    ? activeContract.totalBudgetCents
+    : 850000;
+  const vaultInrFormatted = `₹${Math.round(vaultCents / 100).toLocaleString('en-IN')}`;
+  const isSettledVault =
+    activeContract?.status === 'COMPLETED' ||
+    localMsState?.paypalTx?.status === 'CAPTURED';
+  const vaultStatusWord = isSettledVault ? 'Settled' : 'Locked';
+
   return (
-    <div className="min-h-[100dvh] bg-[#F8FAFC] text-[#0F172A] flex flex-col font-sans selection:bg-[#059669] selection:text-white">
+    <div className="min-h-[100dvh] bg-[#F7F5EE] text-[#132019] flex flex-col font-sans selection:bg-[#146C4E] selection:text-white">
       {/* ─────────────────────────────────────────────────────────────
-          TOP NAVBAR: Crisp Stripe / Xflow Enterprise Header (1280px)
+          TOP EDITORIAL HEADER & UNDERLINE TABS (Matches image_06a832f0.png)
       ───────────────────────────────────────────────────────────── */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-xl border-b border-[#E2E8F0]">
+      <header className="sticky top-0 z-40 bg-[#F7F5EE]/95 backdrop-blur-xl border-b border-[#E6E2D6]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          {/* Top Row: Editorial Brand Title + Search Pill + Account & Primary Action */}
           <div className="flex items-center justify-between h-14 sm:h-16 gap-2 sm:gap-4">
-            
-            {/* ZONE 1: CLEAN VERIDEX BRAND LOGO */}
-            <div className="flex items-center shrink-0 min-w-0">
-              <Link to="/" className="flex items-center group">
-                <VeridexLogo size="sm" theme="light" showWordmark className="group-hover:opacity-90 transition" />
+            {/* ZONE 1: EDITORIAL SERIF TITLE ("Veridex: Contracts & Escrow") */}
+            <div className="flex items-center gap-2.5 shrink-0 min-w-0">
+              <Link to="/" className="flex items-center gap-2.5 group min-w-0">
+                <VeridexLogo size="sm" theme="light" showWordmark={false} className="group-hover:opacity-90 transition shrink-0" />
+                <span className="font-editorial text-lg sm:text-2xl font-medium text-[#132019] tracking-tight truncate">
+                  Veridex<span className="hidden md:inline">: Contracts &amp; Escrow</span>
+                </span>
               </Link>
             </div>
 
-            {/* ZONE 2: CLEAN 3-TAB CENTER NAVIGATION */}
-            <nav className="hidden lg:flex items-center bg-[#F1F5F9] p-1 rounded-xl border border-[#E2E8F0]">
-              {navDestinations.map((dest) => {
-                const isActive =
-                  currentPath === dest.path ||
-                  (dest.path !== '/' && currentPath.startsWith(dest.path));
-
-                return (
-                  <Link
-                    key={dest.path}
-                    to={dest.path}
-                    className={`relative px-4 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 whitespace-nowrap ${
-                      isActive
-                        ? 'bg-white text-[#0F172A] shadow-xs border border-[#E2E8F0]/80'
-                        : 'text-[#475569] hover:text-[#0F172A]'
-                    }`}
-                  >
-                    <span>{dest.label}</span>
-                  </Link>
-                );
-              })}
-            </nav>
-
-            {/* ZONE 3: SEARCH, ACCOUNT SWITCHER & PRIMARY ACTION */}
+            {/* ZONE 2: PILL SEARCH INPUT + ACCOUNT SWITCHER + PRIMARY FOREST-EMERALD CTA */}
             <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-              
-              {/* Compact Command Search (Desktop) */}
+              {/* Soft Cream Search Pill (Matches "Q Search" in image_06a832f0.png) */}
               <button
                 onClick={onOpenSearch}
-                className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E2E8F0] text-xs text-[#475569] hover:text-[#0F172A] transition cursor-pointer"
+                className="hidden sm:flex items-center gap-2 px-3.5 py-1.5 min-w-[148px] rounded-xl bg-white/90 hover:bg-white border border-[#E2DEC9] text-xs text-[#64746B] hover:text-[#132019] shadow-2xs transition cursor-pointer"
                 title="Search (Press / or ⌘K)"
               >
-                <span className="font-medium">Search</span>
-                <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white text-[#475569] border border-[#E2E8F0]">
+                <svg className="w-3.5 h-3.5 text-[#64746B] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <circle cx="11" cy="11" r="7" />
+                  <path strokeLinecap="round" d="M20 20l-3.5-3.5" />
+                </svg>
+                <span className="font-normal flex-1 text-left">Search</span>
+                <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#F7F5EE] text-[#64746B] border border-[#E6E2D6]">
                   /
                 </kbd>
               </button>
@@ -241,7 +257,7 @@ export function AppShell({
               <div className="relative" ref={personaRef}>
                 <button
                   onClick={() => setPersonaMenuOpen((prev) => !prev)}
-                  className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-lg bg-white hover:bg-[#F8FAFC] border border-[#E2E8F0] transition text-left cursor-pointer"
+                  className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl bg-white hover:bg-[#FAF8F2] border border-[#E6E2D6] shadow-2xs transition text-left cursor-pointer"
                 >
                   <div
                     className={`w-6 h-6 rounded-full text-white text-[10px] font-bold flex items-center justify-center overflow-hidden ${currentPersonaData.color}`}
@@ -257,24 +273,24 @@ export function AppShell({
                     )}
                   </div>
                   <div className="hidden lg:flex flex-col text-left pr-1">
-                    <span className="text-xs font-semibold text-[#0F172A] leading-tight">
+                    <span className="text-xs font-semibold text-[#132019] leading-tight">
                       {currentPersonaData.name.split(' ')[0]}
                     </span>
-                    <span className="text-[9px] font-mono text-[#64748B] uppercase leading-none">
+                    <span className="text-[9px] font-mono text-[#64746B] uppercase leading-none">
                       {currentPersonaData.role}
                     </span>
                   </div>
-                  <span className="text-[10px] text-[#64748B]">▾</span>
+                  <span className="text-[10px] text-[#64746B]">▾</span>
                 </button>
 
                 {/* Persona Switcher Popup Menu */}
                 {personaMenuOpen && (
-                  <div className="absolute right-0 mt-2 w-64 max-w-[calc(100vw-24px)] bg-white rounded-2xl shadow-[0_8px_24px_rgba(0,0,0,0.06)] border border-[#171717]/10 p-2 z-50 animate-fadeIn">
-                    <div className="px-3 py-2 text-xs font-mono text-[#737373] border-b border-[#171717]/[0.06] mb-1">
+                  <div className="absolute right-0 mt-2 w-64 max-w-[calc(100vw-24px)] bg-white rounded-2xl shadow-[0_12px_32px_rgba(19,32,25,0.12)] border border-[#E6E2D6] p-2 z-50 animate-fadeIn">
+                    <div className="px-3 py-2 text-xs font-mono text-[#64746B] border-b border-[#E6E2D6] mb-1">
                       Active account
                     </div>
                     {isCustomRegisteredUser && (
-                      <div className="w-full flex items-center gap-3 px-3 py-2 rounded-[10px] bg-[#f4f4f5] text-[#171717] font-medium mb-1.5">
+                      <div className="w-full flex items-center gap-3 px-3 py-2 rounded-[10px] bg-[#F7F5EE] text-[#132019] font-medium mb-1.5">
                         <div
                           className={`w-7 h-7 rounded-full text-white text-xs font-medium flex items-center justify-center shrink-0 overflow-hidden ${currentPersonaData.color}`}
                         >
@@ -290,16 +306,16 @@ export function AppShell({
                         </div>
                         <div className="flex-1 truncate">
                           <div className="text-xs truncate">{currentPersonaData.name}</div>
-                          <div className="text-[11px] text-[#525252] font-normal truncate">
+                          <div className="text-[11px] text-[#3D4D44] font-normal truncate">
                             {currentPersonaData.org}
                           </div>
                         </div>
-                        <span className="text-xs text-[#16a34a] font-medium">✓</span>
+                        <span className="text-xs text-[#146C4E] font-medium">✓</span>
                       </div>
                     )}
                     {!isCustomRegisteredUser && (
                       <>
-                        <div className="px-3 py-1.5 text-xs font-mono text-[#737373]">
+                        <div className="px-3 py-1.5 text-xs font-mono text-[#64746B]">
                           Switch sandbox persona
                         </div>
                         {personas.map((p) => {
@@ -313,8 +329,8 @@ export function AppShell({
                               }}
                               className={`w-full flex items-center gap-3 px-3 py-2 rounded-[10px] text-left transition-colors ${
                                 isSelected
-                                  ? 'bg-[#f4f4f5] text-[#171717] font-medium'
-                                  : 'hover:bg-[#f4f4f5] text-[#525252]'
+                                  ? 'bg-[#F7F5EE] text-[#132019] font-medium'
+                                  : 'hover:bg-[#F7F5EE] text-[#3D4D44]'
                               }`}
                             >
                               <div
@@ -332,36 +348,36 @@ export function AppShell({
                               </div>
                               <div className="flex-1 truncate">
                                 <div className="text-xs">{p.name}</div>
-                                <div className="text-[11px] text-[#737373]">{p.org}</div>
+                                <div className="text-[11px] text-[#64746B]">{p.org}</div>
                               </div>
                               {isSelected && (
-                                <span className="text-xs text-[#16a34a] font-medium">✓</span>
+                                <span className="text-xs text-[#146C4E] font-medium">✓</span>
                               )}
                             </button>
                           );
                         })}
                       </>
                     )}
-                    <div className="pt-1 mt-1 border-t border-[#171717]/[0.08] space-y-0.5">
+                    <div className="pt-1 mt-1 border-t border-[#E6E2D6] space-y-0.5">
                       <button
                         onClick={() => {
                           navigate('/profile');
                           setPersonaMenuOpen(false);
                         }}
-                        className="w-full flex items-center justify-between px-3 py-2 rounded-[8px] text-left text-xs text-[#171717] hover:bg-[#f4f4f5] transition-colors font-medium cursor-pointer"
+                        className="w-full flex items-center justify-between px-3 py-2 rounded-[8px] text-left text-xs text-[#132019] hover:bg-[#F7F5EE] transition-colors font-medium cursor-pointer"
                       >
                         <span>My Profile &amp; Payouts</span>
-                        <span className="text-[11px] font-mono text-[#737373]">/profile</span>
+                        <span className="text-[11px] font-mono text-[#64746B]">/profile</span>
                       </button>
                       <button
                         onClick={() => {
                           onStartTour();
                           setPersonaMenuOpen(false);
                         }}
-                        className="w-full flex items-center justify-between px-3 py-2 rounded-[8px] text-left text-xs text-[#525252] hover:bg-[#f4f4f5] hover:text-[#171717] transition-colors font-medium cursor-pointer"
+                        className="w-full flex items-center justify-between px-3 py-2 rounded-[8px] text-left text-xs text-[#3D4D44] hover:bg-[#F7F5EE] hover:text-[#132019] transition-colors font-medium cursor-pointer"
                       >
                         <span>Product Walkthrough</span>
-                        <span className="text-[11px] font-mono text-[#737373]">Tour</span>
+                        <span className="text-[11px] font-mono text-[#64746B]">Tour</span>
                       </button>
                       {onSignOut && (
                         <button
@@ -379,33 +395,57 @@ export function AppShell({
                 )}
               </div>
 
-              {/* Primary Action Button (Crisp Stripe-style CTA, single-line on all viewports) */}
+              {/* Primary Action Button in Deep Forest Emerald */}
               <button
                 onClick={handleActionClick}
-                className="px-2.5 sm:px-4 py-2 min-h-[38px] rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-semibold transition shadow-xs flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                className="px-3 sm:px-4 py-2 min-h-[38px] rounded-xl bg-[#146C4E] hover:bg-[#0F5A40] text-white text-xs font-semibold transition shadow-xs flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {role === 'CLIENT' && <span>+ New Project</span>}
                 {role === 'DEVELOPER' && <span>Submit Proof</span>}
                 {role === 'REVIEWER' && <span>Review</span>}
               </button>
-
             </div>
-
           </div>
+
+          {/* Second Row (Desktop & Tablet): Editorial Underline Navigation Bar (Dashboard | Contracts | Escrow | Reports) */}
+          <nav
+            aria-label="Primary Editorial Navigation"
+            className="hidden md:flex items-center gap-6 -mb-px overflow-x-auto no-scrollbar"
+          >
+            {desktopTabLinks.map((tab) => {
+              const isActive =
+                tab.path === '/'
+                  ? currentPath === '/' || currentPath === '/onboarding'
+                  : currentPath === tab.path || currentPath.startsWith(tab.path);
+              return (
+                <Link
+                  key={tab.path}
+                  to={tab.path}
+                  className={`py-2.5 text-xs sm:text-sm whitespace-nowrap border-b-2 transition-colors ${
+                    isActive
+                      ? 'border-[#146C4E] text-[#132019] font-semibold'
+                      : 'border-transparent text-[#64746B] hover:text-[#132019] font-normal'
+                  }`}
+                >
+                  {tab.label}
+                </Link>
+              );
+            })}
+          </nav>
         </div>
       </header>
 
-      {/* Floating Modern Toast Notification (Strictly suppresses raw HTTP/404 debug errors) */}
+      {/* Floating Modern Toast Notification */}
       {statusBanner &&
         !/HTTP\s*\d{3}|Empty response|Non-JSON response/i.test(statusBanner.message) && (
         <div className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-6 inset-x-3 sm:inset-x-auto sm:right-6 z-50 sm:max-w-md animate-slideUp">
           <div
             className={`p-3.5 sm:p-4 rounded-xl shadow-lg border flex items-start gap-3 backdrop-blur-md ${
               statusBanner.type === 'success'
-                ? 'bg-white/95 border-[#059669]/30 text-[#065F46]'
+                ? 'bg-white/95 border-[#146C4E]/30 text-[#0F5A40]'
                 : statusBanner.type === 'error'
                 ? 'bg-white/95 border-rose-200 text-rose-900'
-                : 'bg-white/95 border-[#E2E8F0] text-[#0F172A]'
+                : 'bg-white/95 border-[#E6E2D6] text-[#132019]'
             }`}
           >
             <span className="text-base shrink-0">
@@ -418,18 +458,58 @@ export function AppShell({
         </div>
       )}
 
-      {/* Main Workspace Canvas */}
-      <main
-        className={`flex-1 w-full mx-auto ${
-          currentPath === '/'
-            ? 'px-0 py-0 max-w-full'
-            : 'max-w-7xl px-4 sm:px-6 lg:px-8 py-5 sm:py-8'
-        }`}
-      >
-        {children}
+      {/* Main Workspace Canvas — Every page displays the signature Deep Forest Emerald Vault Summary Card at the top */}
+      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7">
+        {/* SIGNATURE DEEP FOREST EMERALD VAULT SUMMARY HERO BANNER (Laptop & Mobile Parity from image_06a832f0.png) */}
+        <section
+          data-testid="global-vault-summary-banner"
+          className="veridex-vault-hero rounded-2xl p-4 sm:p-6 text-white mb-5 sm:mb-6 transition-all"
+        >
+          <div className="flex items-center justify-between gap-3 mb-2">
+            <span className="text-xs sm:text-sm font-medium text-white/90 tracking-tight">
+              Vault Summary
+            </span>
+            <VeridexLogo size="sm" theme="dark" showWordmark className="shrink-0" />
+          </div>
+
+          <div className="flex flex-wrap items-baseline justify-between gap-3">
+            <div className="flex items-baseline gap-2.5 min-w-0">
+              <span className="text-2xl sm:text-3xl font-semibold tracking-tight text-white tabular-nums">
+                {vaultInrFormatted}
+              </span>
+              <span className="text-base sm:text-xl font-normal text-[#B8D8C9]">
+                {vaultStatusWord}
+              </span>
+            </div>
+
+            {activeContract?.title && (
+              <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs text-[#E2F2EA] truncate max-w-xs">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#4ADE80]" />
+                <span className="truncate">{activeContract.title}</span>
+              </span>
+            )}
+          </div>
+
+          <div className="mt-2.5 pt-2.5 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs text-[#CFE6DC]">
+            <span className="font-mono break-all sm:truncate">
+              UPI ID: {VERIDEX_ESCROW_VAULT_UPI}
+            </span>
+            <button
+              type="button"
+              onClick={() => navigate('/reviews')}
+              className="text-xs font-medium text-[#A7F3D0] hover:text-white underline-offset-4 hover:underline cursor-pointer shrink-0"
+            >
+              Escrow &amp; Payouts &rarr;
+            </button>
+          </div>
+        </section>
+
+        <div className={currentPath === '/' ? '-mx-4 sm:-mx-6 lg:-mx-8' : ''}>
+          {children}
+        </div>
       </main>
 
-      {/* Global Unified Veridex Site Footer on every page (3-col on Welcome Home /, 1-line minimal on inner workbench pages) */}
+      {/* Global Unified Veridex Site Footer on every page */}
       <div className="pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0">
         <SiteFooter
           onNavigatePath={(path) => navigate(path)}

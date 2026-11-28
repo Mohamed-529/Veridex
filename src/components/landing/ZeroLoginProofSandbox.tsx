@@ -388,26 +388,26 @@ export function ZeroLoginProofSandbox({
   return (
     <div
       data-testid="zero-login-proof-sandbox"
-      className="min-h-[100dvh] w-full bg-[#F8FAFC] text-[#0F172A] flex flex-col overflow-x-hidden pb-[env(safe-area-inset-bottom)]"
+      className="min-h-[100dvh] w-full bg-[#F7F5EE] text-[#132019] flex flex-col overflow-x-hidden pb-[env(safe-area-inset-bottom)]"
     >
       {/* DEDICATED FULL-SCREEN TOP NAVIGATION BAR */}
-      <header className="sticky top-0 z-40 w-full bg-white/95 backdrop-blur-md border-b border-[#102A24]/10">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+      <header className="sticky top-0 z-40 w-full bg-[#F7F5EE]/95 backdrop-blur-md border-b border-[#E6E2D6]">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
             {onBack && (
               <button
                 type="button"
                 data-testid="jury-demo-back-btn"
                 onClick={onBack}
-                className="min-h-[44px] px-3 sm:px-3.5 py-2 rounded-[10px] border border-[#102A24]/15 bg-[#F8FAFC] hover:bg-slate-100 text-xs sm:text-sm font-semibold text-[#0F172A] transition-colors cursor-pointer whitespace-nowrap"
+                className="min-h-[44px] px-3 sm:px-3.5 py-2 rounded-[10px] border border-[#E6E2D6] bg-white hover:bg-[#EFECE2] text-xs sm:text-sm font-semibold text-[#132019] transition-colors cursor-pointer whitespace-nowrap"
               >
                 &larr; Back to Landing Page
               </button>
             )}
-            <div className="hidden sm:flex items-center gap-2 min-w-0">
-              <VeridexLogo size="sm" theme="light" showWordmark />
-              <span className="text-xs font-mono text-[#64748B] truncate">
-                / 45-Sec Jury Live Speed Demo
+            <div className="flex items-center gap-2.5 min-w-0">
+              <VeridexLogo size="sm" theme="light" showWordmark={false} />
+              <span className="font-editorial text-lg sm:text-2xl font-medium tracking-tight text-[#132019] truncate">
+                Veridex: Contracts &amp; Escrow
               </span>
             </div>
           </div>
@@ -415,7 +415,7 @@ export function ZeroLoginProofSandbox({
           <button
             type="button"
             onClick={onStartFullContract}
-            className="w-full sm:w-auto min-h-[44px] px-4 py-2 rounded-[10px] bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs sm:text-sm font-semibold text-center transition-colors cursor-pointer whitespace-normal sm:whitespace-nowrap"
+            className="w-full sm:w-auto min-h-[44px] px-4 py-2 rounded-[10px] bg-[#146C4E] hover:bg-[#0F5A40] text-white text-xs sm:text-sm font-semibold text-center transition-colors cursor-pointer whitespace-normal sm:whitespace-nowrap shadow-xs"
           >
             Start Full Client/Developer Contract &rarr;
           </button>
@@ -423,17 +423,45 @@ export function ZeroLoginProofSandbox({
       </header>
 
       <main className="flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-5">
-        {/* TOP 1-LINE JURY GUIDANCE BAR */}
+        {/* SIGNATURE DEEP FOREST EMERALD VAULT SUMMARY BANNER */}
         <section
           aria-label="Jury live verification guidance"
-          className="rounded-xl bg-[#0B1F17] text-white px-4 py-3 border border-[#059669]/35 shadow-2xs flex flex-wrap items-center justify-between gap-2"
+          className="veridex-vault-hero px-5 sm:px-7 py-4 sm:py-5 text-white"
         >
-          <span className="text-xs sm:text-sm font-mono font-semibold text-[#6EE7B7]">
-            ⚡ Live GitHub AST Audit &middot; 3/3 Pass Prints Instant UPI Receipt &middot; Any Failure Blocks Payout (₹0)
-          </span>
-          <span className="px-2.5 py-0.5 rounded-md bg-white/10 text-[11px] font-mono text-white/85 shrink-0">
-            Step {wizardStep} of 3
-          </span>
+          <div className="relative z-10 flex items-center justify-between gap-3">
+            <span className="text-sm sm:text-base font-medium text-white/95 tracking-tight">
+              Vault Summary
+            </span>
+            <div className="flex items-center gap-2">
+              <VeridexLogo size="sm" theme="dark" showWordmark={false} />
+              <span className="text-sm sm:text-base font-semibold tracking-tight text-white">
+                Veridex
+              </span>
+            </div>
+          </div>
+
+          <div className="relative z-10 mt-2.5 flex flex-wrap items-baseline justify-between gap-3">
+            <div className="flex flex-wrap items-baseline gap-2.5">
+              <span className="text-2xl sm:text-4xl font-semibold tracking-tight text-white tabular-nums">
+                ₹8,500
+              </span>
+              <span className="text-base sm:text-xl font-normal text-white/80">
+                Locked
+              </span>
+            </div>
+            <span className="px-2.5 py-0.5 rounded-md bg-white/10 text-[11px] font-mono text-white/90 shrink-0">
+              Step {wizardStep} of 3
+            </span>
+          </div>
+
+          <div className="relative z-10 mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-white/85">
+            <span className="font-normal break-all sm:truncate">
+              UPI ID: <span className="text-white/95">{VERIDEX_ESCROW_VAULT_UPI}</span>
+            </span>
+            <span className="text-[11px] sm:text-xs font-mono text-[#6EE7B7]">
+              ⚡ Live GitHub AST Audit &middot; 3/3 Pass Prints Instant UPI Receipt &middot; Any Failure Blocks Payout (₹0)
+            </span>
+          </div>
         </section>
 
         {/* 3-STEP PROGRESS STEPPER HEADER */}
@@ -464,17 +492,17 @@ export function ZeroLoginProofSandbox({
                 }}
                 className={`min-h-[44px] px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm font-semibold flex items-center justify-between gap-2 transition-all ${
                   isCurrent
-                    ? 'bg-[#0F172A] text-white border-[#0F172A] shadow-sm'
+                    ? 'bg-[#146C4E] text-white border-[#146C4E] shadow-xs'
                     : isCompleted
-                    ? 'bg-[#ECFDF5] text-[#065F46] border-[#059669]/40 hover:bg-[#D1FAE5]/70 cursor-pointer'
+                    ? 'bg-[#DCFCE7] text-[#146C4E] border-[#146C4E]/30 hover:bg-[#DCFCE7]/80 cursor-pointer'
                     : isUnlocked
-                    ? 'bg-white text-[#0F172A] border-[#102A24]/15 hover:bg-slate-50 cursor-pointer'
-                    : 'bg-slate-100/80 text-slate-400 border-slate-200 cursor-not-allowed'
+                    ? 'bg-white text-[#132019] border-[#E6E2D6] hover:bg-[#EFECE2]/60 cursor-pointer'
+                    : 'bg-[#EFECE2]/70 text-[#86928B] border-[#E6E2D6] cursor-not-allowed'
                 }`}
               >
                 <span className="truncate">{item.label}</span>
                 {isCompleted && (
-                  <span className="text-[11px] font-mono font-bold text-[#059669] shrink-0">
+                  <span className="text-[11px] font-mono font-bold text-[#146C4E] shrink-0">
                     ✓
                   </span>
                 )}

@@ -2868,6 +2868,11 @@ function AppContent() {
     <Suspense fallback={<WorkspaceLoader />}>
       <AppShell
         currentUser={currentUser}
+        activeContract={
+          scopedContracts.find((c) => c.id === selectedContractId) ??
+          scopedContracts[0] ??
+          null
+        }
         onSwitchPersona={switchPersona}
         statusBanner={statusBanner}
         onStartTour={() => setShowWalkthrough(true)}

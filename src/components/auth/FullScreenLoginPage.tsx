@@ -774,28 +774,31 @@ export function FullScreenLoginPage({
   };
 
   return (
-    <div className="min-h-screen w-full flex flex-col bg-white selection:bg-[#1f883d] selection:text-white">
+    <div className="min-h-screen w-full flex flex-col bg-[#F7F5EE] selection:bg-[#146C4E] selection:text-white">
       <div className="flex-1 w-full grid grid-cols-1 lg:grid-cols-2">
-        {/* LEFT PANEL: Unslop Dark Graphite Fiduciary Showcase (Zero purple blobs or emoji orbs) */}
-        <div className="order-2 lg:order-1 relative overflow-hidden bg-[#0f0f10] text-[#ededed] flex flex-col justify-between px-6 sm:px-14 lg:px-16 py-10 lg:py-14 border-r border-white/[0.08]">
+        {/* LEFT PANEL: Deep Forest Emerald Private-Wealth Vault Showcase */}
+        <div className="order-2 lg:order-1 relative overflow-hidden bg-[#0F2F24] text-[#ededed] flex flex-col justify-between px-6 sm:px-14 lg:px-16 py-10 lg:py-14 border-r border-white/[0.08]">
         {/* Top Brand + Value Proposition */}
         <div className="relative z-10 max-w-md space-y-6">
           <button
             type="button"
             onClick={() => onBackToHome?.()}
-            className="flex items-center cursor-pointer group"
+            className="flex items-center gap-2.5 cursor-pointer group"
             title="Back to Veridex Home"
           >
-            <VeridexLogo size="md" theme="dark" showWordmark className="group-hover:opacity-90 transition-opacity" />
+            <VeridexLogo size="md" theme="dark" showWordmark={false} className="group-hover:opacity-90 transition-opacity" />
+            <span className="font-editorial text-2xl font-medium tracking-tight text-white">
+              Veridex: Contracts &amp; Escrow
+            </span>
           </button>
 
           <div className="space-y-3 pt-2">
-            <h1 className="text-3xl sm:text-4xl font-medium tracking-tight text-[#ededed] leading-tight">
+            <h1 className="font-editorial text-3xl sm:text-4xl font-medium tracking-tight text-[#ededed] leading-tight">
               {authMode === 'CREATE_ACCOUNT'
                 ? 'Software milestone escrow backed by code proof'
                 : 'Sign in to your escrow workspace'}
             </h1>
-            <p className="text-sm text-[#a1a1a6] leading-relaxed">
+            <p className="text-sm text-white/80 leading-relaxed">
               Clients lock milestone funds in non-custodial bank holds; developers deliver verified pull requests for deterministic INR payout release.
             </p>
           </div>
@@ -1024,17 +1027,20 @@ export function FullScreenLoginPage({
         </div>
       </div>
 
-      {/* RIGHT PANEL: Clean Crisp White Registration / Sign-In Form (Shown FIRST on mobile) */}
-      <div className="order-1 lg:order-2 bg-white text-[#1f2328] flex flex-col justify-between px-5 sm:px-12 lg:px-16 py-5 sm:py-8 overflow-y-auto">
+      {/* RIGHT PANEL: Warm Private-Wealth Ivory Registration / Sign-In Form (Shown FIRST on mobile) */}
+      <div className="order-1 lg:order-2 bg-[#F7F5EE] text-[#132019] flex flex-col justify-between px-5 sm:px-12 lg:px-16 py-5 sm:py-8 overflow-y-auto">
         {/* Top bar: mobile brand logo + top-right mode switcher */}
-        <div className="flex flex-wrap justify-between lg:justify-end items-center gap-2 sm:gap-3 text-xs sm:text-sm text-[#59636e]">
+        <div className="flex flex-wrap justify-between lg:justify-end items-center gap-2 sm:gap-3 text-xs sm:text-sm text-[#4A5550]">
           <button
             type="button"
             onClick={() => onBackToHome?.()}
-            className="lg:hidden flex items-center cursor-pointer shrink-0"
+            className="lg:hidden flex items-center gap-2 cursor-pointer shrink-0"
             title="Back to Veridex Home"
           >
-            <VeridexLogo size="sm" theme="light" showWordmark />
+            <VeridexLogo size="sm" theme="light" showWordmark={false} />
+            <span className="font-editorial text-lg font-medium text-[#132019]">
+              Veridex: Contracts &amp; Escrow
+            </span>
           </button>
 
           {authMode === 'CREATE_ACCOUNT' ? (
@@ -1043,7 +1049,7 @@ export function FullScreenLoginPage({
               <button
                 type="button"
                 onClick={() => switchMode('SIGN_IN')}
-                className="text-[#1f2328] font-medium underline underline-offset-4 hover:text-[#1f883d] transition cursor-pointer"
+                className="text-[#132019] font-medium underline underline-offset-4 hover:text-[#146C4E] transition cursor-pointer"
               >
                 Sign in →
               </button>
@@ -1054,7 +1060,7 @@ export function FullScreenLoginPage({
               <button
                 type="button"
                 onClick={() => switchMode('CREATE_ACCOUNT')}
-                className="text-[#1f2328] font-medium underline underline-offset-4 hover:text-[#1f883d] transition cursor-pointer"
+                className="text-[#132019] font-medium underline underline-offset-4 hover:text-[#146C4E] transition cursor-pointer"
               >
                 Create an account →
               </button>
@@ -1063,16 +1069,43 @@ export function FullScreenLoginPage({
         </div>
 
         {/* Main Centered Form */}
-        <div className="w-full max-w-[440px] mx-auto my-6 sm:my-8 space-y-5">
+        <div className="w-full max-w-[460px] mx-auto my-5 sm:my-7 space-y-5">
+          {/* Signature Deep Forest Emerald Vault Summary Card */}
+          <div className="veridex-vault-hero px-5 py-4 text-white">
+            <div className="relative z-10 flex items-center justify-between gap-2">
+              <span className="text-xs sm:text-sm font-medium text-white/95">
+                Vault Summary
+              </span>
+              <div className="flex items-center gap-1.5">
+                <VeridexLogo size="sm" theme="dark" showWordmark={false} />
+                <span className="text-xs sm:text-sm font-semibold text-white">
+                  Veridex
+                </span>
+              </div>
+            </div>
+            <div className="relative z-10 mt-1.5 flex items-baseline gap-2">
+              <span className="text-2xl sm:text-3xl font-semibold tracking-tight text-white tabular-nums">
+                ₹8,500
+              </span>
+              <span className="text-sm sm:text-base font-normal text-white/80">
+                Locked
+              </span>
+            </div>
+            <div className="relative z-10 mt-1.5 text-xs text-white/85 break-all sm:truncate">
+              UPI ID: <span className="text-white/95">yusuff.a968-1@okhdfcbank</span>
+            </div>
+          </div>
+
+          <div className="veridex-editorial-card p-5 sm:p-6 space-y-5">
           <div>
-            <h2 className="text-2xl font-semibold tracking-tight text-[#1f2328]">
+            <h2 className="font-editorial text-2xl sm:text-[26px] font-medium tracking-tight text-[#132019]">
               {authMode === 'CREATE_ACCOUNT'
                 ? 'Sign up for Veridex'
                 : authMode === 'FORGOT_PASSWORD'
                 ? 'Reset your password'
                 : 'Sign in to Veridex'}
             </h2>
-            <p className="text-xs text-[#59636e] mt-1">
+            <p className="text-xs text-[#4A5550] mt-1">
               {authMode === 'CREATE_ACCOUNT'
                 ? 'Register your account first, then sign in with your credentials.'
                 : authMode === 'FORGOT_PASSWORD'
@@ -1087,8 +1120,8 @@ export function FullScreenLoginPage({
 
           {/* One-click sandbox: skip signup entirely (hidden during password reset) */}
           {authMode !== 'FORGOT_PASSWORD' && (
-            <div className="p-3.5 rounded-[10px] bg-[#f4f4f5] border border-[#171717]/[0.08] space-y-2.5">
-              <div className="text-xs font-medium text-[#171717]">
+            <div className="p-3.5 rounded-[12px] bg-[#F7F5EE] border border-[#E6E2D6] space-y-2.5">
+              <div className="text-xs font-medium text-[#132019]">
                 Instant sandbox workspace (no signup required)
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -1096,7 +1129,7 @@ export function FullScreenLoginPage({
                   type="button"
                   disabled={loading}
                   onClick={() => void handleQuickSandbox('client_01')}
-                  className="w-full min-h-[44px] px-3 rounded-[10px] bg-[#171717] hover:bg-[#262626] disabled:opacity-60 text-white text-xs font-medium text-center cursor-pointer"
+                  className="w-full min-h-[44px] px-3 rounded-[10px] bg-[#146C4E] hover:bg-[#0F5A40] disabled:opacity-60 text-white text-xs font-semibold text-center cursor-pointer transition-colors"
                 >
                   Client · Elena Vance
                 </button>
@@ -1104,7 +1137,7 @@ export function FullScreenLoginPage({
                   type="button"
                   disabled={loading}
                   onClick={() => void handleQuickSandbox('dev_01')}
-                  className="w-full min-h-[44px] px-3 rounded-[10px] bg-white hover:bg-[#f4f4f5] disabled:opacity-60 border border-[#171717]/12 text-[#171717] text-xs font-medium text-center cursor-pointer"
+                  className="w-full min-h-[44px] px-3 rounded-[10px] bg-white hover:bg-[#EFECE2] disabled:opacity-60 border border-[#E6E2D6] text-[#132019] text-xs font-semibold text-center cursor-pointer transition-colors"
                 >
                   Developer · Marcus Chen
                 </button>
@@ -1655,7 +1688,7 @@ export function FullScreenLoginPage({
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full min-h-[44px] py-2.5 px-4 rounded-md bg-[#1f883d] hover:bg-[#1a7f37] active:bg-[#187733] disabled:opacity-60 text-white text-sm font-semibold shadow-sm transition flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full min-h-[44px] py-2.5 px-4 rounded-[10px] bg-[#146C4E] hover:bg-[#0F5A40] active:bg-[#0F5A40] disabled:opacity-60 text-white text-sm font-semibold shadow-xs transition flex items-center justify-center gap-2 cursor-pointer"
               >
                 {loading ? (
                   <>
@@ -1671,14 +1704,15 @@ export function FullScreenLoginPage({
             )}
 
             {authMode === 'CREATE_ACCOUNT' && (
-              <p className="text-[11px] text-[#59636e] leading-relaxed">
+              <p className="text-[11px] text-[#4A5550] leading-relaxed">
                 By creating an account, you agree to the{' '}
-                <span className="text-[#0969da] underline cursor-pointer">Terms of Service</span>. For
+                <span className="text-[#146C4E] underline cursor-pointer">Terms of Service</span>. For
                 more information about Veridex&apos;s fiduciary security practices, see the{' '}
-                <span className="text-[#0969da] underline cursor-pointer">Privacy Statement</span>.
+                <span className="text-[#146C4E] underline cursor-pointer">Privacy Statement</span>.
               </p>
             )}
           </form>
+          </div>
         </div>
 
         <div className="h-4" />

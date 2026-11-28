@@ -563,6 +563,7 @@ export function MilestoneIntelligenceGrid({
       >
         <AgGridReact<FinancialLedgerRow>
           ref={gridRef}
+          theme="legacy"
           rowData={filteredRows}
           columnDefs={columnDefs}
           defaultColDef={{

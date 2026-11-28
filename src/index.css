@@ -2,30 +2,34 @@
 
 @layer base {
   :root {
-    /* Unslop Graphite & Ink Neutral Ramp (by @heydamir) */
-    --paper: #fafafa;
-    --surface: #ffffff;
-    --raised: #f4f4f5;
-    --sage: #f4f4f5;
-    --sage-2: #e4e4e7;
-    --mist: #fafafa;
-    --ink: #171717;
-    --on-paper: #525252;
-    --muted: #737373;
-    --line: rgba(23, 23, 23, 0.08);
-    --line-dim: rgba(23, 23, 23, 0.06);
-    --signal: #16a34a;
-    --green: #16a34a;
+    /* Private-Wealth Editorial Ivory & Deep Forest Emerald Ramp */
+    --paper: #F7F5EE;
+    --surface: #FFFFFF;
+    --raised: #F1EEE4;
+    --sage: #EAF2EC;
+    --sage-2: #DCE7DF;
+    --mist: #FAF8F2;
+    --ink: #132019;
+    --on-paper: #3D4D44;
+    --muted: #64746B;
+    --line: rgba(19, 32, 25, 0.09);
+    --line-dim: rgba(19, 32, 25, 0.06);
+    --signal: #146C4E;
+    --green: #146C4E;
+    --vault-deep: #123126;
+    --vault-top: #1B4636;
     --danger: #dc2626;
     --ease-unslop: cubic-bezier(0.22, 1, 0.36, 1);
-    --font-sans: 'Plus Jakarta Sans', 'Geist', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    --font-mono: 'JetBrains Mono', 'Geist Mono', Menlo, Consolas, monospace;
+    --font-editorial: 'Playfair Display', Georgia, 'Times New Roman', serif;
+    --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --font-mono: 'JetBrains Mono', Menlo, Consolas, monospace;
   }
 
   html {
     font-size: 17px;
     overflow-x: clip;
     max-width: 100vw;
+    background-color: var(--paper);
   }
 
   body {
@@ -45,10 +49,15 @@
     padding-right: env(safe-area-inset-right);
   }
 
-  /* Unslop Type Scale & Rules:
+  /* Editorial Private-Wealth Type Scale:
+     - h1, h2, and .font-editorial use Playfair Display serif
      - Sentence case labels, zero wide uppercase tracking
-     - Weights 400 to 500 (600 max for emphasis; no 800-900 shouty headings)
-     - Zero negative tracking on small text */
+     - Weights 400 to 600 */
+  .font-editorial {
+    font-family: var(--font-editorial) !important;
+    letter-spacing: -0.015em;
+  }
+
   .uppercase {
     letter-spacing: 0.01em !important;
   }
@@ -94,12 +103,12 @@
   .text-2xl {
     font-size: 1.65rem !important;
     line-height: 1.2 !important;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.015em;
   }
   .text-3xl {
     font-size: 1.95rem !important;
     line-height: 1.15 !important;
-    letter-spacing: -0.025em;
+    letter-spacing: -0.02em;
   }
 
   /* Mobile-first readability & containment (<640px) while keeping 17px laptop/desktop untouched */
@@ -128,7 +137,7 @@
     max-width: 100%;
   }
 
-  /* Touch & Unslop Motion optimization: one easing curve cubic-bezier(0.22, 1, 0.36, 1) */
+  /* Touch & Motion optimization: one easing curve cubic-bezier(0.22, 1, 0.36, 1) */
   button, a, input, select, textarea {
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
@@ -149,10 +158,35 @@
     }
   }
 
-  /* Headings: Unslop scale — weight 500 with tight display tracking */
-  h1, h2, h3, h4 {
-    letter-spacing: -0.025em;
+  /* Headings: Editorial Serif for h1/h2 across all pages, clean sans for h3/h4 */
+  h1, h2 {
+    font-family: var(--font-editorial);
+    letter-spacing: -0.015em;
     font-weight: 500;
+  }
+
+  h3, h4 {
+    letter-spacing: -0.02em;
+    font-weight: 500;
+  }
+
+  /* Signature Deep Forest Emerald Vault Hero Banner & Warm Editorial Cards */
+  .veridex-vault-hero {
+    background:
+      radial-gradient(circle at 82% 24%, rgba(74, 168, 128, 0.26) 0%, rgba(27, 70, 54, 0.08) 46%, transparent 70%),
+      linear-gradient(135deg, #1B4636 0%, #123126 54%, #0B2118 100%);
+    box-shadow:
+      0 14px 32px -8px rgba(11, 33, 24, 0.36),
+      0 4px 12px -2px rgba(11, 33, 24, 0.18),
+      inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  }
+
+  .veridex-editorial-card {
+    background-color: #FFFFFF;
+    border: 1px solid #E6E2D6;
+    box-shadow:
+      0 6px 22px -4px rgba(19, 32, 25, 0.055),
+      0 1px 3px rgba(19, 32, 25, 0.035);
   }
 
   /* Smooth momentum scrolling for mobile viewports */
@@ -169,20 +203,20 @@
     scrollbar-width: none;
   }
 
-  /* Minimal custom scrollbar in Cascrow sage palette */
+  /* Minimal custom scrollbar in Private-Wealth sage palette */
   ::-webkit-scrollbar {
     width: 6px;
     height: 6px;
   }
   ::-webkit-scrollbar-track {
-    background: #f6f5f0;
+    background: #F7F5EE;
   }
   ::-webkit-scrollbar-thumb {
-    background: #dfe7da;
+    background: #D8D4C7;
     border-radius: 9999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #2f7a50;
+    background: #146C4E;
   }
 
   /* Hide any Bryntum trial watermark overlays so the Gantt chart is clean */
