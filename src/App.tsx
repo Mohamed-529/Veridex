@@ -2489,10 +2489,12 @@ function AppContent() {
   const scopedContractIds = new Set(scopedContracts.map((c) => c.id));
   const scopedLedgerRows = ledgerRows.filter((row) => scopedContractIds.has(row.contractId));
 
-  // Open the Create New Contract modal directly (with 1-click Auto-Fill Demo Contract support)
+  // Navigate directly to the /marketplace page instead of opening a small popup modal
   const handleOpenCreateProject = useCallback(() => {
-    setShowCreateProject(true);
-  }, []);
+    setShowCreateProject(false);
+    navigate('/marketplace');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [navigate]);
 
   const handleDeleteContract = useCallback(
     async (contractId: string) => {

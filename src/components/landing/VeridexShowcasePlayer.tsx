@@ -231,26 +231,29 @@ export function VeridexShowcasePlayer({
         </div>
 
         {/* BOTTOM FLOATING 3-BUTTON DOCK */}
-        <div className="relative z-30 pb-6 pt-1 px-4 flex items-center justify-center">
+        <div className="relative z-30 pb-5 sm:pb-6 pt-1 px-2.5 sm:px-4 flex items-center justify-center">
           <div
             role="tablist"
             aria-label="3D Verification Video Chapters"
-            className="rounded-full bg-[#131822] border border-white/15 p-1.5 flex items-center gap-1.5 shadow-md"
+            className="max-w-full rounded-full bg-[#131822] border border-white/15 p-1 sm:p-1.5 flex items-center justify-center gap-1 sm:gap-1.5 shadow-md"
           >
             {[
               {
                 id: 0 as ScreenIndex,
                 label: '1. Delivery Telemetry',
+                shortLabel: '1. Telemetry',
                 icon: GitBranch,
               },
               {
                 id: 1 as ScreenIndex,
                 label: '2. Tri-Agent Inspector',
+                shortLabel: '2. Tri-Agent',
                 icon: Cpu,
               },
               {
                 id: 2 as ScreenIndex,
                 label: '3. Settlement Proof',
+                shortLabel: '3. Proof',
                 icon: FileCheck2,
               },
             ].map((item) => {
@@ -263,22 +266,23 @@ export function VeridexShowcasePlayer({
                   role="tab"
                   aria-selected={isSelected}
                   onClick={() => handleSelectChapter(item.id)}
-                  className={`h-10 rounded-full px-3.5 sm:px-4 flex items-center gap-2 text-xs font-medium transition-colors cursor-pointer ${
+                  className={`h-9 sm:h-10 rounded-full px-2.5 sm:px-4 flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs font-medium transition-colors cursor-pointer shrink-0 ${
                     isSelected
                       ? 'bg-white text-[#0B0D10] font-semibold'
                       : 'text-white/70 hover:text-white hover:bg-white/10'
                   }`}
                 >
                   <span
-                    className={`w-6 h-6 rounded-full flex items-center justify-center ${
+                    className={`w-5 h-5 sm:w-6 sm:h-6 rounded-full flex items-center justify-center shrink-0 ${
                       isSelected
                         ? 'bg-[#10B981] text-[#0B0D10]'
                         : 'bg-white/10 text-white'
                     }`}
                   >
-                    <Icon className="w-3.5 h-3.5" />
+                    <Icon className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                   </span>
-                  <span className="hidden sm:inline">{item.label}</span>
+                  <span className="sm:hidden whitespace-nowrap">{item.shortLabel}</span>
+                  <span className="hidden sm:inline whitespace-nowrap">{item.label}</span>
                 </button>
               );
             })}

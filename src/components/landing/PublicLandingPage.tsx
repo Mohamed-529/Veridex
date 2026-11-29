@@ -456,8 +456,8 @@ export function PublicLandingPage({
     target: showcaseSectionRef,
     offset: ['start 0.96', 'start 0.14'],
   });
-  const showcaseScale = useTransform(showcaseScrollProgress, [0, 1], [0.74, 1]);
-  const showcaseY = useTransform(showcaseScrollProgress, [0, 1], [72, 0]);
+  const showcaseScale = useTransform(showcaseScrollProgress, [0, 1], [0.86, 1]);
+  const showcaseY = useTransform(showcaseScrollProgress, [0, 1], [36, 0]);
 
   useEffect(() => {
     const handlePopState = (event: PopStateEvent) => {
@@ -522,11 +522,11 @@ export function PublicLandingPage({
     'Veridex is our autonomous escrow platform, verifying real GitHub delivery before releasing milestone funds.';
 
   return (
-    <div className="min-h-[100dvh] max-w-[100vw] bg-[#F7F5EE] text-[#0B0D10] flex flex-col selection:bg-[#0B0D10] selection:text-white font-sans">
+    <div className="min-h-[100dvh] w-full max-w-[100vw] overflow-x-hidden bg-[#F7F5EE] text-[#0B0D10] flex flex-col selection:bg-[#0B0D10] selection:text-white font-sans">
       {/* CLEAN STICKY HEADER MATCHED TO WARM CREAM APP PALETTE (#F7F5EE) */}
       <header className="sticky top-0 z-40 w-full bg-[#F7F5EE]/95 border-b border-[#E6E2D6]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-6 lg:gap-10 min-w-0">
+        <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-4">
+          <div className="flex items-center gap-4 sm:gap-6 lg:gap-10 min-w-0">
             <button
               type="button"
               onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
@@ -572,18 +572,18 @@ export function PublicLandingPage({
             </nav>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
             <button
               type="button"
               onClick={() => onOpenAuth('SIGN_IN')}
-              className="text-sm font-medium text-slate-600 hover:text-[#0B0D10] transition-colors cursor-pointer whitespace-nowrap px-2 py-2"
+              className="text-xs sm:text-sm font-medium text-slate-600 hover:text-[#0B0D10] transition-colors cursor-pointer whitespace-nowrap px-2 py-2"
             >
               Sign in
             </button>
             <button
               type="button"
               onClick={() => onOpenAuth('CREATE_ACCOUNT')}
-              className="px-4 sm:px-5 py-2.5 min-h-[40px] rounded-full bg-[#0B0D10] hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap"
+              className="px-3.5 sm:px-5 py-2 sm:py-2.5 min-h-[40px] rounded-full bg-[#0B0D10] hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap"
             >
               Start Escrow
             </button>
@@ -597,9 +597,9 @@ export function PublicLandingPage({
       <section className="relative w-full bg-[#F7F5EE] overflow-hidden">
         <HeroCursorParticleCanvas />
 
-        <div className="relative z-10 bg-transparent max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-20 pb-14 sm:pt-28 sm:pb-20 lg:pt-32 lg:pb-24 text-center">
-          <div className="space-y-7">
-            <div className="flex flex-wrap items-center justify-center gap-2 text-xs sm:text-sm font-mono text-slate-600">
+        <div className="relative z-10 bg-transparent max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-12 sm:pt-28 sm:pb-20 lg:pt-32 lg:pb-24 text-center">
+          <div className="space-y-6 sm:space-y-7">
+            <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-mono text-slate-600">
               <span>Evidence-to-Settlement Orchestration</span>
               <span aria-hidden="true">·</span>
               <span>GitHub PR &amp; Commit SHA Audit</span>
@@ -607,7 +607,7 @@ export function PublicLandingPage({
               <span>Razorpay Test Mode</span>
             </div>
 
-            <h1 className="text-4xl sm:text-6xl lg:text-[68px] font-bold tracking-[-0.035em] text-[#0B0D10] leading-[1.05] text-balance max-w-4xl mx-auto">
+            <h1 className="text-3xl sm:text-6xl lg:text-[68px] font-bold tracking-[-0.035em] text-[#0B0D10] leading-[1.08] sm:leading-[1.05] text-balance max-w-4xl mx-auto">
               Veridex — Autonomous Software Verification &amp; Escrow
             </h1>
 
@@ -616,7 +616,7 @@ export function PublicLandingPage({
             </p>
 
             {/* Two clean pill buttons: Start Escrow and Try Jury Sandbox */}
-            <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3.5 max-w-md sm:max-w-none mx-auto">
+            <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 sm:gap-3.5 max-w-md sm:max-w-none mx-auto">
               <button
                 type="button"
                 onClick={() => onOpenAuth('CREATE_ACCOUNT')}
@@ -648,7 +648,7 @@ export function PublicLandingPage({
               SECTION 2 — BOTTOM-TO-TOP EXPANDING 3D VIDEO SHOWCASE STAGE
               Rises from bottom to top and increases in size on the first scroll
              ---------------------------------------------------------------- */}
-          <div ref={showcaseSectionRef} className="pt-0 pb-16 sm:pb-24">
+          <div ref={showcaseSectionRef} className="pt-0 pb-14 sm:pb-24">
             <motion.div
               style={{ scale: showcaseScale, y: showcaseY }}
               className="w-full max-w-[96vw] xl:max-w-[1380px] mx-auto origin-top will-change-transform"
@@ -665,9 +665,9 @@ export function PublicLandingPage({
              ---------------------------------------------------------------- */}
           <div
             ref={kineticSectionRef}
-            className="max-w-7xl mx-auto px-2 sm:px-4 py-20 sm:py-32 lg:py-36 border-t border-[#E6E2D6]"
+            className="max-w-7xl mx-auto px-2 sm:px-4 py-16 sm:py-32 lg:py-36 border-t border-[#E6E2D6]"
           >
-            <div className="max-w-5xl mx-auto space-y-6">
+            <div className="max-w-5xl mx-auto space-y-5 sm:space-y-6">
               <div className="text-xs font-mono uppercase tracking-widest text-[#146C4E]">
                 Verifiable Delivery Standard
               </div>
@@ -685,21 +685,21 @@ export function PublicLandingPage({
              ---------------------------------------------------------------- */}
           <div
             ref={pillarsSectionRef}
-            className="w-full rounded-[36px] bg-[#EFECE2] border border-[#E0DDD2] px-5 sm:px-10 lg:px-14 py-16 sm:py-24 lg:py-28 my-6"
+            className="w-full rounded-3xl sm:rounded-[36px] bg-[#EFECE2] border border-[#E0DDD2] px-4 sm:px-10 lg:px-14 py-12 sm:py-24 lg:py-28 my-6"
           >
             <div className="max-w-7xl mx-auto">
-              <div className="mb-12 sm:mb-16 max-w-3xl space-y-3">
+              <div className="mb-10 sm:mb-16 max-w-3xl space-y-3">
                 <div className="text-xs font-mono uppercase tracking-widest text-[#146C4E]">
                   Four-Pillar Architecture
                 </div>
-                <h2 className="text-3xl sm:text-5xl font-bold tracking-[-0.03em] text-[#0B0D10] leading-[1.1]">
+                <h2 className="text-2xl sm:text-5xl font-bold tracking-[-0.03em] text-[#0B0D10] leading-[1.1]">
                   From locked rupees to cryptographic proof.
                 </h2>
               </div>
 
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-14 items-start">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-14 items-start">
                 {/* LEFT COLUMN: 4 Scrollable Text Blocks (IntersectionObserver active switch) */}
-                <div className="space-y-4">
+                <div className="space-y-4 min-w-0">
                   {FEATURE_PILLARS.map((pillar) => (
                     <PillarScrollTextBlock
                       key={pillar.index}
@@ -711,10 +711,10 @@ export function PublicLandingPage({
                 </div>
 
                 {/* RIGHT COLUMN: Sticky top-24 Minimal-Word Pure Visual 3D/SVG Graphics (CSS Opacity Switch) */}
-                <div className="sticky top-24">
+                <div className="lg:sticky lg:top-24 min-w-0">
                   <div className="rounded-3xl bg-[#0B0D10] text-white border border-slate-800 shadow-xl overflow-hidden relative">
                     {/* Minimal Top Chrome: ONLY the 3 Window Dots (01 02 03 04 buttons removed per CSS selector 2) */}
-                    <div className="relative z-10 px-6 py-4 border-b border-white/10 flex items-center justify-between gap-2 bg-[#111622]">
+                    <div className="relative z-10 px-5 sm:px-6 py-3.5 sm:py-4 border-b border-white/10 flex items-center justify-between gap-2 bg-[#111622]">
                       <div className="flex items-center gap-1.5" aria-hidden="true">
                         <span className="w-2.5 h-2.5 rounded-full bg-[#FF5F56]" />
                         <span className="w-2.5 h-2.5 rounded-full bg-[#FFBD2E]" />
@@ -723,13 +723,13 @@ export function PublicLandingPage({
                     </div>
 
                     {/* Pure Visual Minimal-Word Stage with Lightweight CSS Opacity Transitions */}
-                    <div className="relative z-10 p-6 sm:p-8 min-h-[420px] sm:min-h-[450px] flex flex-col justify-center items-center">
+                    <div className="relative z-10 p-4 sm:p-8 min-h-[360px] sm:min-h-[450px] flex flex-col justify-center items-center">
                       {/* =====================================================
                           CARD 01: 3D VAULT LOCK & ORBITAL RUPEE CORE (Minimal Words)
                          ===================================================== */}
                       {activePillar === 0 && (
-                        <div className="w-full flex flex-col items-center justify-center space-y-7 transition-opacity duration-200">
-                          <div className="relative w-56 h-56 flex items-center justify-center">
+                        <div className="w-full flex flex-col items-center justify-center space-y-6 sm:space-y-7 transition-opacity duration-200">
+                          <div className="relative w-44 h-44 sm:w-56 sm:h-56 flex items-center justify-center">
                             <svg
                               viewBox="0 0 220 220"
                               className="w-full h-full overflow-visible"
@@ -760,16 +760,16 @@ export function PublicLandingPage({
                             </svg>
 
                             <div className="absolute inset-0 flex flex-col items-center justify-center">
-                              <div className="w-28 h-28 rounded-3xl bg-[#131C2B] border-2 border-[#10B981]/60 flex flex-col items-center justify-center gap-1">
-                                <Lock className="w-7 h-7 text-[#34D399]" />
-                                <span className="text-xl font-mono font-bold text-white tracking-tight">
+                              <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl bg-[#131C2B] border-2 border-[#10B981]/60 flex flex-col items-center justify-center gap-1">
+                                <Lock className="w-6 h-6 sm:w-7 sm:h-7 text-[#34D399]" />
+                                <span className="text-lg sm:text-xl font-mono font-bold text-white tracking-tight">
                                   ₹2,500
                                 </span>
                               </div>
                             </div>
                           </div>
 
-                          <div className="w-full max-w-sm flex items-center justify-between gap-2 px-2">
+                          <div className="w-full max-w-sm flex items-center justify-between gap-1.5 sm:gap-2 px-1 sm:px-2">
                             {[
                               { label: 'CLIENT', active: true },
                               { label: 'VAULT HOLD', active: true },
@@ -777,7 +777,7 @@ export function PublicLandingPage({
                             ].map((node, i) => (
                               <React.Fragment key={node.label}>
                                 <div
-                                  className={`px-3.5 py-2 rounded-2xl border text-xs font-mono font-bold tracking-wider ${
+                                  className={`px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-2xl border text-[10px] sm:text-xs font-mono font-bold tracking-wider whitespace-nowrap shrink-0 ${
                                     node.active
                                       ? 'bg-[#10B981]/15 border-[#10B981]/50 text-[#34D399]'
                                       : 'bg-white/5 border-white/10 text-white/40'
@@ -786,7 +786,7 @@ export function PublicLandingPage({
                                   {node.label}
                                 </div>
                                 {i < 2 && (
-                                  <div className="flex-1 h-0.5 bg-[#10B981]/40 rounded-full" />
+                                  <div className="flex-1 min-w-[8px] h-0.5 bg-[#10B981]/40 rounded-full" />
                                 )}
                               </React.Fragment>
                             ))}
@@ -799,7 +799,7 @@ export function PublicLandingPage({
                          ===================================================== */}
                       {activePillar === 1 && (
                         <div className="w-full flex flex-col items-center justify-center space-y-6 transition-opacity duration-200">
-                          <div className="relative w-full max-w-sm h-64 flex items-center justify-center">
+                          <div className="relative w-full max-w-sm h-56 sm:h-64 flex items-center justify-center">
                             <svg
                               viewBox="0 0 320 230"
                               className="w-full h-full overflow-visible"
@@ -861,30 +861,30 @@ export function PublicLandingPage({
                               />
                             </svg>
 
-                            <div className="absolute top-0 left-1/2 -translate-x-1/2 px-4 py-2.5 rounded-2xl bg-[#131C2B] border border-[#10B981]/50 flex items-center gap-2">
-                              <GitPullRequest className="w-4 h-4 text-[#34D399]" />
-                              <span className="text-xs font-mono font-bold text-white">
+                            <div className="absolute top-0 left-1/2 -translate-x-1/2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-2xl bg-[#131C2B] border border-[#10B981]/50 flex items-center gap-1.5 sm:gap-2">
+                              <GitPullRequest className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#34D399]" />
+                              <span className="text-[11px] sm:text-xs font-mono font-bold text-white">
                                 EVIDENCE
                               </span>
                             </div>
 
-                            <div className="absolute top-[42%] left-1/2 -translate-x-1/2 -translate-y-1/2 w-20 h-20 rounded-full bg-[#10B981] text-[#0B0D10] flex flex-col items-center justify-center">
-                              <Cpu className="w-5 h-5" />
-                              <span className="text-xs font-mono font-extrabold mt-0.5">
+                            <div className="absolute top-[42%] left-1/2 -translate-x-1/2 -translate-y-1/2 w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[#10B981] text-[#0B0D10] flex flex-col items-center justify-center">
+                              <Cpu className="w-4 h-4 sm:w-5 sm:h-5" />
+                              <span className="text-[11px] sm:text-xs font-mono font-extrabold mt-0.5">
                                 PASS
                               </span>
                             </div>
 
-                            <div className="absolute bottom-2 left-2 sm:left-4 px-4 py-2.5 rounded-2xl bg-[#131C2B] border border-[#10B981]/50 flex items-center gap-2">
-                              <ShieldCheck className="w-4 h-4 text-[#34D399]" />
-                              <span className="text-xs font-mono font-bold text-white">
+                            <div className="absolute bottom-1 sm:bottom-2 left-1 sm:left-4 px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-2xl bg-[#131C2B] border border-[#10B981]/50 flex items-center gap-1.5 sm:gap-2">
+                              <ShieldCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#34D399]" />
+                              <span className="text-[11px] sm:text-xs font-mono font-bold text-white">
                                 0 CVE
                               </span>
                             </div>
 
-                            <div className="absolute bottom-2 right-2 sm:right-4 px-4 py-2.5 rounded-2xl bg-[#131C2B] border border-[#10B981]/50 flex items-center gap-2">
-                              <CheckCircle2 className="w-4 h-4 text-[#34D399]" />
-                              <span className="text-xs font-mono font-bold text-white">
+                            <div className="absolute bottom-1 sm:bottom-2 right-1 sm:right-4 px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-2xl bg-[#131C2B] border border-[#10B981]/50 flex items-center gap-1.5 sm:gap-2">
+                              <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#34D399]" />
+                              <span className="text-[11px] sm:text-xs font-mono font-bold text-white">
                                 99.4%
                               </span>
                             </div>
@@ -896,8 +896,8 @@ export function PublicLandingPage({
                           CARD 03: RADIAL GAUGE & 3 VISUAL METERS (Minimal Words)
                          ===================================================== */}
                       {activePillar === 2 && (
-                        <div className="w-full flex flex-col items-center justify-center space-y-7 transition-opacity duration-200">
-                          <div className="relative w-48 h-48 flex items-center justify-center">
+                        <div className="w-full flex flex-col items-center justify-center space-y-6 sm:space-y-7 transition-opacity duration-200">
+                          <div className="relative w-40 h-40 sm:w-48 sm:h-48 flex items-center justify-center">
                             <svg
                               viewBox="0 0 200 200"
                               className="w-full h-full -rotate-90"
@@ -924,17 +924,17 @@ export function PublicLandingPage({
                               />
                             </svg>
                             <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                              <Sliders className="w-5 h-5 text-[#34D399] mb-1" />
-                              <span className="text-3xl font-mono font-bold text-white">
+                              <Sliders className="w-4 h-4 sm:w-5 sm:h-5 text-[#34D399] mb-1" />
+                              <span className="text-2xl sm:text-3xl font-mono font-bold text-white">
                                 100%
                               </span>
-                              <span className="text-xs font-mono text-[#34D399] font-semibold">
+                              <span className="text-[11px] sm:text-xs font-mono text-[#34D399] font-semibold">
                                 ₹2,500 CAP
                               </span>
                             </div>
                           </div>
 
-                          <div className="grid grid-cols-3 gap-3 w-full max-w-sm">
+                          <div className="grid grid-cols-3 gap-2 sm:gap-3 w-full max-w-sm">
                             {[
                               { val: '3/3', tag: 'CRITERIA' },
                               { val: '92%', tag: 'AST COV' },
@@ -942,13 +942,13 @@ export function PublicLandingPage({
                             ].map((m) => (
                               <div
                                 key={m.tag}
-                                className="rounded-2xl bg-[#131C2B] border border-white/15 p-3.5 text-center space-y-1.5"
+                                className="rounded-2xl bg-[#131C2B] border border-white/15 p-2.5 sm:p-3.5 text-center space-y-1.5 min-w-0"
                               >
-                                <div className="text-base font-mono font-bold text-white">
+                                <div className="text-sm sm:text-base font-mono font-bold text-white truncate">
                                   {m.val}
                                 </div>
                                 <div className="w-full h-1.5 rounded-full bg-[#10B981]" />
-                                <div className="text-[10px] font-mono text-[#34D399]">
+                                <div className="text-[9px] sm:text-[10px] font-mono text-[#34D399] truncate">
                                   {m.tag}
                                 </div>
                               </div>
@@ -961,34 +961,34 @@ export function PublicLandingPage({
                           CARD 04: 3D SHA-256 SHIELD & HASH BLOCKS (Minimal Words)
                          ===================================================== */}
                       {activePillar === 3 && (
-                        <div className="w-full flex flex-col items-center justify-center space-y-7 transition-opacity duration-200">
+                        <div className="w-full flex flex-col items-center justify-center space-y-6 sm:space-y-7 transition-opacity duration-200">
                           <div className="relative flex flex-col items-center">
-                            <div className="w-24 h-24 rounded-3xl bg-[#131C2B] border-2 border-[#10B981] flex items-center justify-center">
-                              <ShieldCheck className="w-12 h-12 text-[#34D399]" />
+                            <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl bg-[#131C2B] border-2 border-[#10B981] flex items-center justify-center">
+                              <ShieldCheck className="w-10 h-10 sm:w-12 sm:h-12 text-[#34D399]" />
                             </div>
-                            <span className="mt-3 px-3 py-1 rounded-full bg-[#10B981]/20 border border-[#10B981]/40 text-xs font-mono font-bold text-[#34D399]">
+                            <span className="mt-3 px-3 py-1 rounded-full bg-[#10B981]/20 border border-[#10B981]/40 text-[11px] sm:text-xs font-mono font-bold text-[#34D399]">
                               SHA-256 SEALED ✓
                             </span>
                           </div>
 
-                          <div className="w-full max-w-sm flex items-center justify-between gap-2">
+                          <div className="w-full max-w-sm flex items-center justify-between gap-1.5 sm:gap-2">
                             {[
                               { id: '#01', hash: '4a81..d3' },
                               { id: '#02', hash: '9f84..81' },
                               { id: '#03', hash: '7d91..88' },
                             ].map((node, idx) => (
                               <React.Fragment key={node.id}>
-                                <div className="flex-1 rounded-2xl bg-[#131C2B] border border-[#10B981]/45 p-3.5 text-center space-y-1">
-                                  <div className="flex items-center justify-center gap-1 text-xs font-mono font-bold text-[#34D399]">
-                                    <GitCommit className="w-3.5 h-3.5" />
+                                <div className="flex-1 min-w-0 rounded-2xl bg-[#131C2B] border border-[#10B981]/45 p-2.5 sm:p-3.5 text-center space-y-1">
+                                  <div className="flex items-center justify-center gap-1 text-[11px] sm:text-xs font-mono font-bold text-[#34D399]">
+                                    <GitCommit className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
                                     <span>{node.id}</span>
                                   </div>
-                                  <div className="text-[11px] font-mono text-white/80">
+                                  <div className="text-[10px] sm:text-[11px] font-mono text-white/80 truncate">
                                     {node.hash}
                                   </div>
                                 </div>
                                 {idx < 2 && (
-                                  <div className="w-5 h-0.5 bg-[#10B981] shrink-0" />
+                                  <div className="w-2.5 sm:w-5 h-0.5 bg-[#10B981] shrink-0" />
                                 )}
                               </React.Fragment>
                             ))}

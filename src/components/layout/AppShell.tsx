@@ -433,7 +433,7 @@ export function AppShell({
               {/* Primary Action Button in Deep Forest Emerald */}
               <button
                 onClick={handleActionClick}
-                className="px-3 sm:px-4 py-2 min-h-[38px] rounded-xl bg-[#146C4E] hover:bg-[#0F5A40] text-white text-xs font-semibold transition shadow-xs flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                className="px-2.5 sm:px-4 py-1.5 sm:py-2 min-h-[34px] sm:min-h-[38px] rounded-xl bg-[#146C4E] hover:bg-[#0F5A40] text-white text-[11px] sm:text-xs font-semibold transition shadow-xs flex items-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {role === 'CLIENT' && <span>+ New Project</span>}
                 {role === 'DEVELOPER' && <span>Submit Proof</span>}
@@ -510,7 +510,7 @@ export function AppShell({
                   ? role === 'CLIENT'
                     ? 'Directory'
                     : 'Workspace'
-                  : dest.path === '/dashboard'
+                  : dest.path === '/dashboard' || dest.path === '/contracts'
                   ? 'Contracts'
                   : dest.path === '/reviews'
                   ? role === 'CLIENT'
@@ -539,7 +539,7 @@ export function AppShell({
                     <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
                       {dest.path === '/marketplace' ? (
                         <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z" />
-                      ) : dest.path === '/dashboard' ? (
+                      ) : dest.path === '/dashboard' || dest.path === '/contracts' ? (
                         <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 00.75-.75 2.25 2.25 0 00-.1-.664m-5.8 0A2.251 2.251 0 0113.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25z" />
                       ) : dest.path === '/reviews' ? (
                         <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
@@ -561,7 +561,8 @@ export function AppShell({
               onClick={() => {
                 setMobileNavExpanded(false);
                 if (role === 'CLIENT') {
-                  onOpenCreateProject();
+                  navigate('/marketplace');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
                 } else {
                   navigate('/dashboard');
                 }

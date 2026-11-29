@@ -1008,7 +1008,7 @@ export function FullScreenLoginPage({
           </svg>
 
           {/* Frameless 3-column typographic anchor below each vector node */}
-          <div className="grid grid-cols-3 gap-4 pt-1">
+          <div className="grid grid-cols-3 gap-2 sm:gap-4 pt-1">
             {ESCROW_RAIL_STAGES.map((item, idx) => {
               const isSelected = activeRailStage === idx;
               return (
@@ -1017,19 +1017,19 @@ export function FullScreenLoginPage({
                   type="button"
                   onClick={() => setActiveRailStage(idx as 0 | 1 | 2)}
                   onMouseEnter={() => setActiveRailStage(idx as 0 | 1 | 2)}
-                  className={`text-left transition-colors cursor-pointer ${
+                  className={`min-w-0 text-left transition-colors cursor-pointer ${
                     idx === 1 ? 'text-center' : idx === 2 ? 'text-right' : 'text-left'
                   }`}
                 >
                   <span
-                    className={`block font-mono text-[10px] tracking-[0.14em] uppercase ${
+                    className={`block font-mono text-[10px] tracking-[0.14em] uppercase truncate ${
                       isSelected ? 'text-[#4cc38a]' : 'text-[#71717a]'
                     }`}
                   >
                     {item.step} · {item.label}
                   </span>
                   <span
-                    className={`block font-mono tabular-nums text-base font-medium mt-0.5 ${
+                    className={`block font-mono tabular-nums text-sm sm:text-base font-medium mt-0.5 truncate ${
                       isSelected ? 'text-[#ededed]' : 'text-[#a1a1aa]'
                     }`}
                   >
