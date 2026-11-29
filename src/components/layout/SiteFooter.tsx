@@ -117,7 +117,7 @@ export function SiteFooter({
         </footer>
       ) : (
         /* PROFESSIONAL 3-COLUMN FOOTER ON PUBLIC LANDING, SIGN-IN/SIGN-UP, AND WELCOME HOME */
-        <footer className="w-full border-t border-[#d0d7de]/80 bg-white text-[#59636e]">
+        <footer className="w-full border-t border-[#E6E2D6] bg-[#F7F5EE] text-[#3D4D44]">
           <div className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 py-10 sm:py-12">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8 lg:gap-12">
               {/* Left Column: Veridex Logo + 1-line platform description + security badges */}
@@ -141,29 +141,29 @@ export function SiteFooter({
                   </button>
                 </div>
 
-                <p className="text-xs text-[#59636e] leading-relaxed max-w-sm">
+                <p className="text-xs text-[#3D4D44] leading-relaxed max-w-sm">
                   Autonomous software escrow &amp; tri-agent verification engine connecting real GitHub delivery to deterministic INR &amp; PayPal settlement.
                 </p>
 
-                <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] font-mono text-[#59636e]">
+                <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] font-mono text-[#3D4D44]">
                   <button
                     type="button"
                     onClick={() => setActiveInfoKey('PAYPAL_HOLD')}
-                    className="px-2.5 py-1 rounded bg-[#f6f8fa] hover:bg-[#e9efe6] hover:text-[#0b1f17] border border-[#d0d7de] transition cursor-pointer"
+                    className="px-2.5 py-1 rounded bg-white/90 hover:bg-white hover:text-[#132019] border border-[#E6E2D6] transition cursor-pointer"
                   >
                     UPI &amp; Orders v2
                   </button>
                   <button
                     type="button"
                     onClick={() => setActiveInfoKey('SHA256')}
-                    className="px-2.5 py-1 rounded bg-[#f6f8fa] hover:bg-[#e9efe6] hover:text-[#0b1f17] border border-[#d0d7de] transition cursor-pointer"
+                    className="px-2.5 py-1 rounded bg-white/90 hover:bg-white hover:text-[#132019] border border-[#E6E2D6] transition cursor-pointer"
                   >
                     SHA-256 Ledger
                   </button>
                   <button
                     type="button"
                     onClick={() => setActiveInfoKey('HUMAN_GATE')}
-                    className="px-2.5 py-1 rounded bg-[#f6f8fa] hover:bg-[#e9efe6] hover:text-[#0b1f17] border border-[#d0d7de] transition cursor-pointer"
+                    className="px-2.5 py-1 rounded bg-white/90 hover:bg-white hover:text-[#132019] border border-[#E6E2D6] transition cursor-pointer"
                   >
                     Non-Custodial
                   </button>
@@ -172,7 +172,7 @@ export function SiteFooter({
 
               {/* Middle Column: Platform & Workspaces links */}
               <div className="space-y-3">
-                <h4 className="text-xs font-semibold uppercase tracking-wider text-[#1f2328]">
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-[#132019]">
                   Platform &amp; Workspaces
                 </h4>
                 <ul className="space-y-2.5 text-xs">
@@ -180,7 +180,7 @@ export function SiteFooter({
                     <button
                       type="button"
                       onClick={() => handleLink('/', 'SIGN_IN')}
-                      className="hover:text-[#1f883d] hover:underline underline-offset-4 transition cursor-pointer text-left"
+                      className="hover:text-[#146C4E] hover:underline underline-offset-4 transition cursor-pointer text-left"
                     >
                       How It Works
                     </button>
@@ -189,7 +189,7 @@ export function SiteFooter({
                     <button
                       type="button"
                       onClick={() => handleLink('/marketplace', 'CREATE_ACCOUNT')}
-                      className="hover:text-[#1f883d] hover:underline underline-offset-4 transition cursor-pointer text-left"
+                      className="hover:text-[#146C4E] hover:underline underline-offset-4 transition cursor-pointer text-left"
                     >
                       Client Studio
                     </button>
@@ -198,7 +198,7 @@ export function SiteFooter({
                     <button
                       type="button"
                       onClick={() => handleLink('/reviews', 'CREATE_ACCOUNT')}
-                      className="hover:text-[#1f883d] hover:underline underline-offset-4 transition cursor-pointer text-left"
+                      className="hover:text-[#146C4E] hover:underline underline-offset-4 transition cursor-pointer text-left"
                     >
                       Developer Portal
                     </button>
@@ -207,7 +207,7 @@ export function SiteFooter({
                     <button
                       type="button"
                       onClick={() => handleLink('/trust', 'SIGN_IN')}
-                      className="hover:text-[#1f883d] hover:underline underline-offset-4 transition cursor-pointer text-left"
+                      className="hover:text-[#146C4E] hover:underline underline-offset-4 transition cursor-pointer text-left"
                     >
                       Evidence Passport
                     </button>
@@ -217,7 +217,7 @@ export function SiteFooter({
 
               {/* Right Column: Governance & Legal */}
               <div className="space-y-3">
-                <h4 className="text-xs font-semibold uppercase tracking-wider text-[#1f2328]">
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-[#132019]">
                   Governance &amp; Legal
                 </h4>
                 <ul className="space-y-2.5 text-xs">
@@ -225,7 +225,7 @@ export function SiteFooter({
                     <button
                       type="button"
                       onClick={() => setActiveInfoKey('PAYPAL_HOLD')}
-                      className="hover:text-[#1f883d] hover:underline underline-offset-4 transition cursor-pointer text-left"
+                      className="hover:text-[#146C4E] hover:underline underline-offset-4 transition cursor-pointer text-left"
                     >
                       29-Day Auth Hold
                     </button>
@@ -234,7 +234,7 @@ export function SiteFooter({
                     <button
                       type="button"
                       onClick={() => setActiveInfoKey('HUMAN_GATE')}
-                      className="hover:text-[#1f883d] hover:underline underline-offset-4 transition cursor-pointer text-left"
+                      className="hover:text-[#146C4E] hover:underline underline-offset-4 transition cursor-pointer text-left"
                     >
                       Human-Only Capture Gate
                     </button>
@@ -243,7 +243,7 @@ export function SiteFooter({
                     <button
                       type="button"
                       onClick={() => setActiveInfoKey('TERMS')}
-                      className="hover:text-[#1f883d] hover:underline underline-offset-4 transition cursor-pointer text-left"
+                      className="hover:text-[#146C4E] hover:underline underline-offset-4 transition cursor-pointer text-left"
                     >
                       Terms of Service
                     </button>
@@ -252,7 +252,7 @@ export function SiteFooter({
                     <button
                       type="button"
                       onClick={() => setActiveInfoKey('PRIVACY')}
-                      className="hover:text-[#1f883d] hover:underline underline-offset-4 transition cursor-pointer text-left"
+                      className="hover:text-[#146C4E] hover:underline underline-offset-4 transition cursor-pointer text-left"
                     >
                       Privacy &amp; Security
                     </button>
@@ -263,12 +263,12 @@ export function SiteFooter({
           </div>
 
           {/* Horizontal Divider & Bottom Copyright / Verdict Bar */}
-          <div className="border-t border-[#d0d7de]/70 bg-[#f6f8fa]">
-            <div className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-[#59636e]">
-              <div className="font-semibold text-[#1f2328] text-center sm:text-left">
+          <div className="border-t border-[#E6E2D6] bg-[#F7F5EE]">
+            <div className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-[#3D4D44]">
+              <div className="font-semibold text-[#132019] text-center sm:text-left">
                 &copy; 2026 Veridex &middot; Autonomous Software Escrow &amp; Tri-Agent Verification
               </div>
-              <div className="font-mono text-[10px] sm:text-[11px] text-[#59636e] text-center sm:text-right">
+              <div className="font-mono text-[10px] sm:text-[11px] text-[#526058] text-center sm:text-right">
                 SQLite ACID Persistence &bull; Hash-Chained SHA-256 Audit &bull; Non-Custodial Intent: AUTHORIZE
               </div>
             </div>

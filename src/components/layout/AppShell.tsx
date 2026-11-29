@@ -267,13 +267,13 @@ export function AppShell({
                 </button>
               </div>
 
-              {/* Explicit Payout Settings Trigger (Never auto-pops; opens only on click) */}
+              {/* Explicit Payout Settings Trigger (Never auto-pops; opens only on click; also available in profile menu) */}
               {onOpenPayoutSettings && (
                 <button
                   type="button"
                   data-testid="header-payout-settings-btn"
                   onClick={onOpenPayoutSettings}
-                  className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white hover:bg-[#FAF8F2] border border-[#E6E2D6] text-[11px] font-semibold text-[#132019] shadow-2xs transition cursor-pointer"
+                  className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white hover:bg-[#FAF8F2] border border-[#E6E2D6] text-[11px] font-semibold text-[#132019] shadow-2xs transition cursor-pointer"
                 >
                   <span>Payout Settings</span>
                 </button>

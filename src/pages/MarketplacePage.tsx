@@ -873,9 +873,9 @@ export function MarketplacePage({
   const devProfileSaved = currentUser ? getDeveloperProfile(currentUser.id) : null;
 
   return (
-    <div className="min-h-screen bg-[#fafafa] text-[#171717] pb-24">
+    <div className="min-h-screen bg-[#F7F5EE] text-[#171717] pb-24">
       {/* UNSLOP PAGE HEADER (Solid primary text, quiet status dot, zero gradient wordmark) */}
-      <section className="border-b border-[#171717]/[0.08] bg-white px-4 sm:px-6 lg:px-8 py-6">
+      <section className="border-b border-[#E6E2D6] bg-[#F7F5EE] px-4 sm:px-6 lg:px-8 py-6">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2.5">
