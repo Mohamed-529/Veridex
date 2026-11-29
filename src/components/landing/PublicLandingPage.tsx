@@ -392,7 +392,7 @@ function PillarScrollTextBlock({
           }
         }
       },
-      { threshold: 0.5 }
+      { threshold: 0.45 }
     );
     observer.observe(el);
     return () => observer.disconnect();
@@ -404,28 +404,28 @@ function PillarScrollTextBlock({
       onClick={() => onActivate(pillar.index)}
       initial={{ opacity: 0.25, y: 12 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.3 }}
+      viewport={{ once: true, amount: 0.25 }}
       transition={{ duration: 0.38, ease: 'easeOut' }}
-      className={`min-h-[38vh] lg:min-h-[50vh] flex flex-col justify-center py-8 sm:py-12 pl-5 sm:pl-7 border-l-2 transition-colors duration-200 cursor-pointer ${
+      className={`min-h-[34vh] md:min-h-[48vh] flex flex-col justify-center py-6 sm:py-10 md:py-12 pl-4 sm:pl-6 md:pl-7 border-l-2 transition-colors duration-200 cursor-pointer bg-[#EFECE2] ${
         isActive ? 'border-[#0B0D10]' : 'border-slate-300 hover:border-slate-400'
       }`}
     >
-      <div className="space-y-3.5 max-w-xl">
-        <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-[#146C4E]">
-          <span>Pillar {pillar.number}</span>
-          <span aria-hidden="true">·</span>
-          <span>{pillar.kicker}</span>
+      <div className="space-y-3 max-w-xl min-w-0">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] sm:text-xs font-mono uppercase tracking-wider text-[#146C4E]">
+          <span className="shrink-0 font-bold">Pillar {pillar.number}</span>
+          <span aria-hidden="true" className="shrink-0">·</span>
+          <span className="break-words">{pillar.kicker}</span>
         </div>
 
-        <h3 className="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-[-0.025em] text-[#0B0D10] leading-[1.15]">
+        <h3 className="text-xl sm:text-2xl md:text-3xl lg:text-4xl font-bold tracking-[-0.025em] text-[#0B0D10] leading-[1.15]">
           {pillar.title}
         </h3>
 
-        <p className="text-base sm:text-lg text-slate-700 leading-relaxed font-normal">
+        <p className="text-sm sm:text-base md:text-lg text-slate-700 leading-relaxed font-normal">
           {pillar.description}
         </p>
 
-        <div className="pt-1 text-xs font-mono text-slate-500">
+        <div className="pt-1 text-[11px] sm:text-xs font-mono text-slate-500 leading-relaxed">
           {pillar.metricLine}
         </div>
       </div>
@@ -522,72 +522,109 @@ export function PublicLandingPage({
     'Veridex is our autonomous escrow platform, verifying real GitHub delivery before releasing milestone funds.';
 
   return (
-    <div className="min-h-[100dvh] w-full max-w-[100vw] overflow-x-hidden bg-[#F7F5EE] text-[#0B0D10] flex flex-col selection:bg-[#0B0D10] selection:text-white font-sans">
-      {/* CLEAN STICKY HEADER MATCHED TO WARM CREAM APP PALETTE (#F7F5EE) */}
-      <header className="sticky top-0 z-40 w-full bg-[#F7F5EE]/95 border-b border-[#E6E2D6]">
-        <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-4">
-          <div className="flex items-center gap-4 sm:gap-6 lg:gap-10 min-w-0">
-            <button
-              type="button"
-              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-              className="flex items-center cursor-pointer group shrink-0"
-            >
-              <VeridexLogo
-                size="sm"
-                theme="light"
-                showWordmark
-                className="group-hover:opacity-85 transition-opacity shrink-0"
-              />
-            </button>
+    <div className="min-h-[100dvh] w-full max-w-[100vw] overflow-x-clip bg-[#F7F5EE] text-[#0B0D10] flex flex-col selection:bg-[#0B0D10] selection:text-white font-sans">
+      {/* CLEAN STICKY HEADER MATCHED TO WARM CREAM APP PALETTE (#F7F5EE) — Visible on Both Laptop and Mobile */}
+      <header className="sticky top-0 z-40 w-full bg-[#F7F5EE]/95 backdrop-blur-md border-b border-[#E6E2D6]">
+        <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8">
+          <div className="h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
+            <div className="flex items-center gap-4 sm:gap-6 lg:gap-10 min-w-0">
+              <button
+                type="button"
+                onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                className="flex items-center cursor-pointer group shrink-0"
+              >
+                <VeridexLogo
+                  size="sm"
+                  theme="light"
+                  showWordmark
+                  className="group-hover:opacity-85 transition-opacity shrink-0"
+                />
+              </button>
 
-            <nav className="hidden md:flex items-center gap-7 text-sm text-slate-600 font-medium">
+              <nav className="hidden md:flex items-center gap-7 text-sm text-slate-600 font-medium">
+                <button
+                  type="button"
+                  onClick={scrollToShowcase}
+                  className="hover:text-[#0B0D10] transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  How it works
+                </button>
+                <button
+                  type="button"
+                  onClick={scrollToPillars}
+                  className="hover:text-[#0B0D10] transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  Architecture
+                </button>
+                <button
+                  type="button"
+                  onClick={handleOpenJuryDemo}
+                  className="hover:text-[#0B0D10] transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  Jury Sandbox
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenAuth('CREATE_ACCOUNT')}
+                  className="hover:text-[#0B0D10] transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  Developers
+                </button>
+              </nav>
+            </div>
+
+            <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
               <button
                 type="button"
-                onClick={scrollToShowcase}
-                className="hover:text-[#0B0D10] transition-colors cursor-pointer whitespace-nowrap"
+                onClick={() => onOpenAuth('SIGN_IN')}
+                className="text-xs sm:text-sm font-medium text-slate-600 hover:text-[#0B0D10] transition-colors cursor-pointer whitespace-nowrap px-2 py-2"
               >
-                How it works
-              </button>
-              <button
-                type="button"
-                onClick={scrollToPillars}
-                className="hover:text-[#0B0D10] transition-colors cursor-pointer whitespace-nowrap"
-              >
-                Architecture
-              </button>
-              <button
-                type="button"
-                onClick={handleOpenJuryDemo}
-                className="hover:text-[#0B0D10] transition-colors cursor-pointer whitespace-nowrap"
-              >
-                Jury Sandbox
+                Sign in
               </button>
               <button
                 type="button"
                 onClick={() => onOpenAuth('CREATE_ACCOUNT')}
-                className="hover:text-[#0B0D10] transition-colors cursor-pointer whitespace-nowrap"
+                className="px-3.5 sm:px-5 py-2 sm:py-2.5 min-h-[38px] sm:min-h-[40px] rounded-full bg-[#0B0D10] hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap"
               >
-                Developers
+                Start Escrow
               </button>
-            </nav>
+            </div>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+          {/* MOBILE NAVBAR LINKS ROW (< 768px): Always visible on mobile just like laptop */}
+          <nav
+            aria-label="Mobile Landing Navigation"
+            className="flex md:hidden items-center justify-between gap-1 py-2 border-t border-[#E6E2D6]/80 text-xs font-medium text-slate-700"
+          >
             <button
               type="button"
-              onClick={() => onOpenAuth('SIGN_IN')}
-              className="text-xs sm:text-sm font-medium text-slate-600 hover:text-[#0B0D10] transition-colors cursor-pointer whitespace-nowrap px-2 py-2"
+              onClick={scrollToShowcase}
+              className="px-2 py-1 rounded-lg hover:bg-[#EFECE2] hover:text-[#0B0D10] transition-colors cursor-pointer whitespace-nowrap"
             >
-              Sign in
+              How it works
+            </button>
+            <button
+              type="button"
+              onClick={scrollToPillars}
+              className="px-2 py-1 rounded-lg hover:bg-[#EFECE2] hover:text-[#0B0D10] transition-colors cursor-pointer whitespace-nowrap"
+            >
+              Architecture
+            </button>
+            <button
+              type="button"
+              onClick={handleOpenJuryDemo}
+              className="px-2 py-1 rounded-lg hover:bg-[#EFECE2] hover:text-[#0B0D10] transition-colors cursor-pointer whitespace-nowrap"
+            >
+              Jury Sandbox
             </button>
             <button
               type="button"
               onClick={() => onOpenAuth('CREATE_ACCOUNT')}
-              className="px-3.5 sm:px-5 py-2 sm:py-2.5 min-h-[40px] rounded-full bg-[#0B0D10] hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap"
+              className="px-2 py-1 rounded-lg hover:bg-[#EFECE2] hover:text-[#0B0D10] transition-colors cursor-pointer whitespace-nowrap"
             >
-              Start Escrow
+              Developers
             </button>
-          </div>
+          </nav>
         </div>
       </header>
 
@@ -681,25 +718,26 @@ export function PublicLandingPage({
 
           {/* ----------------------------------------------------------------
               SECTION 4 — STICKY SPLIT-SCROLL 4-FEATURE SHOWCASE (Third Scroll)
-              Warm raised editorial surface (#EFECE2) + Minimal-Word Visual 3D/SVG Cards
+              Works identically on Laptop (md:grid-cols-2 side-by-side sticky)
+              and Mobile (sticky top stage that updates live as Pillars 01-04 scroll)
              ---------------------------------------------------------------- */}
           <div
             ref={pillarsSectionRef}
-            className="w-full rounded-3xl sm:rounded-[36px] bg-[#EFECE2] border border-[#E0DDD2] px-4 sm:px-10 lg:px-14 py-12 sm:py-24 lg:py-28 my-6"
+            className="w-full rounded-3xl sm:rounded-[36px] bg-[#EFECE2] border border-[#E0DDD2] px-4 sm:px-8 md:px-10 lg:px-14 py-12 sm:py-20 lg:py-28 my-6"
           >
             <div className="max-w-7xl mx-auto">
-              <div className="mb-10 sm:mb-16 max-w-3xl space-y-3">
+              <div className="mb-8 sm:mb-14 max-w-3xl space-y-2.5 sm:space-y-3">
                 <div className="text-xs font-mono uppercase tracking-widest text-[#146C4E]">
                   Four-Pillar Architecture
                 </div>
-                <h2 className="text-2xl sm:text-5xl font-bold tracking-[-0.03em] text-[#0B0D10] leading-[1.1]">
+                <h2 className="text-2xl sm:text-4xl lg:text-5xl font-bold tracking-[-0.03em] text-[#0B0D10] leading-[1.12]">
                   From locked rupees to cryptographic proof.
                 </h2>
               </div>
 
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-14 items-start">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-10 lg:gap-14 items-start">
                 {/* LEFT COLUMN: 4 Scrollable Text Blocks (IntersectionObserver active switch) */}
-                <div className="space-y-4 min-w-0">
+                <div className="order-2 md:order-1 space-y-4 min-w-0 relative z-10">
                   {FEATURE_PILLARS.map((pillar) => (
                     <PillarScrollTextBlock
                       key={pillar.index}
@@ -710,11 +748,11 @@ export function PublicLandingPage({
                   ))}
                 </div>
 
-                {/* RIGHT COLUMN: Sticky top-24 Minimal-Word Pure Visual 3D/SVG Graphics (CSS Opacity Switch) */}
-                <div className="lg:sticky lg:top-24 min-w-0">
+                {/* RIGHT COLUMN: Sticky Minimal-Word Visual 3D/SVG Card (Sticks on both Mobile & Laptop!) */}
+                <div className="order-1 md:order-2 sticky top-[6.25rem] md:top-24 z-20 self-start min-w-0">
                   <div className="rounded-3xl bg-[#0B0D10] text-white border border-slate-800 shadow-xl overflow-hidden relative">
-                    {/* Minimal Top Chrome: ONLY the 3 Window Dots (01 02 03 04 buttons removed per CSS selector 2) */}
-                    <div className="relative z-10 px-5 sm:px-6 py-3.5 sm:py-4 border-b border-white/10 flex items-center justify-between gap-2 bg-[#111622]">
+                    {/* Minimal Top Chrome: Only 3 Window Dots */}
+                    <div className="relative z-10 px-4 sm:px-6 py-3 sm:py-4 border-b border-white/10 flex items-center bg-[#111622]">
                       <div className="flex items-center gap-1.5" aria-hidden="true">
                         <span className="w-2.5 h-2.5 rounded-full bg-[#FF5F56]" />
                         <span className="w-2.5 h-2.5 rounded-full bg-[#FFBD2E]" />
@@ -723,7 +761,7 @@ export function PublicLandingPage({
                     </div>
 
                     {/* Pure Visual Minimal-Word Stage with Lightweight CSS Opacity Transitions */}
-                    <div className="relative z-10 p-4 sm:p-8 min-h-[360px] sm:min-h-[450px] flex flex-col justify-center items-center">
+                    <div className="relative z-10 p-4 sm:p-6 md:p-8 min-h-[240px] sm:min-h-[340px] md:min-h-[430px] flex flex-col justify-center items-center">
                       {/* =====================================================
                           CARD 01: 3D VAULT LOCK & ORBITAL RUPEE CORE (Minimal Words)
                          ===================================================== */}

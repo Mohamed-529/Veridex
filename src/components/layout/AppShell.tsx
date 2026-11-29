@@ -39,6 +39,7 @@ interface AppShellProps {
 interface NavDestination {
   path: string;
   label: string;
+  shortLabel?: string;
   tag?: string;
 }
 
@@ -127,14 +128,14 @@ export function AppShell({
 
   const navDestinations: NavDestination[] = role === 'CLIENT'
     ? [
-        { path: '/contracts', label: 'Contracts' },
-        { path: '/marketplace', label: 'Developer Directory' },
-        { path: '/reviews', label: 'Escrow & Payouts' },
+        { path: '/contracts', label: 'Contracts', shortLabel: 'Contracts' },
+        { path: '/marketplace', label: 'Developer Directory', shortLabel: 'Directory' },
+        { path: '/reviews', label: 'Escrow & Payouts', shortLabel: 'Escrow' },
       ]
     : [
-        { path: '/contracts', label: 'Contracts' },
-        { path: '/reviews', label: 'Submit Delivery' },
-        { path: '/trust', label: 'Evidence Passport' },
+        { path: '/contracts', label: 'Contracts', shortLabel: 'Contracts' },
+        { path: '/reviews', label: 'Submit Delivery', shortLabel: 'Submit' },
+        { path: '/trust', label: 'Evidence Passport', shortLabel: 'Passport' },
       ];
 
   const personas = [
@@ -188,21 +189,23 @@ export function AppShell({
   const _unusedActiveContract = activeContract;
 
   return (
-    <div className="min-h-[100dvh] bg-[#F7F5EE] text-[#132019] flex flex-col font-sans selection:bg-[#146C4E] selection:text-white">
+    <div className="min-h-[100dvh] bg-[#F7F5EE] text-[#132019] flex flex-col font-sans selection:bg-[#146C4E] selection:text-white overflow-x-clip">
       {/* ─────────────────────────────────────────────────────────────
-          TOP SINGLE-ROW HEADER (Warm Ivory & Deep Forest Emerald Palette)
+          TOP STICKY HEADER (Warm Ivory & Deep Forest Emerald Palette)
+          Laptop: Single row with Logo + Center Nav Pill + Role Switcher + Avatar + CTA
+          Mobile: 2 compact rows so nothing clips off the right edge and Top Navbar links stay visible
       ───────────────────────────────────────────────────────────── */}
       <header className="sticky top-0 z-40 bg-[#F7F5EE]/95 backdrop-blur-xl border-b border-[#E6E2D6]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-14 sm:h-16 gap-2 sm:gap-4">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between h-13 sm:h-16 gap-1.5 sm:gap-4 min-w-0">
             {/* ZONE 1: CLEAN VERIDEX BRAND LOGO */}
-            <div className="flex items-center gap-2.5 shrink-0 min-w-0">
+            <div className="flex items-center gap-2 shrink-0 min-w-0">
               <Link to="/" className="flex items-center group min-w-0">
                 <VeridexLogo size="sm" theme="light" showWordmark className="group-hover:opacity-90 transition shrink-0" />
               </Link>
             </div>
 
-            {/* ZONE 2: SINGLE-ROW CENTER NAVIGATION PILL */}
+            {/* ZONE 2: SINGLE-ROW CENTER NAVIGATION PILL (Desktop & Tablet >= 768px) */}
             <nav
               aria-label="Primary Navigation"
               className="hidden md:flex items-center gap-1 p-1 rounded-full bg-white/90 border border-[#E6E2D6] shadow-2xs"
@@ -242,7 +245,7 @@ export function AppShell({
                   type="button"
                   data-testid="switch-role-client-btn"
                   onClick={() => void onSwitchPersona('client_01')}
-                  className={`px-2.5 py-1 rounded-[9px] text-[11px] font-semibold transition-colors cursor-pointer ${
+                  className={`px-2 sm:px-2.5 py-1 rounded-[9px] text-[11px] font-semibold transition-colors cursor-pointer ${
                     role === 'CLIENT'
                       ? 'bg-[#146C4E] text-white shadow-2xs'
                       : 'text-[#526058] hover:text-[#132019]'
@@ -254,7 +257,7 @@ export function AppShell({
                   type="button"
                   data-testid="switch-role-developer-btn"
                   onClick={() => void onSwitchPersona('dev_01')}
-                  className={`px-2.5 py-1 rounded-[9px] text-[11px] font-semibold transition-colors cursor-pointer ${
+                  className={`px-2 sm:px-2.5 py-1 rounded-[9px] text-[11px] font-semibold transition-colors cursor-pointer ${
                     role === 'DEVELOPER'
                       ? 'bg-[#123126] text-white shadow-2xs'
                       : 'text-[#526058] hover:text-[#132019]'
@@ -280,7 +283,7 @@ export function AppShell({
               <div className="relative" ref={personaRef}>
                 <button
                   onClick={() => setPersonaMenuOpen((prev) => !prev)}
-                  className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl bg-white hover:bg-[#FAF8F2] border border-[#E6E2D6] shadow-2xs transition text-left cursor-pointer"
+                  className="flex items-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-1.5 rounded-xl bg-white hover:bg-[#FAF8F2] border border-[#E6E2D6] shadow-2xs transition text-left cursor-pointer"
                 >
                   <div
                     className={`w-6 h-6 rounded-full text-white text-[10px] font-bold flex items-center justify-center overflow-hidden ${currentPersonaData.color}`}
@@ -430,16 +433,56 @@ export function AppShell({
                 )}
               </div>
 
-              {/* Primary Action Button in Deep Forest Emerald */}
+              {/* Primary Action Button in Deep Forest Emerald (Desktop/Tablet Row 1) */}
               <button
                 onClick={handleActionClick}
-                className="px-2.5 sm:px-4 py-1.5 sm:py-2 min-h-[34px] sm:min-h-[38px] rounded-xl bg-[#146C4E] hover:bg-[#0F5A40] text-white text-[11px] sm:text-xs font-semibold transition shadow-xs flex items-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                className="hidden md:flex px-3 sm:px-4 py-1.5 sm:py-2 min-h-[36px] sm:min-h-[38px] rounded-xl bg-[#146C4E] hover:bg-[#0F5A40] text-white text-xs font-semibold transition shadow-xs items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {role === 'CLIENT' && <span>+ New Project</span>}
                 {role === 'DEVELOPER' && <span>Submit Proof</span>}
                 {role === 'REVIEWER' && <span>Review</span>}
               </button>
             </div>
+          </div>
+
+          {/* MOBILE TOP NAVBAR ROW 2: Visible Primary Navigation Links + Primary Action Button (Zero Horizontal Clipping) */}
+          <div className="flex md:hidden items-center justify-between gap-1.5 py-2 border-t border-[#E6E2D6]/80 min-w-0">
+            <nav
+              aria-label="Mobile Primary Navigation"
+              className="flex items-center gap-1 p-0.5 rounded-full bg-white/95 border border-[#E6E2D6] shadow-2xs min-w-0 flex-1 overflow-x-auto no-scrollbar"
+            >
+              {navDestinations.map((dest) => {
+                const isContractsMatch =
+                  dest.path === '/contracts' &&
+                  (currentPath === '/contracts' || currentPath === '/dashboard');
+                const isActive =
+                  isContractsMatch ||
+                  currentPath === dest.path ||
+                  (dest.path !== '/' && currentPath.startsWith(dest.path));
+                return (
+                  <Link
+                    key={dest.path}
+                    to={dest.path}
+                    className={`flex-1 text-center px-2 py-1.5 rounded-full text-[11px] font-medium whitespace-nowrap transition-colors ${
+                      isActive
+                        ? 'bg-[#146C4E] text-white font-semibold shadow-2xs'
+                        : 'text-[#3D4D44] hover:text-[#132019]'
+                    }`}
+                  >
+                    {dest.shortLabel ?? dest.label}
+                  </Link>
+                );
+              })}
+            </nav>
+
+            <button
+              onClick={handleActionClick}
+              className="px-2.5 py-1.5 min-h-[32px] rounded-xl bg-[#146C4E] hover:bg-[#0F5A40] text-white text-[11px] font-semibold transition shadow-xs flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              {role === 'CLIENT' && <span>+ New Project</span>}
+              {role === 'DEVELOPER' && <span>Submit Proof</span>}
+              {role === 'REVIEWER' && <span>Review</span>}
+            </button>
           </div>
         </div>
       </header>
