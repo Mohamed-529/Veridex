@@ -261,7 +261,7 @@ function HeroCursorParticleCanvas() {
 }
 
 /* ============================================================================
-   2. ZERO-LAG WORD/BLOCK REVEAL ON VIEW (Static once revealed — zero scroll listeners)
+   2. ONE-BY-ONE LETTER TYPEWRITER REVEAL ON VIEW (2-Line Statement, Zero Scroll Listeners)
    ============================================================================ */
 function RevealOnViewText({
   text,
@@ -270,16 +270,52 @@ function RevealOnViewText({
   text: string;
   className?: string;
 }) {
+  const pRef = useRef<HTMLParagraphElement | null>(null);
+  const [charCount, setCharCount] = useState<number>(0);
+  const [started, setStarted] = useState<boolean>(false);
+
+  useEffect(() => {
+    const el = pRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setCharCount(text.length);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            setStarted(true);
+          }
+        }
+      },
+      { threshold: 0.3 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [text]);
+
+  useEffect(() => {
+    if (!started) return;
+    if (charCount >= text.length) return;
+
+    const timer = window.setTimeout(() => {
+      setCharCount((prev) => Math.min(text.length, prev + 1));
+    }, 26);
+
+    return () => window.clearTimeout(timer);
+  }, [started, charCount, text]);
+
+  const typedText = text.slice(0, charCount);
+
   return (
-    <motion.p
-      initial={{ opacity: 0.18, y: 10 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.3 }}
-      transition={{ duration: 0.42, ease: 'easeOut' }}
-      className={className}
-    >
-      {text}
-    </motion.p>
+    <p ref={pRef} aria-label={text} className={className}>
+      <span>{typedText}</span>
+      <span
+        aria-hidden="true"
+        className="inline-block w-[3px] h-[0.92em] ml-1 align-[-0.1em] bg-[#146C4E] animate-pulse"
+      />
+    </p>
   );
 }
 
@@ -483,12 +519,12 @@ export function PublicLandingPage({
   }
 
   const KINETIC_STATEMENT =
-    'Software escrow should never rely on blind trust. Veridex inspects actual GitHub pull requests, runs tri-agent security and acceptance audits, enforces deterministic rupee payout caps, and releases milestone funds only after human sign-off.';
+    'Veridex is our autonomous escrow platform, verifying real GitHub delivery before releasing milestone funds.';
 
   return (
-    <div className="min-h-[100dvh] max-w-[100vw] bg-white text-[#0B0D10] flex flex-col selection:bg-[#0B0D10] selection:text-white font-sans">
-      {/* CLEAN STICKY HEADER ON WHITE (#FFFFFF) */}
-      <header className="sticky top-0 z-40 w-full bg-white/95 border-b border-slate-200/80">
+    <div className="min-h-[100dvh] max-w-[100vw] bg-[#F7F5EE] text-[#0B0D10] flex flex-col selection:bg-[#0B0D10] selection:text-white font-sans">
+      {/* CLEAN STICKY HEADER MATCHED TO WARM CREAM APP PALETTE (#F7F5EE) */}
+      <header className="sticky top-0 z-40 w-full bg-[#F7F5EE]/95 border-b border-[#E6E2D6]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-6 lg:gap-10 min-w-0">
             <button
@@ -558,12 +594,12 @@ export function PublicLandingPage({
       {/* ====================================================================
           SECTION 1 — HERO WITH LIGHTWEIGHT CURSOR PARTICLE FIELD
          ==================================================================== */}
-      <section className="relative w-full bg-white overflow-hidden">
+      <section className="relative w-full bg-[#F7F5EE] overflow-hidden">
         <HeroCursorParticleCanvas />
 
         <div className="relative z-10 bg-transparent max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-20 pb-14 sm:pt-28 sm:pb-20 lg:pt-32 lg:pb-24 text-center">
           <div className="space-y-7">
-            <div className="flex flex-wrap items-center justify-center gap-2 text-xs sm:text-sm font-mono text-slate-500">
+            <div className="flex flex-wrap items-center justify-center gap-2 text-xs sm:text-sm font-mono text-slate-600">
               <span>Evidence-to-Settlement Orchestration</span>
               <span aria-hidden="true">·</span>
               <span>GitHub PR &amp; Commit SHA Audit</span>
@@ -575,7 +611,7 @@ export function PublicLandingPage({
               Veridex — Autonomous Software Verification &amp; Escrow
             </h1>
 
-            <p className="text-base sm:text-xl text-slate-600 max-w-2xl mx-auto leading-relaxed font-normal text-balance">
+            <p className="text-base sm:text-xl text-slate-700 max-w-2xl mx-auto leading-relaxed font-normal text-balance">
               Lock milestone budgets in non-custodial authorization holds, verify real GitHub pull requests with three advisory AI agents, and release deterministic payouts upon human approval.
             </p>
 
@@ -594,7 +630,7 @@ export function PublicLandingPage({
                 type="button"
                 data-testid="launch-jury-speed-demo-btn"
                 onClick={handleOpenJuryDemo}
-                className="w-full sm:w-auto min-h-[48px] px-7 py-3.5 rounded-full bg-white hover:bg-slate-50 text-[#0B0D10] border border-slate-300 hover:border-slate-400 text-sm sm:text-base font-semibold text-center transition-colors cursor-pointer"
+                className="w-full sm:w-auto min-h-[48px] px-7 py-3.5 rounded-full bg-white hover:bg-[#FAF8F2] text-[#0B0D10] border border-[#D8D4C7] hover:border-[#0B0D10]/40 text-sm sm:text-base font-semibold text-center transition-colors cursor-pointer shadow-xs"
               >
                 Try Jury Sandbox
               </button>
@@ -604,9 +640,9 @@ export function PublicLandingPage({
       </section>
 
       {/* ====================================================================
-          SECTIONS 2, 3 & 4 — VERTICAL SCROLL FLOW ON CLEAN WHITE (#FFFFFF)
+          SECTIONS 2, 3 & 4 — VERTICAL SCROLL FLOW ON WARM CREAM (#F7F5EE)
          ==================================================================== */}
-      <section className="w-full bg-white px-2 sm:px-4 lg:px-6">
+      <section className="w-full bg-[#F7F5EE] px-2 sm:px-4 lg:px-6">
         <div className="w-full mx-auto">
           {/* ----------------------------------------------------------------
               SECTION 2 — BOTTOM-TO-TOP EXPANDING 3D VIDEO SHOWCASE STAGE
@@ -629,7 +665,7 @@ export function PublicLandingPage({
              ---------------------------------------------------------------- */}
           <div
             ref={kineticSectionRef}
-            className="max-w-7xl mx-auto px-2 sm:px-4 py-20 sm:py-32 lg:py-36 border-t border-slate-200/80"
+            className="max-w-7xl mx-auto px-2 sm:px-4 py-20 sm:py-32 lg:py-36 border-t border-[#E6E2D6]"
           >
             <div className="max-w-5xl mx-auto space-y-6">
               <div className="text-xs font-mono uppercase tracking-widest text-[#146C4E]">
@@ -638,18 +674,18 @@ export function PublicLandingPage({
 
               <RevealOnViewText
                 text={KINETIC_STATEMENT}
-                className="text-3xl sm:text-5xl lg:text-[54px] font-bold tracking-[-0.03em] text-[#0B0D10] leading-[1.14]"
+                className="text-2xl sm:text-4xl lg:text-[42px] font-bold tracking-[-0.03em] text-[#0B0D10] leading-[1.22] min-h-[2.5em]"
               />
             </div>
           </div>
 
           {/* ----------------------------------------------------------------
               SECTION 4 — STICKY SPLIT-SCROLL 4-FEATURE SHOWCASE (Third Scroll)
-              Distinct contrasting background color (#EEF2F6) + Minimal-Word Visual 3D/SVG Cards
+              Warm raised editorial surface (#EFECE2) + Minimal-Word Visual 3D/SVG Cards
              ---------------------------------------------------------------- */}
           <div
             ref={pillarsSectionRef}
-            className="w-full rounded-[36px] bg-[#EEF2F6] border border-slate-300/75 px-5 sm:px-10 lg:px-14 py-16 sm:py-24 lg:py-28 my-6"
+            className="w-full rounded-[36px] bg-[#EFECE2] border border-[#E0DDD2] px-5 sm:px-10 lg:px-14 py-16 sm:py-24 lg:py-28 my-6"
           >
             <div className="max-w-7xl mx-auto">
               <div className="mb-12 sm:mb-16 max-w-3xl space-y-3">
