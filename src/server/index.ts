@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { AppDatabase } from './repositories/Database.ts';
+import { AppDatabase, resolveDefaultDbPath } from './repositories/Database.ts';
+import { MongoPersistenceService } from './services/MongoPersistenceService.ts';
 import {
   ContractRepository,
   DisputeEvidencePackRepository,
@@ -159,6 +160,7 @@ export interface MountedHttpAppOptions {
     sensitive?: InMemoryRateLimiter;
     disabled?: boolean;
   };
+  onBeforeSendMutation?: () => Promise<void>;
 }
 
 function createMountedHttpApp(
@@ -170,6 +172,7 @@ function createMountedHttpApp(
     null;
 
   const rateLimiterConfig = mountOptions?.rateLimiter;
+  const onBeforeSendMutation = mountOptions?.onBeforeSendMutation;
 
   const listener = async (
     rawReq: http.IncomingMessage,
@@ -306,12 +309,33 @@ function createMountedHttpApp(
         }
         apiRes.headersSent = true;
         const bodyStr = JSON.stringify(payload);
-        rawRes.writeHead(statusCode, {
-          ...responseHeaders,
-          'content-type': 'application/json; charset=utf-8',
-          'content-length': Buffer.byteLength(bodyStr),
-        });
-        rawRes.end(bodyStr);
+        const finalize = () => {
+          if (rawRes.writableEnded) return;
+          rawRes.writeHead(statusCode, {
+            ...responseHeaders,
+            'content-type': 'application/json; charset=utf-8',
+            'content-length': Buffer.byteLength(bodyStr),
+          });
+          rawRes.end(bodyStr);
+        };
+        if (
+          onBeforeSendMutation &&
+          method !== 'GET' &&
+          method !== 'HEAD' &&
+          method !== 'OPTIONS' &&
+          statusCode < 400
+        ) {
+          const timeoutPromise = new Promise<void>((resolve) => {
+            setTimeout(resolve, 6_000).unref();
+          });
+          void Promise.race([onBeforeSendMutation(), timeoutPromise])
+            .catch(() => {
+              // Do not fail HTTP response if cloud snapshot flush encounters a transient error
+            })
+            .finally(finalize);
+          return;
+        }
+        finalize();
       },
       sendText(body: string, contentType = 'text/plain; charset=utf-8') {
         if (apiRes.headersSent || rawRes.writableEnded) {
@@ -504,6 +528,7 @@ export interface ServerContainer {
     general: InMemoryRateLimiter;
     sensitive: InMemoryRateLimiter;
   };
+  mongoPersistence?: MongoPersistenceService;
 }
 
 export function createServerApp(options?: {
@@ -515,6 +540,7 @@ export function createServerApp(options?: {
   githubOptions?: GitHubVerificationServiceOptions;
   passportOptions?: EvidencePassportServiceOptions;
   rateLimitOptions?: RateLimitingConfig;
+  mongoPersistence?: MongoPersistenceService;
 }): ServerContainer {
   const db = new AppDatabase(options?.dbPath);
   const userRepo = new UserRepository(db.raw);
@@ -716,6 +742,8 @@ export function createServerApp(options?: {
     milestoneRepo
   );
 
+  const mongoPersistence = options?.mongoPersistence;
+
   const apiRouter = createApiRouter({
     authService,
     authController,
@@ -726,6 +754,7 @@ export function createServerApp(options?: {
     paymentController,
     disputeController,
     db,
+    mongoPersistence,
   });
 
   const app = createMountedHttpApp('/api/v1', apiRouter.routes, {
@@ -734,6 +763,11 @@ export function createServerApp(options?: {
       sensitive: sensitiveRateLimiter,
       disabled: options?.rateLimitOptions?.disableRateLimiting,
     },
+    onBeforeSendMutation: mongoPersistence?.isEnabled()
+      ? async () => {
+          await mongoPersistence.syncFromDatabase(db);
+        }
+      : undefined,
   });
 
   return {
@@ -773,6 +807,7 @@ export function createServerApp(options?: {
       general: generalRateLimiter,
       sensitive: sensitiveRateLimiter,
     },
+    mongoPersistence,
   };
 }
 
@@ -870,7 +905,30 @@ async function startDevOrProdServer(): Promise<void> {
         : Number(process.env.DEFAULT_APP_PORT ?? 3000);
   const isProd = process.env.NODE_ENV === 'production';
   const envSecret = process.env.AUTH_TOKEN_SECRET?.trim();
+  const targetDbPath = resolveDefaultDbPath();
+  const mongoPersistence = new MongoPersistenceService();
+
+  if (mongoPersistence.isEnabled()) {
+    const hydrated = await mongoPersistence.hydrateToFile(targetDbPath);
+    const status = mongoPersistence.getStatus();
+    if (hydrated) {
+      console.log(
+        `MongoDB Atlas persistence: HYDRATED snapshot (${status.lastSyncSizeBytes} bytes) into SQLite from db='${status.dbName}'.`
+      );
+    } else if (status.connected) {
+      console.log(
+        `MongoDB Atlas persistence: CONNECTED to db='${status.dbName}' (no existing snapshot yet; will seed and persist).`
+      );
+    } else {
+      console.error(
+        `MongoDB Atlas persistence: WARNING — could not connect on startup (${status.lastError ?? 'unknown error'}). Continuing with local SQLite.`
+      );
+    }
+  }
+
   const { app, db } = createServerApp({
+    dbPath: targetDbPath,
+    mongoPersistence,
     authOptions: {
       // Production MUST supply AUTH_TOKEN_SECRET (>= 32 chars). Never fall back to a hardcoded literal.
       secret: envSecret && envSecret.length >= 32 ? envSecret : undefined,
@@ -881,6 +939,15 @@ async function startDevOrProdServer(): Promise<void> {
           : !isProd,
     },
   });
+
+  if (mongoPersistence.isEnabled() && !mongoPersistence.getStatus().hydratedOnBoot) {
+    const synced = await mongoPersistence.syncFromDatabase(db);
+    if (synced) {
+      console.log(
+        `MongoDB Atlas persistence: Initialized and persisted fresh snapshot (${mongoPersistence.getStatus().lastSyncSizeBytes} bytes).`
+      );
+    }
+  }
 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const rootDir = path.resolve(__dirname, '../..');
@@ -942,11 +1009,16 @@ async function startDevOrProdServer(): Promise<void> {
   // Graceful Process Termination (DEF-06)
   const shutdown = (signal: string): void => {
     console.log(`Received ${signal}. Gracefully stopping MilestoneProof AI server...`);
-    server.close(() => {
+    server.close(async () => {
       console.log('HTTP connection pool closed.');
       try {
-        db.checkpointWal('TRUNCATE');
-        console.log('SQLite WAL successfully checkpointed (TRUNCATE).');
+        if (mongoPersistence.isEnabled()) {
+          await mongoPersistence.flushAndClose(db);
+          console.log('MongoDB Atlas final snapshot flushed and connection closed.');
+        } else {
+          db.checkpointWal('TRUNCATE');
+          console.log('SQLite WAL successfully checkpointed (TRUNCATE).');
+        }
         db.close();
         console.log('SQLite database connection cleanly closed.');
       } catch (err) {

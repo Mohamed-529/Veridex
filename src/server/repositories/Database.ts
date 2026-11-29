@@ -5,7 +5,23 @@ import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { AuditService } from '../services/AuditService.ts';
 
-function getDefaultDbPath(): string {
+export function resolveDefaultDbPath(): string {
+  const configuredPath = process.env.SQLITE_DB_PATH?.trim();
+  if (configuredPath) {
+    if (configuredPath === ':memory:') {
+      return ':memory:';
+    }
+    try {
+      const resolvedFile = path.resolve(configuredPath);
+      const parentDir = path.dirname(resolvedFile);
+      if (!fs.existsSync(parentDir)) {
+        fs.mkdirSync(parentDir, { recursive: true });
+      }
+      return resolvedFile;
+    } catch {
+      // Fall through to DATA_DIR / default directory
+    }
+  }
   if (process.env.DATA_DIR) {
     try {
       if (!fs.existsSync(process.env.DATA_DIR)) {
@@ -47,7 +63,7 @@ export class AppDatabase {
   public filePath: string;
   private inTransaction = false;
 
-  constructor(filePath = getDefaultDbPath()) {
+  constructor(filePath = resolveDefaultDbPath()) {
     this.filePath = filePath;
     if (filePath !== ':memory:') {
       const dir = path.dirname(filePath);

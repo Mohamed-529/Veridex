@@ -15,7 +15,7 @@ import {
   pushKeyToCloudSync,
 } from '../../utils/cloudSyncAndResilience.ts';
 import { saveUserFullProfile, type UserFullProfile } from '../../utils/developerProfiles.ts';
-import { apiUrl } from '../../utils/apiClient.ts';
+import { API_BASE_URL, apiUrl } from '../../utils/apiClient.ts';
 
 interface FullScreenLoginPageProps {
   onAuthenticated: (token: string, user: User) => void;
@@ -298,7 +298,14 @@ export function FullScreenLoginPage({
         return;
       }
 
-      // Static-host fallback (when Express backend is unavailable)
+      if (API_BASE_URL || res.status >= 500) {
+        setErrorMsg(
+          `Unable to reach the Veridex authentication server (HTTP ${res.status}). If the backend is waking up, please wait a few seconds and try again.`
+        );
+        return;
+      }
+
+      // Static-host fallback (only when no backend API URL is configured)
       await hydrateCrossDeviceWorkspace();
       let localAccounts = readLocalAccounts();
       const normalize = (p?: string) => (p ? p.replace(/\D/g, '').slice(-10) : '');
@@ -634,7 +641,14 @@ export function FullScreenLoginPage({
           return;
         }
 
-        // Static-host fallback (e.g., Embarko static preview returning 404 for /api/v1/*)
+        if (API_BASE_URL || res.status >= 500) {
+          setErrorMsg(
+            `Unable to reach the Veridex registration server (HTTP ${res.status}). If the backend is waking up, please wait a few seconds and try again.`
+          );
+          return;
+        }
+
+        // Static-host fallback (only when no backend API URL is configured)
         await hydrateCrossDeviceWorkspace();
         const existingAccounts = readLocalAccounts();
         if (existingAccounts.some((acc) => acc.email === normalizedEmail)) {
@@ -721,7 +735,14 @@ export function FullScreenLoginPage({
         return;
       }
 
-      // Static-host credential verification: pull latest cross-device accounts from cloud sync first
+      if (API_BASE_URL || res.status >= 500) {
+        setErrorMsg(
+          `Unable to reach the Veridex sign-in server (HTTP ${res.status}). If the backend is waking up, please wait a few seconds and try again.`
+        );
+        return;
+      }
+
+      // Static-host credential verification (only when no backend API URL is configured)
       await hydrateCrossDeviceWorkspace();
       let existingAccounts = readLocalAccounts();
       let matched = existingAccounts.find((acc) => acc.email === normalizedEmail);

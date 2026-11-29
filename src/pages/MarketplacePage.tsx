@@ -243,6 +243,7 @@ export function MarketplacePage({
   );
 
   const [contractCreationLoading, setContractCreationLoading] = useState(false);
+  const [contractCreationError, setContractCreationError] = useState<string | null>(null);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [escrowFreezing, setEscrowFreezing] = useState(false);
   const [frozenEscrowTx, setFrozenEscrowTx] = useState<PayPalTransactionRecord | null>(null);
@@ -260,8 +261,63 @@ export function MarketplacePage({
   } | null>(null);
 
   useEffect(() => {
-    setRegisteredDevProfiles(getAllRegisteredDeveloperProfiles());
-  }, [currentUser?.id]);
+    const localProfiles = getAllRegisteredDeveloperProfiles();
+    setRegisteredDevProfiles(localProfiles);
+    if (!token || token.startsWith('demo_token_') || token.startsWith('veridex_session_')) {
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await fetch(apiUrl('/api/v1/users/developers'), {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const ct = res.headers.get('content-type') ?? '';
+        if (!res.ok || !ct.includes('application/json')) return;
+        const data = (await res.json().catch(() => null)) as {
+          developers?: Array<{ id: string; name: string; email: string }>;
+        } | null;
+        const rows = Array.isArray(data?.developers) ? data.developers : [];
+        if (cancelled || rows.length === 0) return;
+        const localById = new Map(localProfiles.map((p) => [p.userId, p]));
+        const merged: DeveloperShowcaseProfile[] = rows.map((dev) => {
+          const existing = localById.get(dev.id);
+          if (existing) return existing;
+          const initials = dev.name
+            .split(/\s+/)
+            .map((w) => w[0] || '')
+            .join('')
+            .slice(0, 2)
+            .toUpperCase();
+          return {
+            userId: dev.id,
+            name: dev.name,
+            email: dev.email,
+            avatar: initials || 'DV',
+            avatarUrl: DEFAULT_DEVELOPER_AVATARS[dev.id],
+            headline: 'Verified Registered Developer',
+            bio: 'Registered Veridex developer account verified in SQLite.',
+            location: 'India',
+            hourlyRate: '₹950/hr',
+            yearsExperience: '3+ Years',
+            availability: 'Available Now',
+            skills: ['TypeScript', 'React', 'Node.js'],
+            githubUrl: 'https://github.com/Mohamed-529/Veridex',
+            portfolioUrl: '',
+            projects: [],
+            isRegisteredUser: true,
+            updatedAt: new Date().toISOString(),
+          };
+        });
+        setRegisteredDevProfiles(merged);
+      } catch {
+        // Keep local developer list if directory endpoint is temporarily unreachable
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUser?.id, token]);
 
   // Pre-select first registered developer cleanly if available
   useEffect(() => {
@@ -610,6 +666,7 @@ export function MarketplacePage({
   // Finalize Existing Unassigned Contract OR Deploy New Contract (with optional "Assign Later")
   const handleFinalizeContract = async (assignLater = false) => {
     setShowConfirmModal(false);
+    setContractCreationError(null);
     setContractCreationLoading(true);
 
     try {
@@ -646,17 +703,32 @@ export function MarketplacePage({
         return;
       }
 
+      if (assignLater) {
+        setContractCreationError(
+          'Please select a registered developer before creating a backend-synced contract.'
+        );
+        setContractCreationLoading(false);
+        return;
+      }
+
+      if (!token || token.startsWith('demo_token_') || token.startsWith('veridex_session_')) {
+        setContractCreationError(
+          'Sign in with a verified backend session to create and sync a contract across devices.'
+        );
+        setContractCreationLoading(false);
+        return;
+      }
+
       const now = new Date();
-      const targetDevId = assignLater ? 'unassigned_open_bidding' : selectedDeveloper.id;
-      const targetDevName = assignLater ? 'Unassigned (Assign Later)' : selectedDeveloper.name;
+      const targetDevId = selectedDeveloper.id;
+      const targetDevName = selectedDeveloper.name;
 
       const payload = {
         title: generatedSpec.title,
         description: generatedSpec.summary,
         totalBudgetCents: generatedSpec.estimatedTotalUsd * 100,
-        currency: 'USD',
+        currency: 'INR',
         developerId: targetDevId,
-        reviewerId: currentUser?.id ?? 'client_01',
         policyRules: {
           requirePassingCi: true,
           requireSecurityScan: true,
@@ -671,64 +743,70 @@ export function MarketplacePage({
           description: m.description,
           agreedAmountCents: m.agreedAmountUsd * 100,
           deadlineIso: new Date(now.getTime() + (idx + 1) * 10 * 24 * 60 * 60 * 1000).toISOString(),
-          acceptanceCriteria: m.acceptanceCriteria,
-        })),
-      };
-
-      const localId = `contract_market_${Date.now().toString(36)}`;
-      const nowIso = now.toISOString();
-      const buildLocalContract = (id: string): Contract => ({
-        id,
-        title: generatedSpec.title,
-        description: generatedSpec.summary,
-        totalBudgetCents: generatedSpec.estimatedTotalUsd * 100,
-        currency: 'USD',
-        clientId: currentUser?.id ?? 'client_01',
-        developerId: targetDevId,
-        reviewerId: currentUser?.id ?? 'client_01',
-        policyRules: payload.policyRules,
-        status: 'ACTIVE',
-        version: 1,
-        createdAt: nowIso,
-        updatedAt: nowIso,
-        milestones: generatedSpec.milestones.map((m, idx) => ({
-          id: `${id}_ms_${idx + 1}`,
-          contractId: id,
-          sequenceOrder: m.sequenceOrder,
-          title: m.title,
-          description: m.description,
-          agreedAmountCents: m.agreedAmountUsd * 100,
-          deadlineIso: new Date(now.getTime() + (idx + 1) * 10 * 24 * 60 * 60 * 1000).toISOString(),
           acceptanceCriteria: m.acceptanceCriteria.map((ac) => ({
             id: ac.id,
             title: ac.title,
             description: ac.title,
             requiredProofType: ac.requiredProofType,
           })),
-          dependencyMilestoneIds: idx > 0 ? [`${id}_ms_${idx}`] : [],
-          status: idx === 0 ? 'ACTIVE' : 'DRAFT',
-          paymentStatus: 'NOT_READY',
-          createdAt: nowIso,
-          updatedAt: nowIso,
         })),
-      });
+      };
 
-      let finalContract: Contract = buildLocalContract(localId);
-      try {
-        const res = await fetch(apiUrl('/api/v1/contracts'), {
+      const res = await fetch(apiUrl('/api/v1/contracts'), {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(payload),
+      });
+      const ct = res.headers.get('content-type') ?? '';
+      const data = ct.includes('application/json')
+        ? ((await res.json().catch(() => null)) as {
+            contract?: Contract;
+            error?: { message?: string };
+          } | null)
+        : null;
+
+      if (!res.ok || !data?.contract?.id) {
+        setContractCreationError(
+          data?.error?.message ||
+            `Backend rejected contract creation (HTTP ${res.status}). Select a registered developer account and retry.`
+        );
+        setContractCreationLoading(false);
+        return;
+      }
+
+      let finalContract: Contract = data.contract;
+      const activateRes = await fetch(
+        apiUrl(`/api/v1/contracts/${encodeURIComponent(data.contract.id)}/activate`),
+        {
           method: 'POST',
           headers: {
             'content-type': 'application/json',
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            Authorization: `Bearer ${token}`,
           },
-          body: JSON.stringify(payload),
-        });
-        if (res.ok) {
-          const data = await res.json();
-          if (data.contract?.id) finalContract = data.contract;
+          body: JSON.stringify({}),
         }
-      } catch {
-        // Static preview fallback
+      );
+      const activateCt = activateRes.headers.get('content-type') ?? '';
+      const actData = activateCt.includes('application/json')
+        ? ((await activateRes.json().catch(() => null)) as {
+            contract?: Contract;
+            error?: { message?: string };
+          } | null)
+        : null;
+
+      if (!activateRes.ok) {
+        setContractCreationError(
+          actData?.error?.message ||
+            `Contract created (${data.contract.id}) but activation failed (HTTP ${activateRes.status}).`
+        );
+        setContractCreationLoading(false);
+        return;
+      }
+      if (actData?.contract?.id) {
+        finalContract = actData.contract;
       }
 
       saveLocalContract(
@@ -739,11 +817,6 @@ export function MarketplacePage({
       );
       if (onSelectContract) onSelectContract(finalContract.id);
       if (onRefreshData) onRefreshData();
-
-      if (assignLater) {
-        navigate('/dashboard');
-        return;
-      }
 
       const firstMs = finalContract.milestones?.[0];
       setFrozenEscrowTx(null);
@@ -758,6 +831,12 @@ export function MarketplacePage({
         totalUsd: generatedSpec.estimatedTotalUsd,
         isAssigned: true,
       });
+    } catch (err) {
+      setContractCreationError(
+        err instanceof Error
+          ? `Unable to reach backend API to create contract: ${err.message}`
+          : 'Unable to reach backend API to create contract.'
+      );
     } finally {
       setContractCreationLoading(false);
     }
@@ -1581,6 +1660,11 @@ export function MarketplacePage({
                       </button>
                     </div>
                   </div>
+                  {contractCreationError && (
+                    <div className="mt-3 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold">
+                      {contractCreationError}
+                    </div>
+                  )}
                 </section>
               </>
             )}

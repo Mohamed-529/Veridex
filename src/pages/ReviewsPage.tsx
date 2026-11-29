@@ -100,6 +100,7 @@ interface ReviewsPageProps {
   onOpenAiInspector: () => void;
   onOpenPassport: () => void;
   onOpenDisputePack: () => void;
+  onAcceptContract?: (contractId: string) => Promise<boolean>;
   onOpenLiveChat?: () => void;
 }
 
@@ -137,6 +138,7 @@ export function ReviewsPage({
   onOpenAiInspector,
   onOpenPassport,
   onOpenDisputePack,
+  onAcceptContract,
   onOpenLiveChat,
 }: ReviewsPageProps) {
   const navigate = useNavigate();
@@ -247,9 +249,10 @@ export function ReviewsPage({
   const latestSub = reviewDetails?.latestSubmission;
   const latestEval = reviewDetails?.latestEvaluation;
   const isContractAccepted =
+    Boolean(activeContract?.developerAcceptedAt) ||
+    Boolean(reviewDetails?.contract?.developerAcceptedAt) ||
     isDemoUser ||
     devAcceptedLocal ||
-    Boolean(partyNames?.developerAccepted) ||
     Boolean(latestSub);
   const policy = reviewDetails?.policyCalculation;
   const latestTx = paypalTransactions[0] ?? localMilestoneState?.paypalTx ?? null;
@@ -434,7 +437,15 @@ export function ReviewsPage({
   const handleOneClickSubmitAndRunAi = async () => {
     setSubmitValidationError(null);
     if (activeContract && !isContractAccepted) {
-      acceptLocalContract(activeContract.id);
+      const accepted = onAcceptContract
+        ? await onAcceptContract(activeContract.id)
+        : (acceptLocalContract(activeContract.id), true);
+      if (!accepted) {
+        setSubmitValidationError(
+          'Could not accept contract on the server. Please retry accepting the contract before submitting.'
+        );
+        return;
+      }
       setDevAcceptedLocal(true);
     }
     const targetRepo =
@@ -1020,12 +1031,21 @@ export function ReviewsPage({
                         </div>
                         <button
                           type="button"
-                          onClick={() => {
-                            acceptLocalContract(activeContract.id);
-                            setDevAcceptedLocal(true);
-                            setSubmitValidationError(null);
+                          disabled={loading}
+                          onClick={async () => {
+                            const accepted = onAcceptContract
+                              ? await onAcceptContract(activeContract.id)
+                              : (acceptLocalContract(activeContract.id), true);
+                            if (accepted) {
+                              setDevAcceptedLocal(true);
+                              setSubmitValidationError(null);
+                            } else {
+                              setSubmitValidationError(
+                                'Failed to accept contract on backend. Please retry.'
+                              );
+                            }
                           }}
-                          className="px-5 py-2 rounded-full bg-[#059669] hover:bg-[#047857] text-white text-xs font-bold shadow-sm transition shrink-0 cursor-pointer"
+                          className="px-5 py-2 rounded-full bg-[#059669] hover:bg-[#047857] disabled:opacity-60 text-white text-xs font-bold shadow-sm transition shrink-0 cursor-pointer"
                         >
                           ✓ Accept Contract &amp; Start
                         </button>

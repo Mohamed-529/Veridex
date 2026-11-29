@@ -25,6 +25,7 @@ interface DashboardPageProps {
   onOpenWalkthrough?: () => void;
   onResetDemoContract?: () => Promise<void>;
   onSelectMilestone: (id: string) => void;
+  onAcceptContract?: (contractId: string) => Promise<boolean>;
   onFreezeEscrowHold?: (
     contractId: string,
     milestoneId: string,
@@ -56,6 +57,7 @@ export function DashboardPage({
   onDeleteContract,
   onOpenAssignDeveloper,
   onSelectMilestone,
+  onAcceptContract,
   onFreezeEscrowHold,
 }: DashboardPageProps) {
   const navigate = useNavigate();
@@ -63,6 +65,7 @@ export function DashboardPage({
   const isDev = currentUser?.role === 'DEVELOPER';
   const [cashfreeModalOpen, setCashfreeModalOpen] = useState(false);
   const [fundingSubmitting, setFundingSubmitting] = useState(false);
+  const [acceptingContract, setAcceptingContract] = useState(false);
 
   const activeContract =
     contracts.find((c) => c.id === selectedContractId) ?? contracts[0] ?? null;
@@ -271,8 +274,17 @@ export function DashboardPage({
                   <button
                     type="button"
                     data-testid="accept-contract-open-delivery-btn"
-                    onClick={() => {
-                      acceptLocalContract(activeContract.id);
+                    disabled={acceptingContract}
+                    onClick={async () => {
+                      if (!activeContract) return;
+                      if (!activeContract.developerAcceptedAt) {
+                        setAcceptingContract(true);
+                        const accepted = onAcceptContract
+                          ? await onAcceptContract(activeContract.id)
+                          : (acceptLocalContract(activeContract.id), true);
+                        setAcceptingContract(false);
+                        if (!accepted) return;
+                      }
                       if (typeof window !== 'undefined') {
                         window.sessionStorage.setItem(
                           'veridex_prefill_delivery_repo',
@@ -282,9 +294,13 @@ export function DashboardPage({
                       onSelectMilestone(firstMsId);
                       navigate('/reviews');
                     }}
-                    className="px-5 py-2.5 min-h-[42px] rounded-xl bg-[#146C4E] hover:bg-[#0F5A40] text-white text-xs font-bold text-center shadow-xs transition-colors cursor-pointer"
+                    className="px-5 py-2.5 min-h-[42px] rounded-xl bg-[#146C4E] hover:bg-[#0F5A40] disabled:opacity-60 text-white text-xs font-bold text-center shadow-xs transition-colors cursor-pointer"
                   >
-                    Accept Contract &amp; Open Delivery &rarr;
+                    {acceptingContract
+                      ? 'Accepting Contract...'
+                      : activeContract.developerAcceptedAt
+                      ? 'Open Delivery Workbench →'
+                      : 'Accept Contract & Open Delivery →'}
                   </button>
                 ) : (
                   <button

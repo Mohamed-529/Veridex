@@ -9,6 +9,7 @@ import type { ScheduleController } from '../controllers/ScheduleController.ts';
 import type { PaymentController } from '../controllers/PaymentController.ts';
 import type { DisputeController } from '../controllers/DisputeController.ts';
 import type { AppDatabase } from '../repositories/Database.ts';
+import type { MongoPersistenceService } from '../services/MongoPersistenceService.ts';
 import { createAuthMiddleware, requireRole } from '../middleware/authMiddleware.ts';
 import { OPENAPI_REQUEST_SCHEMAS, validateRequestSchema } from '../middleware/validateRequest.ts';
 import type { RequestHandler } from '../middleware/errorHandler.ts';
@@ -41,6 +42,7 @@ export function createApiRouter(params: {
   paymentController: PaymentController;
   disputeController: DisputeController;
   db?: AppDatabase;
+  mongoPersistence?: MongoPersistenceService;
 }): ApiRouter {
   const router = new ApiRouter();
   const {
@@ -53,6 +55,7 @@ export function createApiRouter(params: {
     paymentController,
     disputeController,
     db,
+    mongoPersistence,
   } = params;
   const authenticate = createAuthMiddleware(authService);
 
@@ -108,7 +111,17 @@ export function createApiRouter(params: {
             process.env.RAZORPAY_WEBHOOK_SECRET.trim().length > 0 &&
             !process.env.RAZORPAY_WEBHOOK_SECRET.includes('YOUR_RAZORPAY')
         ),
+        mongodbPersistenceConfigured: Boolean(
+          mongoPersistence?.isEnabled() || process.env.MONGODB_URI?.trim()
+        ),
+        mongodbConnected: Boolean(mongoPersistence?.getStatus().connected),
       },
+      persistence: mongoPersistence
+        ? mongoPersistence.getStatus()
+        : {
+            configured: Boolean(process.env.MONGODB_URI?.trim()),
+            connected: false,
+          },
     });
   });
 
@@ -140,10 +153,11 @@ export function createApiRouter(params: {
       ready: true,
       uptimeSeconds: Math.floor(process.uptime()),
       database: {
-        engine: 'node:sqlite',
+        engine: mongoPersistence?.getStatus().connected ? 'node:sqlite+mongodb-atlas' : 'node:sqlite',
         pingLatencyMs: dbStatus.latencyMs,
         migrationVersion,
         healthy: dbStatus.ok,
+        mongodbAtlas: mongoPersistence?.getStatus() ?? null,
       },
       memory: {
         rssMb: Number((mem.rss / 1024 / 1024).toFixed(1)),

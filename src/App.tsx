@@ -20,6 +20,7 @@ import type {
   HumanReviewDecision,
 } from './types/domain.ts';
 import {
+  API_BASE_URL,
   apiUrl,
   formatCurrencySubunits,
   openRazorpayCheckout,
@@ -164,7 +165,15 @@ const DEMO_PERSONA_LOGINS: Record<string, { email: string; password: string }> =
 let staticHostDetected = false;
 
 function isOfflineDemoToken(activeToken: string): boolean {
-  return staticHostDetected || activeToken.startsWith('demo_token_');
+  return (
+    staticHostDetected ||
+    activeToken.startsWith('demo_token_') ||
+    activeToken.startsWith('veridex_session_')
+  );
+}
+
+function isBackendAuthToken(activeToken: string): boolean {
+  return Boolean(activeToken) && !isOfflineDemoToken(activeToken);
 }
 
 function shouldTryFastApiGateway(fastApiUrl: string): boolean {
@@ -196,8 +205,10 @@ async function authenticateDemoAccount(
       });
       const ct = res.headers.get('content-type') ?? '';
       if (!ct.includes('application/json')) {
-        // Static CDN (e.g. Embarko) returned HTML/404 for /api/v1/* -> skip further API calls.
-        staticHostDetected = true;
+        // Only mark static-host mode when no explicit backend URL is configured and response is not a 5xx wake-up error.
+        if (!API_BASE_URL && res.status < 500) {
+          staticHostDetected = true;
+        }
         return null;
       }
       const text = await res.text();
@@ -243,6 +254,7 @@ import {
   saveUserFullProfile,
 } from './utils/developerProfiles.ts';
 import {
+  acceptLocalContract,
   assignDeveloperToLocalContract,
   deleteLocalContract,
   getEscrowGatewayConfig,
@@ -841,15 +853,16 @@ function AppContent() {
     }
   }, [token, currentUser, selectedContractId, selectedMilestoneId]);
 
-  // Cross-device cloud hydration so accounts/profiles/contracts sync across Phone & Laptop
+  // Cross-tab workspace hydration (only populate localStorage contracts when not using a backend session)
   useEffect(() => {
     void hydrateCrossDeviceWorkspace().then(() => {
+      if (isBackendAuthToken(token)) return;
       const localList = getLocalContracts();
       if (localList.length > 0) {
         setContracts((prev) => (prev.length === 0 ? localList : prev));
       }
     });
-  }, [currentPath, currentUser?.id]);
+  }, [currentPath, currentUser?.id, token]);
 
   // Show the full-screen 4-direction flying Veridex Eagle briefly during page loads
   const [isPageTransitioning, setIsPageTransitioning] = useState(false);
@@ -891,6 +904,85 @@ function AppContent() {
   const [showWalkthrough, setShowWalkthrough] = useState<boolean>(false);
   const [showSearch, setShowSearch] = useState<boolean>(false);
   const [showCreateProject, setShowCreateProject] = useState<boolean>(false);
+  const lastFocusRefreshRef = useRef<number>(0);
+
+  const clearInvalidSession = useCallback(
+    (reason?: string) => {
+      savePersistedSession(null);
+      setToken('');
+      setCurrentUser(null);
+      setContracts([]);
+      setSelectedContractId('');
+      setSelectedMilestoneId('');
+      setScheduleData(null);
+      setReviewDetails(null);
+      setProvenanceData(null);
+      setPassport(null);
+      setDisputePack(null);
+      setPaypalTransactions([]);
+      setLedgerRows([]);
+      setAuditLogs([]);
+      setAuthInitialMode('SIGN_IN');
+      setUnauthView('AUTH');
+      setStatusBanner(
+        reason
+          ? {
+              type: 'info',
+              message: reason,
+            }
+          : null
+      );
+      navigate('/');
+    },
+    [navigate]
+  );
+
+  // Validate saved session on startup against /api/v1/auth/me and clear stale/invalid tokens
+  useEffect(() => {
+    if (!token || !currentUser) return;
+    if (
+      API_BASE_URL &&
+      (token.startsWith('veridex_session_') || token.startsWith('demo_token_'))
+    ) {
+      clearInvalidSession('Saved local preview session is invalid for the live server. Please sign in again.');
+      return;
+    }
+    if (!isBackendAuthToken(token)) return;
+
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await fetch(apiUrl('/api/v1/auth/me'), {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (cancelled) return;
+        if (res.status === 401) {
+          clearInvalidSession('Your session has expired or is no longer active. Please sign in again.');
+          return;
+        }
+        const ct = res.headers.get('content-type') ?? '';
+        if (res.ok && ct.includes('application/json')) {
+          const data = (await res.json().catch(() => null)) as { user?: User } | null;
+          if (!cancelled && data?.user?.id) {
+            setCurrentUser((prev) =>
+              prev &&
+              prev.id === data.user!.id &&
+              prev.role === data.user!.role &&
+              prev.email === data.user!.email &&
+              prev.name === data.user!.name
+                ? prev
+                : data.user!
+            );
+          }
+        }
+      } catch {
+        // Keep current session on transient network failure; next refresh will retry
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [token, currentUser?.id, clearInvalidSession]);
 
   // Post-Login Banking & UPI Onboarding Modal State (with Skip for now persistence)
   const [showBankingModal, setShowBankingModal] = useState<boolean>(false);
@@ -1131,18 +1223,26 @@ function AppContent() {
           }),
         ]);
 
+        if (contractsRes.status === 401 || ledgerRes.status === 401) {
+          clearInvalidSession('Your session has expired or was reset on the server. Please sign in again.');
+          return;
+        }
+
         const cData = await safeFetchJson<{ contracts: Contract[] }>(contractsRes);
-        const localContracts = getLocalContracts();
-        const backendContracts =
-          cData.ok && Array.isArray(cData.data?.contracts) ? cData.data.contracts : [];
-        const mergedContracts: Contract[] = [
-          ...localContracts,
-          ...backendContracts.filter((bc) => !localContracts.some((lc) => lc.id === bc.id)),
-        ];
-        // Sandbox personas always have the seeded 3-milestone contract, even on static hosts.
-        // Custom registered users are scoped away from seed contracts in `scopedContracts`.
-        if (!mergedContracts.some((c) => c.id === 'contract_seed_01')) {
-          mergedContracts.push(buildFallbackSeedContract());
+        const backendTokenActive = isBackendAuthToken(activeToken);
+        let mergedContracts: Contract[];
+        if (cData.ok && Array.isArray(cData.data?.contracts)) {
+          // Backend SQLite contracts are authoritative; never let localStorage overwrite or mask server state
+          mergedContracts = [...cData.data.contracts];
+        } else if (backendTokenActive) {
+          // Backend reachable/configured but request failed transiently: preserve server state instead of mixing local fakes
+          mergedContracts = [];
+        } else {
+          const localContracts = getLocalContracts();
+          mergedContracts = [...localContracts];
+          if (!mergedContracts.some((c) => c.id === 'contract_seed_01')) {
+            mergedContracts.push(buildFallbackSeedContract());
+          }
         }
         setContracts(mergedContracts);
 
@@ -1151,7 +1251,7 @@ function AppContent() {
           setScheduleData(schedData.data);
         }
 
-        const localMsState = getLocalMilestoneState(contractId, milestoneId);
+        const localMsState = backendTokenActive ? null : getLocalMilestoneState(contractId, milestoneId);
         const fallbackLocalReview = buildReviewDetailsFromContract(
           mergedContracts,
           contractId,
@@ -1161,47 +1261,51 @@ function AppContent() {
         const revData = await safeFetchJson<MilestoneReviewDetails>(revRes);
         let resolvedReviewDetails: MilestoneReviewDetails;
         if (revData.ok && revData.data) {
-          const mergedSubmission = revData.data.latestSubmission ?? localMsState?.submission ?? null;
-          const mergedEvaluation = revData.data.latestEvaluation ?? localMsState?.evaluation ?? null;
-          const mergedApprovals =
-            revData.data.approvals?.length
-              ? revData.data.approvals
-              : localMsState?.approval
-              ? [localMsState.approval]
-              : [];
-          const mergedPaymentStatus =
-            revData.data.milestone.paymentStatus && revData.data.milestone.paymentStatus !== 'NOT_READY'
-              ? revData.data.milestone.paymentStatus
-              : fallbackLocalReview.milestone.paymentStatus;
-          const mergedStatus =
-            revData.data.milestone.status !== 'DRAFT' && revData.data.milestone.status !== 'ACTIVE'
-              ? revData.data.milestone.status
-              : fallbackLocalReview.milestone.status;
-          resolvedReviewDetails = {
-            ...revData.data,
-            milestone: {
-              ...revData.data.milestone,
-              status: mergedStatus,
-              paymentStatus: mergedPaymentStatus,
-            },
-            stateMachineStatus:
-              revData.data.stateMachineStatus !== 'DRAFT' && revData.data.stateMachineStatus !== 'ACTIVE'
-                ? revData.data.stateMachineStatus
-                : fallbackLocalReview.stateMachineStatus,
-            latestSubmission: mergedSubmission,
-            latestEvaluation: mergedEvaluation,
-            policyCalculation:
-              mergedEvaluation?.policyCalculation ??
-              revData.data.policyCalculation ??
-              fallbackLocalReview.policyCalculation,
-            approvals: mergedApprovals,
-            allowedActions: mergedEvaluation
-              ? fallbackLocalReview.allowedActions
-              : revData.data.allowedActions,
-          };
+          if (backendTokenActive) {
+            resolvedReviewDetails = revData.data;
+          } else {
+            const mergedSubmission = revData.data.latestSubmission ?? localMsState?.submission ?? null;
+            const mergedEvaluation = revData.data.latestEvaluation ?? localMsState?.evaluation ?? null;
+            const mergedApprovals =
+              revData.data.approvals?.length
+                ? revData.data.approvals
+                : localMsState?.approval
+                ? [localMsState.approval]
+                : [];
+            const mergedPaymentStatus =
+              revData.data.milestone.paymentStatus && revData.data.milestone.paymentStatus !== 'NOT_READY'
+                ? revData.data.milestone.paymentStatus
+                : fallbackLocalReview.milestone.paymentStatus;
+            const mergedStatus =
+              revData.data.milestone.status !== 'DRAFT' && revData.data.milestone.status !== 'ACTIVE'
+                ? revData.data.milestone.status
+                : fallbackLocalReview.milestone.status;
+            resolvedReviewDetails = {
+              ...revData.data,
+              milestone: {
+                ...revData.data.milestone,
+                status: mergedStatus,
+                paymentStatus: mergedPaymentStatus,
+              },
+              stateMachineStatus:
+                revData.data.stateMachineStatus !== 'DRAFT' && revData.data.stateMachineStatus !== 'ACTIVE'
+                  ? revData.data.stateMachineStatus
+                  : fallbackLocalReview.stateMachineStatus,
+              latestSubmission: mergedSubmission,
+              latestEvaluation: mergedEvaluation,
+              policyCalculation:
+                mergedEvaluation?.policyCalculation ??
+                revData.data.policyCalculation ??
+                fallbackLocalReview.policyCalculation,
+              approvals: mergedApprovals,
+              allowedActions: mergedEvaluation
+                ? fallbackLocalReview.allowedActions
+                : revData.data.allowedActions,
+            };
+          }
           setReviewDetails(resolvedReviewDetails);
           setApprovedAmountCentsInput(
-            localMsState?.approval?.approvedAmountCents ??
+            resolvedReviewDetails.approvals?.[0]?.approvedAmountCents ??
               resolvedReviewDetails.policyCalculation?.permittedAmountCents ??
               resolvedReviewDetails.milestone.agreedAmountCents
           );
@@ -1226,37 +1330,45 @@ function AppContent() {
         }
 
         const ppData = await safeFetchJson<{ transactions: PayPalTransactionRecord[] }>(ppRes);
-        if (ppData.ok && ppData.data && ppData.data.transactions.length > 0) {
+        if (ppData.ok && ppData.data) {
           setPaypalTransactions(ppData.data.transactions);
-        } else {
+        } else if (!backendTokenActive) {
           setPaypalTransactions(localMsState?.paypalTx ? [localMsState.paypalTx] : []);
+        } else {
+          setPaypalTransactions([]);
         }
 
         const ledgerData = await safeFetchJson<{ rows: FinancialLedgerRow[] }>(ledgerRes);
-        const localLedgerRows = buildLedgerRowsFromContracts(mergedContracts);
         if (ledgerData.ok && ledgerData.data) {
-          const localByMsId = new Map(localLedgerRows.map((r) => [r.milestoneId, r]));
-          const backendRows = ledgerData.data.rows.map((row) => {
-            const localRow = localByMsId.get(row.milestoneId);
-            if (!localRow) return row;
-            const localHasProgress =
-              localRow.auditEventCount > 0 &&
-              (row.milestoneStatus === 'DRAFT' || row.milestoneStatus === 'ACTIVE');
-            return localHasProgress ? localRow : row;
-          });
-          const missingLocal = localLedgerRows.filter(
-            (lr) => !backendRows.some((br) => br.milestoneId === lr.milestoneId)
-          );
-          setLedgerRows([...missingLocal, ...backendRows]);
-        } else {
-          setLedgerRows(localLedgerRows);
+          if (backendTokenActive) {
+            setLedgerRows(ledgerData.data.rows);
+          } else {
+            const localLedgerRows = buildLedgerRowsFromContracts(mergedContracts);
+            const localByMsId = new Map(localLedgerRows.map((r) => [r.milestoneId, r]));
+            const backendRows = ledgerData.data.rows.map((row) => {
+              const localRow = localByMsId.get(row.milestoneId);
+              if (!localRow) return row;
+              const localHasProgress =
+                localRow.auditEventCount > 0 &&
+                (row.milestoneStatus === 'DRAFT' || row.milestoneStatus === 'ACTIVE');
+              return localHasProgress ? localRow : row;
+            });
+            const missingLocal = localLedgerRows.filter(
+              (lr) => !backendRows.some((br) => br.milestoneId === lr.milestoneId)
+            );
+            setLedgerRows([...missingLocal, ...backendRows]);
+          }
+        } else if (!backendTokenActive) {
+          setLedgerRows(buildLedgerRowsFromContracts(mergedContracts));
         }
 
         const passData = await safeFetchJson<{ passport: EvidencePassport }>(passRes);
         if (passData.ok && passData.data) {
           setPassport(passData.data.passport);
-        } else {
+        } else if (!backendTokenActive) {
           setPassport(buildLiveEvidencePassport(resolvedReviewDetails, localMsState));
+        } else {
+          setPassport(null);
         }
 
         const auditData = await safeFetchJson<{ logs: AuditLogEntry[] }>(auditRes);
@@ -1269,7 +1381,7 @@ function AppContent() {
         setLoading(false);
       }
     },
-    []
+    [clearInvalidSession]
   );
 
   // Authentication gate: Full-screen login page is shown on first visit until authenticated
@@ -1281,6 +1393,24 @@ function AppContent() {
       void refreshAllData(token, selectedMilestoneId, selectedContractId);
     }
   }, [token, selectedMilestoneId, selectedContractId, refreshAllData]);
+
+  // Refresh backend data when the browser window/tab regains focus so cross-device updates appear immediately
+  useEffect(() => {
+    if (!token || !currentUser || !isBackendAuthToken(token)) return;
+    const triggerRefresh = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      const now = Date.now();
+      if (now - lastFocusRefreshRef.current < 3000) return;
+      lastFocusRefreshRef.current = now;
+      void refreshAllData(token, selectedMilestoneId, selectedContractId);
+    };
+    window.addEventListener('focus', triggerRefresh);
+    document.addEventListener('visibilitychange', triggerRefresh);
+    return () => {
+      window.removeEventListener('focus', triggerRefresh);
+      document.removeEventListener('visibilitychange', triggerRefresh);
+    };
+  }, [token, currentUser, selectedMilestoneId, selectedContractId, refreshAllData]);
 
   // Detect PayPal redirect return parameters (?paypal_return=approved)
   useEffect(() => {
@@ -2399,6 +2529,74 @@ function AppContent() {
     [token, contracts, selectedMilestoneId, refreshAllData]
   );
 
+  const handleAcceptContract = useCallback(
+    async (contractId: string): Promise<boolean> => {
+      if (!contractId) return false;
+      const target = contracts.find((c) => c.id === contractId);
+      const firstMs = target?.milestones?.[0]?.id || selectedMilestoneId;
+
+      if (isBackendAuthToken(token)) {
+        try {
+          const res = await fetch(
+            apiUrl(`/api/v1/contracts/${encodeURIComponent(contractId)}/accept`),
+            {
+              method: 'POST',
+              headers: {
+                'content-type': 'application/json',
+                Authorization: `Bearer ${token}`,
+              },
+              body: JSON.stringify({}),
+            }
+          );
+          if (res.status === 401) {
+            clearInvalidSession('Your session has expired. Please sign in again to accept this contract.');
+            return false;
+          }
+          const ct = res.headers.get('content-type') ?? '';
+          const data = ct.includes('application/json')
+            ? ((await res.json().catch(() => null)) as {
+                contract?: Contract;
+                error?: { code?: string; message?: string };
+              } | null)
+            : null;
+          const alreadyAccepted =
+            res.status === 409 && data?.error?.code === 'CONTRACT_ALREADY_ACCEPTED';
+          if (!res.ok && !alreadyAccepted) {
+            setStatusBanner({
+              type: 'error',
+              message:
+                data?.error?.message ||
+                `Backend rejected contract acceptance (HTTP ${res.status}).`,
+            });
+            return false;
+          }
+          acceptLocalContract(contractId);
+          await refreshAllData(token, firstMs, contractId);
+          setStatusBanner({
+            type: 'success',
+            message: alreadyAccepted
+              ? 'Contract is already accepted on the server. Delivery workspace unlocked.'
+              : 'Contract accepted and persisted in SQLite. You can now submit delivery evidence.',
+          });
+          return true;
+        } catch (err) {
+          setStatusBanner({
+            type: 'error',
+            message:
+              err instanceof Error
+                ? `Unable to accept contract on backend: ${err.message}`
+                : 'Unable to accept contract on backend.',
+          });
+          return false;
+        }
+      }
+
+      acceptLocalContract(contractId);
+      return true;
+    },
+    [token, contracts, selectedMilestoneId, clearInvalidSession, refreshAllData]
+  );
+
   // Auto-select the active user's first scoped contract & milestone when switching accounts or creating a contract
   useEffect(() => {
     if (!token || scopedContracts.length === 0) return;
@@ -2444,6 +2642,7 @@ function AppContent() {
             onOpenWalkthrough={() => setShowWalkthrough(true)}
             onResetDemoContract={handleResetDemoContract}
             onSelectMilestone={(id) => setSelectedMilestoneId(id)}
+            onAcceptContract={handleAcceptContract}
             onFreezeEscrowHold={handleFreezeEscrowHold}
           />
         );
@@ -2529,6 +2728,7 @@ function AppContent() {
             onOpenAiInspector={() => setShowAiInspector(true)}
             onOpenPassport={() => navigate('/trust')}
             onOpenDisputePack={() => navigate('/disputes')}
+            onAcceptContract={handleAcceptContract}
             onOpenLiveChat={() => setShowLiveChat(true)}
           />
         );
@@ -2602,10 +2802,8 @@ function AppContent() {
             onAssignDeveloper={handleAssignDeveloper}
             onFreezeEscrowHold={handleFreezeEscrowHold}
             onRefreshData={() => {
-              const latestLocal = getLocalContracts();
               const activeC =
-                latestLocal.find((c) => c.id === selectedContractId) ??
-                latestLocal[0] ??
+                scopedContracts.find((c) => c.id === selectedContractId) ??
                 scopedContracts[0];
               const cId = activeC?.id || selectedContractId;
               const msId = activeC?.milestones?.[0]?.id || selectedMilestoneId;
@@ -2738,9 +2936,20 @@ function AppContent() {
         onOpenCreateProject={handleOpenCreateProject}
         onOpenPayoutSettings={handleOpenPayoutSettings}
         onSignOut={() => {
+          if (isBackendAuthToken(token)) {
+            void fetch(apiUrl('/api/v1/auth/logout'), {
+              method: 'POST',
+              headers: { Authorization: `Bearer ${token}` },
+            }).catch(() => {
+              // Best-effort server session revocation
+            });
+          }
           savePersistedSession(null);
           setToken('');
           setCurrentUser(null);
+          setContracts([]);
+          setSelectedContractId('');
+          setSelectedMilestoneId('');
           setStatusBanner(null);
           setUnauthView('LANDING');
           navigate('/');
