@@ -325,9 +325,9 @@ test('Pre-work INR escrow freeze persists AUTHORIZED state, caps capture to froz
 test('Zero-Login Live Proof Sandbox verifies Mohamed-529/Veridex, blocks octocat/Hello-World (₹0), and generates Veridex Vault UPI URI', async () => {
   const restore = installMemoryWindow();
   try {
-    assert.equal(VERIDEX_ESCROW_VAULT_UPI, 'yusuff.a968-1@okhdfcbank');
+    assert.equal(VERIDEX_ESCROW_VAULT_UPI, 'veridex.sandbox@razorpay');
     const upiUri = buildVeridexVaultUpiUri({ amountInr: '1.00' });
-    assert.ok(upiUri.startsWith('upi://pay?pa=yusuff.a968-1@okhdfcbank'));
+    assert.ok(upiUri.startsWith('upi://pay?pa=veridex.sandbox@razorpay'));
     assert.ok(upiUri.includes('&am=1.00&cu=INR'));
 
     const targetScopeTitle =

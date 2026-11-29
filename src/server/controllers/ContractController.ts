@@ -36,6 +36,14 @@ export class ContractController {
     }
   };
 
+  public listDevelopers = (_req: ApiRequest, res: ApiResponse, next: NextFunction): void => {
+    try {
+      res.status(200).json({ developers: this.userRepo.listActiveByRole('DEVELOPER') });
+    } catch (err) {
+      next(err);
+    }
+  };
+
   public listContracts = (_req: ApiRequest, res: ApiResponse, next: NextFunction): void => {
     try {
       res.status(200).json({ contracts: this.contractService.listContracts() });
@@ -80,6 +88,18 @@ export class ContractController {
         throw new AppError(401, 'AUTH_TOKEN_REQUIRED', 'Authentication required.');
       }
       const contract = this.contractService.activateContract(req.actor, req.params.id);
+      res.status(200).json({ contract });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public acceptContract = (req: ApiRequest, res: ApiResponse, next: NextFunction): void => {
+    try {
+      if (!req.actor) {
+        throw new AppError(401, 'AUTH_TOKEN_REQUIRED', 'Authentication required.');
+      }
+      const contract = this.contractService.acceptContract(req.actor, req.params.id);
       res.status(200).json({ contract });
     } catch (err) {
       next(err);

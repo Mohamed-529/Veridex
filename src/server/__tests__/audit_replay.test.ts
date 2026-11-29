@@ -184,6 +184,14 @@ describe('Prompt 2/8 — Audit Replay Engine & Lifecycle State Reconstruction', 
     });
     assert.equal(activateRes.status, 200);
 
+    // 2b. Assigned developer accepts contract before submitting evidence
+    const acceptRes = await sendRequest(container.app, {
+      method: 'POST',
+      path: `/api/v1/contracts/${contractId}/accept`,
+      headers: { Authorization: `Bearer ${devToken}` },
+    });
+    assert.equal(acceptRes.status, 200);
+
     // 3. Submit evidence
     const evidenceRes = await sendRequest(container.app, {
       method: 'POST',

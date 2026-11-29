@@ -7,6 +7,7 @@ import type {
   Contract,
   ContractPolicyRules,
   ContractStatus,
+  CurrencyCode,
   DisputeEvidencePack,
   EvaluationRun,
   EvidenceAnalysis,
@@ -28,6 +29,7 @@ import type {
   HumanReviewDecision,
   Milestone,
   MilestoneStatus,
+  PaymentProvider,
   PaymentStatus,
   PayPalTransactionRecord,
   PayPalTransactionStatus,
@@ -35,6 +37,7 @@ import type {
   PayPalWebhookProcessingStatus,
   PayPalWebhookVerificationStatus,
   PolicyCalculationResult,
+  RazorpayWebhookEventRecord,
   ReviewSynthesis,
   RiskAssessment,
   ScheduleDownstreamCascade,
@@ -127,6 +130,15 @@ export class UserRepository {
         'SELECT id, name, email, phone, role, is_active, is_demo_account, created_at FROM users ORDER BY id ASC'
       )
       .all();
+    return rows.map((r) => this.mapUserRow(r));
+  }
+
+  public listActiveByRole(role: UserRole): User[] {
+    const rows = this.rawDb
+      .prepare(
+        'SELECT id, name, email, phone, role, is_active, is_demo_account, created_at FROM users WHERE role = ? AND is_active = 1 ORDER BY id ASC'
+      )
+      .all(role);
     return rows.map((r) => this.mapUserRow(r));
   }
 
@@ -399,13 +411,17 @@ export class ContractRepository {
       title: String(row.title),
       description: String(row.description),
       totalBudgetCents: Number(row.total_budget_cents),
-      currency: String(row.currency) as 'USD',
+      currency: String(row.currency) as CurrencyCode,
       clientId: String(row.client_id),
       developerId: String(row.developer_id),
       reviewerId: String(row.reviewer_id),
       policyRules: JSON.parse(String(row.policy_rules_json)) as ContractPolicyRules,
       status: String(row.status) as ContractStatus,
       version: Number(row.version),
+      developerAcceptedAt:
+        row.developer_accepted_at !== undefined && row.developer_accepted_at !== null
+          ? String(row.developer_accepted_at)
+          : null,
       createdAt: String(row.created_at),
       updatedAt: String(row.updated_at),
       milestones: includeMilestones ? this.milestoneRepo.listByContractId(id) : undefined,
@@ -430,8 +446,8 @@ export class ContractRepository {
         `INSERT INTO contracts (
           id, title, description, total_budget_cents, currency,
           client_id, developer_id, reviewer_id, policy_rules_json,
-          status, version, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          status, version, developer_accepted_at, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         contract.id,
@@ -445,6 +461,7 @@ export class ContractRepository {
         JSON.stringify(contract.policyRules),
         contract.status,
         contract.version,
+        contract.developerAcceptedAt ?? null,
         contract.createdAt,
         contract.updatedAt
       );
@@ -463,6 +480,21 @@ export class ContractRepository {
          WHERE id = ? AND version = ?`
       )
       .run(newStatus, updatedAt, id, expectedCurrentVersion);
+    return Number(res.changes) === 1;
+  }
+
+  public acceptContract(
+    id: string,
+    expectedCurrentVersion: number,
+    acceptedAt: string
+  ): boolean {
+    const res = this.rawDb
+      .prepare(
+        `UPDATE contracts
+         SET developer_accepted_at = ?, version = version + 1, updated_at = ?
+         WHERE id = ? AND version = ? AND developer_accepted_at IS NULL`
+      )
+      .run(acceptedAt, acceptedAt, id, expectedCurrentVersion);
     return Number(res.changes) === 1;
   }
 }
@@ -1106,16 +1138,48 @@ export class PaymentTransactionRepository {
       string,
       unknown
     >;
+    const provider: PaymentProvider =
+      row.provider === 'RAZORPAY' ? 'RAZORPAY' : 'PAYPAL';
     const executionMode =
-      rawResp.executionMode === 'PAYPAL_SANDBOX' ||
-      rawResp.executionMode === 'LIVE_PAYPAL_SANDBOX'
-        ? 'PAYPAL_SANDBOX'
-        : 'SANDBOX_SIMULATION';
+      provider === 'RAZORPAY' || rawResp.executionMode === 'RAZORPAY_TEST_MODE'
+        ? 'RAZORPAY_TEST_MODE'
+        : rawResp.executionMode === 'PAYPAL_SANDBOX' ||
+            rawResp.executionMode === 'LIVE_PAYPAL_SANDBOX'
+          ? 'PAYPAL_SANDBOX'
+          : 'SANDBOX_SIMULATION';
 
     return {
       id: String(row.id),
       milestoneId: String(row.milestone_id),
       approvalId: row.approval_id !== null ? String(row.approval_id) : null,
+      provider,
+      providerOrderId:
+        row.provider_order_id !== undefined && row.provider_order_id !== null
+          ? String(row.provider_order_id)
+          : row.paypal_order_id !== null
+            ? String(row.paypal_order_id)
+            : null,
+      providerPaymentId:
+        row.provider_payment_id !== undefined && row.provider_payment_id !== null
+          ? String(row.provider_payment_id)
+          : row.paypal_authorization_id !== null
+            ? String(row.paypal_authorization_id)
+            : null,
+      providerCaptureId:
+        row.provider_capture_id !== undefined && row.provider_capture_id !== null
+          ? String(row.provider_capture_id)
+          : row.paypal_capture_id !== null
+            ? String(row.paypal_capture_id)
+            : null,
+      providerStatus:
+        row.provider_status !== undefined && row.provider_status !== null
+          ? String(row.provider_status)
+          : null,
+      signatureVerified: Number(row.signature_verified ?? 0) === 1,
+      verifiedWithProviderAt:
+        row.verified_with_provider_at !== undefined && row.verified_with_provider_at !== null
+          ? String(row.verified_with_provider_at)
+          : null,
       paypalOrderId: row.paypal_order_id !== null ? String(row.paypal_order_id) : null,
       paypalAuthorizationId:
         row.paypal_authorization_id !== null ? String(row.paypal_authorization_id) : null,
@@ -1123,11 +1187,13 @@ export class PaymentTransactionRepository {
       idempotencyKey: String(row.idempotency_key),
       authorizedAmountCents: Number(row.authorized_amount_cents),
       capturedAmountCents: Number(row.captured_amount_cents),
-      currency: String(row.currency) as 'USD',
+      currency: String(row.currency) as CurrencyCode,
       status: String(row.status) as PayPalTransactionStatus,
       executionMode,
       nonEscrowDisclosure:
-        'PayPal Orders API v2 intent: AUTHORIZE places a temporary payment hold (29-day maximum validity window) and is NOT custodial escrow.',
+        provider === 'RAZORPAY'
+          ? 'Razorpay Test Mode manual-capture authorization (payment_capture: 0) is a temporary payment gateway hold and is NOT custodial escrow or automated bank payout.'
+          : 'PayPal Orders API v2 intent: AUTHORIZE places a temporary payment hold (29-day maximum validity window) and is NOT custodial escrow.',
       authExpiresAt: row.auth_expires_at !== null ? String(row.auth_expires_at) : null,
       rawPaypalResponse: rawResp,
       updatedAt: String(row.updated_at),
@@ -1150,6 +1216,18 @@ export class PaymentTransactionRepository {
     return row ? this.mapRow(row) : null;
   }
 
+  public findLatestByMilestoneAndProvider(
+    milestoneId: string,
+    provider: PaymentProvider
+  ): PayPalTransactionRecord | null {
+    const row = this.rawDb
+      .prepare(
+        'SELECT * FROM payment_transactions WHERE milestone_id = ? AND provider = ? ORDER BY updated_at DESC, rowid DESC LIMIT 1'
+      )
+      .get(milestoneId, provider);
+    return row ? this.mapRow(row) : null;
+  }
+
   public listByMilestoneId(milestoneId: string): PayPalTransactionRecord[] {
     const rows = this.rawDb
       .prepare(
@@ -1157,6 +1235,20 @@ export class PaymentTransactionRepository {
       )
       .all(milestoneId);
     return rows.map((r) => this.mapRow(r));
+  }
+
+  public findByProviderOrderId(orderId: string): PayPalTransactionRecord | null {
+    const row = this.rawDb
+      .prepare('SELECT * FROM payment_transactions WHERE provider_order_id = ? LIMIT 1')
+      .get(orderId);
+    return row ? this.mapRow(row) : null;
+  }
+
+  public findByProviderPaymentId(paymentId: string): PayPalTransactionRecord | null {
+    const row = this.rawDb
+      .prepare('SELECT * FROM payment_transactions WHERE provider_payment_id = ? LIMIT 1')
+      .get(paymentId);
+    return row ? this.mapRow(row) : null;
   }
 
   public findByPaypalAuthorizationId(authId: string): PayPalTransactionRecord | null {
@@ -1187,19 +1279,29 @@ export class PaymentTransactionRepository {
   }
 
   public insert(tx: PayPalTransactionRecord): void {
+    const provider: PaymentProvider = tx.provider ?? 'PAYPAL';
     this.rawDb
       .prepare(
         `INSERT INTO payment_transactions (
-          id, milestone_id, approval_id, paypal_order_id,
-          paypal_authorization_id, paypal_capture_id, idempotency_key,
+          id, milestone_id, approval_id, provider, provider_order_id,
+          provider_payment_id, provider_capture_id, provider_status,
+          signature_verified, verified_with_provider_at,
+          paypal_order_id, paypal_authorization_id, paypal_capture_id, idempotency_key,
           authorized_amount_cents, captured_amount_cents, currency,
           status, auth_expires_at, raw_paypal_response_json, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         tx.id,
         tx.milestoneId,
         tx.approvalId ?? null,
+        provider,
+        tx.providerOrderId ?? tx.paypalOrderId ?? null,
+        tx.providerPaymentId ?? tx.paypalAuthorizationId ?? null,
+        tx.providerCaptureId ?? tx.paypalCaptureId ?? null,
+        tx.providerStatus ?? null,
+        tx.signatureVerified ? 1 : 0,
+        tx.verifiedWithProviderAt ?? null,
         tx.paypalOrderId ?? null,
         tx.paypalAuthorizationId ?? null,
         tx.paypalCaptureId ?? null,
@@ -1211,17 +1313,22 @@ export class PaymentTransactionRepository {
         tx.authExpiresAt ?? null,
         JSON.stringify({
           ...(tx.rawPaypalResponse ?? {}),
-          executionMode: tx.executionMode ?? 'PAYPAL_SANDBOX',
+          executionMode:
+            tx.executionMode ?? (provider === 'RAZORPAY' ? 'RAZORPAY_TEST_MODE' : 'PAYPAL_SANDBOX'),
         }),
         tx.updatedAt ?? new Date().toISOString()
       );
   }
 
   public update(tx: PayPalTransactionRecord): void {
+    const provider: PaymentProvider = tx.provider ?? 'PAYPAL';
     this.rawDb
       .prepare(
         `UPDATE payment_transactions
-         SET approval_id = ?, paypal_order_id = ?, paypal_authorization_id = ?,
+         SET approval_id = ?, provider = ?, provider_order_id = ?,
+             provider_payment_id = ?, provider_capture_id = ?, provider_status = ?,
+             signature_verified = ?, verified_with_provider_at = ?,
+             paypal_order_id = ?, paypal_authorization_id = ?,
              paypal_capture_id = ?, idempotency_key = ?, authorized_amount_cents = ?,
              captured_amount_cents = ?, status = ?, auth_expires_at = ?,
              raw_paypal_response_json = ?, updated_at = ?
@@ -1229,6 +1336,13 @@ export class PaymentTransactionRepository {
       )
       .run(
         tx.approvalId,
+        provider,
+        tx.providerOrderId ?? tx.paypalOrderId ?? null,
+        tx.providerPaymentId ?? tx.paypalAuthorizationId ?? null,
+        tx.providerCaptureId ?? tx.paypalCaptureId ?? null,
+        tx.providerStatus ?? null,
+        tx.signatureVerified ? 1 : 0,
+        tx.verifiedWithProviderAt ?? null,
         tx.paypalOrderId,
         tx.paypalAuthorizationId,
         tx.paypalCaptureId,
@@ -1243,6 +1357,90 @@ export class PaymentTransactionRepository {
         }),
         tx.updatedAt,
         tx.id
+      );
+  }
+}
+
+export class RazorpayWebhookEventRepository {
+  private readonly rawDb: DatabaseSync;
+
+  constructor(rawDb: DatabaseSync) {
+    this.rawDb = rawDb;
+  }
+
+  private mapRow(row: Record<string, unknown>): RazorpayWebhookEventRecord {
+    return {
+      eventId: String(row.event_id),
+      eventType: String(row.event_type),
+      signatureStatus: String(row.signature_status) as PayPalWebhookVerificationStatus,
+      processingStatus: String(row.processing_status) as PayPalWebhookProcessingStatus,
+      processingResult: row.processing_result ? String(row.processing_result) : null,
+      reconciledTransactionId: row.reconciled_transaction_id
+        ? String(row.reconciled_transaction_id)
+        : null,
+      payloadSha256: String(row.payload_sha256),
+      errorMessage: row.error_message ? String(row.error_message) : null,
+      receivedAt: String(row.received_at),
+      updatedAt: String(row.updated_at),
+    };
+  }
+
+  public findByEventId(eventId: string): RazorpayWebhookEventRecord | null {
+    const row = this.rawDb
+      .prepare('SELECT * FROM razorpay_webhook_events WHERE event_id = ?')
+      .get(eventId) as Record<string, unknown> | undefined;
+    return row ? this.mapRow(row) : null;
+  }
+
+  public listAll(): RazorpayWebhookEventRecord[] {
+    const rows = this.rawDb
+      .prepare('SELECT * FROM razorpay_webhook_events ORDER BY received_at DESC')
+      .all() as Array<Record<string, unknown>>;
+    return rows.map((r) => this.mapRow(r));
+  }
+
+  public create(record: RazorpayWebhookEventRecord): void {
+    this.rawDb
+      .prepare(
+        `INSERT INTO razorpay_webhook_events (
+          event_id, event_type, signature_status, processing_status,
+          processing_result, reconciled_transaction_id, payload_sha256,
+          error_message, received_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        record.eventId,
+        record.eventType,
+        record.signatureStatus,
+        record.processingStatus,
+        record.processingResult,
+        record.reconciledTransactionId,
+        record.payloadSha256,
+        record.errorMessage,
+        record.receivedAt,
+        record.updatedAt
+      );
+  }
+
+  public update(record: RazorpayWebhookEventRecord): void {
+    this.rawDb
+      .prepare(
+        `UPDATE razorpay_webhook_events SET
+          event_type = ?, signature_status = ?, processing_status = ?,
+          processing_result = ?, reconciled_transaction_id = ?, payload_sha256 = ?,
+          error_message = ?, updated_at = ?
+         WHERE event_id = ?`
+      )
+      .run(
+        record.eventType,
+        record.signatureStatus,
+        record.processingStatus,
+        record.processingResult,
+        record.reconciledTransactionId,
+        record.payloadSha256,
+        record.errorMessage,
+        record.updatedAt,
+        record.eventId
       );
   }
 }

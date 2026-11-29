@@ -1,5 +1,6 @@
 import type {
   ContractPolicyRules,
+  CurrencyCode,
   EvaluationRun,
   Milestone,
   PolicyCalculationResult,
@@ -11,6 +12,7 @@ export const POLICY_ENGINE_VERSION = 'policy-engine-v1.1.0';
 
 export interface SettlementPolicyInput {
   agreedAmountCents: number;
+  currency?: CurrencyCode;
   deadlineIso: string;
   submittedAtIso: string;
   policyRules: ContractPolicyRules;
@@ -45,6 +47,7 @@ export class SettlementPolicyService {
   public calculatePolicy(input: SettlementPolicyInput): PolicyCalculationResult {
     const {
       agreedAmountCents,
+      currency = 'USD',
       deadlineIso,
       submittedAtIso,
       policyRules,
@@ -170,7 +173,7 @@ export class SettlementPolicyService {
       lateDays,
       latePenaltyCents,
       permittedAmountCents,
-      currency: 'USD',
+      currency,
       formulaExplanation,
     };
   }
@@ -246,10 +249,12 @@ export class SettlementPolicyService {
     milestone: Milestone,
     policyRules: ContractPolicyRules,
     evaluation: EvaluationRun,
-    submittedAtIso: string
+    submittedAtIso: string,
+    currency: CurrencyCode = 'USD'
   ): PolicyCalculationResult {
     return this.calculatePolicy({
       agreedAmountCents: milestone.agreedAmountCents,
+      currency,
       deadlineIso: milestone.deadlineIso,
       submittedAtIso,
       policyRules,
@@ -298,6 +303,7 @@ export class SettlementPolicyService {
 
     return this.calculatePolicy({
       agreedAmountCents: milestone.agreedAmountCents,
+      currency: contract.currency,
       deadlineIso: milestone.deadlineIso,
       submittedAtIso: input.submittedAtIso ?? new Date().toISOString(),
       policyRules: contract.policyRules,

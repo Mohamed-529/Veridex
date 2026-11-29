@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: trustchain
+    name: veridex-api
     env: node
     plan: free
     buildCommand: npm install && npm run build
@@ -8,5 +8,23 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
+      - key: NODE_VERSION
+        value: 22.14.0
       - key: PORT
         value: 10000
+      - key: ENABLE_DEMO_IMPERSONATION
+        value: "false"
+      - key: AUTH_TOKEN_SECRET
+        sync: false
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GITHUB_TOKEN
+        sync: false
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false

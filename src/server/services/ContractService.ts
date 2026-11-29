@@ -251,9 +251,10 @@ export class ContractService {
       throw new AppError(400, 'INVALID_CONTRACT_TITLE', 'Contract title is required.');
     }
 
-    if (input.currency !== 'USD') {
-      throw new AppError(400, 'INVALID_CURRENCY', 'Contract currency must be USD.');
+    if (input.currency !== 'USD' && input.currency !== 'INR') {
+      throw new AppError(400, 'INVALID_CURRENCY', 'Contract currency must be USD or INR.');
     }
+    const currency = input.currency;
 
     if (!isPositiveInteger(input.totalBudgetCents)) {
       throw new AppError(
@@ -320,13 +321,14 @@ export class ContractService {
         title,
         description,
         totalBudgetCents,
-        currency: 'USD',
+        currency,
         clientId: actor.id,
         developerId,
         reviewerId,
         policyRules,
         status: 'DRAFT',
         version: 1,
+        developerAcceptedAt: null,
         createdAt: nowIso,
         updatedAt: nowIso,
       };
@@ -367,7 +369,7 @@ export class ContractService {
         payload: {
           title,
           totalBudgetCents,
-          currency: 'USD',
+          currency,
           developerId,
           reviewerId,
           milestoneCount: createdMilestones.length,
@@ -453,6 +455,78 @@ export class ContractService {
   }
 
   /**
+   * Records assigned developer acceptance of an ACTIVE contract inside an atomic SQLite
+   * transaction and appends a hash-chained CONTRACT_ACCEPTED audit event.
+   */
+  public acceptContract(actor: User, contractId: string): Contract {
+    if (actor.role !== 'DEVELOPER') {
+      throw new AppError(
+        403,
+        'FORBIDDEN_ROLE',
+        'Only an authenticated DEVELOPER can accept a contract assignment.'
+      );
+    }
+
+    const existing = this.getContractById(contractId);
+    if (existing.developerId !== actor.id) {
+      throw new AppError(
+        403,
+        'FORBIDDEN_NOT_ASSIGNED_DEVELOPER',
+        `Developer '${actor.id}' is not the assigned developer for contract '${contractId}'.`
+      );
+    }
+
+    if (existing.status !== 'ACTIVE') {
+      throw new AppError(
+        409,
+        'CONTRACT_NOT_ACTIVE',
+        `Contract '${contractId}' is in state '${existing.status}' and must be ACTIVE before developer acceptance.`
+      );
+    }
+
+    if (existing.developerAcceptedAt) {
+      throw new AppError(
+        409,
+        'CONTRACT_ALREADY_ACCEPTED',
+        `Contract '${contractId}' was already accepted by developer '${existing.developerId}' at ${existing.developerAcceptedAt}.`
+      );
+    }
+
+    const nowIso = new Date().toISOString();
+
+    return this.db.withTransaction(() => {
+      const updated = this.contractRepo.acceptContract(contractId, existing.version, nowIso);
+      if (!updated) {
+        throw new AppError(
+          409,
+          'CONCURRENT_MODIFICATION',
+          'Contract state changed concurrently; please retry.'
+        );
+      }
+
+      this.auditSvc.appendWithinTx({
+        actorId: actor.id,
+        actorRole: actor.role,
+        action: 'CONTRACT_ACCEPTED',
+        entityType: 'CONTRACT',
+        entityId: contractId,
+        contractId,
+        previousState: 'ACTIVE',
+        newState: 'ACTIVE',
+        payload: {
+          previousVersion: existing.version,
+          newVersion: existing.version + 1,
+          developerId: actor.id,
+          developerAcceptedAt: nowIso,
+        },
+        timestamp: nowIso,
+      });
+
+      return this.getContractById(contractId);
+    });
+  }
+
+  /**
    * Resets demo contract state (specifically contract_seed_01) back to fresh clean state.
    * Safe for demo reproducibility; only allowed for demo seed contracts in non-production environments.
    */
@@ -485,9 +559,9 @@ export class ContractService {
       // 3. Reset contract status
       this.db.raw.prepare(`
         UPDATE contracts
-        SET status = 'ACTIVE', updated_at = ?
+        SET status = 'ACTIVE', developer_accepted_at = COALESCE(developer_accepted_at, ?), updated_at = ?
         WHERE id = ?
-      `).run(now, contractId);
+      `).run(now, now, contractId);
 
       this.auditSvc.appendWithinTx({
         actorId: actor.id,

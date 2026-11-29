@@ -22,11 +22,15 @@ import {
   validateUpiId,
 } from '../../utils/inputValidation.ts';
 
+import { apiUrl, formatCurrencySubunits } from '../../utils/apiClient.ts';
+
 interface DeveloperWelcomeHomeProps {
   currentUser: User | null;
+  token?: string;
   contracts: Contract[];
   selectedContractId?: string;
   onSelectContract?: (contractId: string) => void;
+  onContractAccepted?: () => Promise<void> | void;
   onOpenLiveChat?: () => void;
 }
 
@@ -54,15 +58,17 @@ function saveAcceptedId(contractId: string): void {
   }
 }
 
-function formatMoney(cents: number): string {
-  return `₹${Math.round((cents || 0) / 100).toLocaleString('en-IN')}`;
+function formatMoney(cents: number, currency: string = 'INR'): string {
+  return formatCurrencySubunits(cents || 0, currency);
 }
 
 export function DeveloperWelcomeHome({
   currentUser,
+  token,
   contracts,
   selectedContractId,
   onSelectContract,
+  onContractAccepted,
   onOpenLiveChat,
 }: DeveloperWelcomeHomeProps) {
   const navigate = useNavigate();
@@ -86,6 +92,8 @@ export function DeveloperWelcomeHome({
       : activeContract?.totalBudgetCents ?? 0;
 
   const [acceptedIds, setAcceptedIds] = useState<string[]>(() => readAcceptedIds());
+  const [accepting, setAccepting] = useState(false);
+  const [acceptError, setAcceptError] = useState<string | null>(null);
   const [showMilestones, setShowMilestones] = useState(false);
   const [showMessageBox, setShowMessageBox] = useState(false);
   const [messageText, setMessageText] = useState('');
@@ -160,14 +168,50 @@ export function DeveloperWelcomeHome({
   }, [userId, assignedContracts.length]);
 
   const isAccepted = contractId
-    ? acceptedIds.includes(contractId) || Boolean(partyNames?.developerAccepted)
+    ? Boolean(activeContract?.developerAcceptedAt) ||
+      acceptedIds.includes(contractId)
     : false;
 
-  const handleAcceptProject = () => {
-    if (!contractId) return;
-    saveAcceptedId(contractId);
-    acceptLocalContract(contractId);
-    setAcceptedIds((prev) => (prev.includes(contractId) ? prev : [...prev, contractId]));
+  const handleAcceptProject = async () => {
+    if (!contractId || accepting) return;
+    setAcceptError(null);
+    setAccepting(true);
+    try {
+      if (token) {
+        const res = await fetch(
+          apiUrl(`/api/v1/contracts/${encodeURIComponent(contractId)}/accept`),
+          {
+            method: 'POST',
+            headers: {
+              'content-type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({}),
+          }
+        );
+        const ct = res.headers.get('content-type') ?? '';
+        const data = ct.includes('application/json')
+          ? ((await res.json().catch(() => null)) as { error?: { message?: string } } | null)
+          : null;
+        if (!res.ok) {
+          setAcceptError(
+            data?.error?.message || `Failed to accept contract (HTTP ${res.status}).`
+          );
+          setAccepting(false);
+          return;
+        }
+      }
+      saveAcceptedId(contractId);
+      acceptLocalContract(contractId);
+      setAcceptedIds((prev) => (prev.includes(contractId) ? prev : [...prev, contractId]));
+      await onContractAccepted?.();
+    } catch (err) {
+      setAcceptError(
+        err instanceof Error ? `Unable to accept contract: ${err.message}` : 'Unable to accept contract.'
+      );
+    } finally {
+      setAccepting(false);
+    }
   };
 
   const handleSendMessage = (e: React.FormEvent) => {
@@ -433,10 +477,10 @@ export function DeveloperWelcomeHome({
                     Total Contract Value
                   </div>
                   <div className="text-xl font-bold text-[#0F172A] mt-1 tabular-nums">
-                    {formatMoney(activeContract.totalBudgetCents)}
+                    {formatMoney(activeContract.totalBudgetCents, activeContract.currency)}
                   </div>
                   <div className="text-xs text-[#059669] font-medium mt-0.5">
-                    Escrow Protected (29-Day PayPal Hold)
+                    Razorpay Test Mode Manual Capture (Non-Escrow)
                   </div>
                 </div>
 
@@ -451,8 +495,8 @@ export function DeveloperWelcomeHome({
                   </div>
                   <div className="text-xs text-[#475569] mt-0.5 tabular-nums">
                     {milestoneCount === 1
-                      ? `Full Payout: ${formatMoney(activeContract.totalBudgetCents)}`
-                      : `Next Payout: ${formatMoney(nextMilestoneCents)}`}
+                      ? `Full Payout: ${formatMoney(activeContract.totalBudgetCents, activeContract.currency)}`
+                      : `Next Payout: ${formatMoney(nextMilestoneCents, activeContract.currency)}`}
                   </div>
                 </div>
 
@@ -467,16 +511,23 @@ export function DeveloperWelcomeHome({
                 </div>
               </div>
 
+              {acceptError && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold">
+                  {acceptError}
+                </div>
+              )}
+
               {/* Clean Single-Row Action Bar (No duplicate alert box!) */}
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
                 {!isAccepted ? (
                   <>
                     <button
                       type="button"
-                      onClick={handleAcceptProject}
-                      className="px-5 py-2.5 min-h-[44px] rounded-lg bg-[#059669] hover:bg-[#047857] text-white text-sm font-semibold shadow-xs transition cursor-pointer"
+                      disabled={accepting}
+                      onClick={() => void handleAcceptProject()}
+                      className="px-5 py-2.5 min-h-[44px] rounded-lg bg-[#059669] hover:bg-[#047857] disabled:opacity-50 text-white text-sm font-semibold shadow-xs transition cursor-pointer"
                     >
-                      Accept Contract &amp; Start
+                      {accepting ? 'Recording Acceptance...' : 'Accept Contract & Start'}
                     </button>
                     <button
                       type="button"
@@ -607,7 +658,7 @@ export function DeveloperWelcomeHome({
               {/* Monochrome Compliance & Trust Strip */}
               <div className="pt-4 border-t border-[#E2E8F0] flex flex-wrap items-center gap-2.5 text-[11px] font-mono text-[#64748B]">
                 <span className="px-2.5 py-1 rounded-md bg-[#F8FAFC] border border-[#E2E8F0]">
-                  Non-Custodial PayPal Escrow
+                  Razorpay Test Mode Hold (Non-Escrow)
                 </span>
                 <span className="px-2.5 py-1 rounded-md bg-[#F8FAFC] border border-[#E2E8F0]">
                   SHA-256 Audit Ledger

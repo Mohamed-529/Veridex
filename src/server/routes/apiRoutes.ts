@@ -97,6 +97,17 @@ export function createApiRouter(params: {
           process.env.GITHUB_WEBHOOK_SECRET &&
             process.env.GITHUB_WEBHOOK_SECRET !== 'MY_GITHUB_WEBHOOK_SECRET'
         ),
+        razorpayConfigured: Boolean(
+          process.env.RAZORPAY_KEY_ID &&
+            process.env.RAZORPAY_KEY_SECRET &&
+            !process.env.RAZORPAY_KEY_ID.includes('YOUR_RAZORPAY') &&
+            !process.env.RAZORPAY_KEY_SECRET.includes('YOUR_RAZORPAY')
+        ),
+        razorpayWebhookConfigured: Boolean(
+          process.env.RAZORPAY_WEBHOOK_SECRET &&
+            process.env.RAZORPAY_WEBHOOK_SECRET.trim().length > 0 &&
+            !process.env.RAZORPAY_WEBHOOK_SECRET.includes('YOUR_RAZORPAY')
+        ),
       },
     });
   });
@@ -192,6 +203,7 @@ export function createApiRouter(params: {
 
   // Protected domain endpoints
   router.get('/users', authenticate, contractController.listUsers);
+  router.get('/users/developers', authenticate, contractController.listDevelopers);
   router.get('/contracts', authenticate, contractController.listContracts);
   router.get('/contracts/:id', authenticate, contractController.getContract);
   router.post(
@@ -211,6 +223,12 @@ export function createApiRouter(params: {
     authenticate,
     requireRole(['CLIENT']),
     contractController.activateContract
+  );
+  router.post(
+    '/contracts/:id/accept',
+    authenticate,
+    requireRole(['DEVELOPER']),
+    contractController.acceptContract
   );
   router.post(
     '/contracts/:id/reset-demo',
@@ -481,8 +499,39 @@ export function createApiRouter(params: {
     paymentController.reconcilePayment
   );
 
-  // Public (signature-verified) PayPal Sandbox & GitHub Webhook Notification endpoints
+  // Protected Razorpay Test Mode Payment & Settlement endpoints
+  router.post(
+    '/milestones/:id/razorpay/order',
+    authenticate,
+    requireRole(['CLIENT']),
+    paymentController.createRazorpayOrder
+  );
+  router.post(
+    '/milestones/:id/razorpay/verify',
+    authenticate,
+    requireRole(['CLIENT']),
+    paymentController.verifyRazorpayPayment
+  );
+  router.post(
+    '/milestones/:id/razorpay/capture',
+    authenticate,
+    requireRole(['CLIENT', 'REVIEWER']),
+    paymentController.captureRazorpayPayment
+  );
+  router.get(
+    '/milestones/:id/razorpay/reconcile',
+    authenticate,
+    paymentController.reconcileRazorpayPayment
+  );
+  router.post(
+    '/milestones/:id/razorpay/reconcile',
+    authenticate,
+    paymentController.reconcileRazorpayPayment
+  );
+
+  // Public (signature-verified) PayPal Sandbox, Razorpay Test Mode & GitHub Webhook endpoints
   router.post('/webhooks/paypal', paymentController.handleWebhook);
+  router.post('/webhooks/razorpay', paymentController.handleRazorpayWebhook);
   router.post('/webhooks/github', evidenceController.handleGitHubWebhook);
 
   // Protected tamper-evident audit endpoints

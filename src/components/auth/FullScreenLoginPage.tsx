@@ -15,6 +15,7 @@ import {
   pushKeyToCloudSync,
 } from '../../utils/cloudSyncAndResilience.ts';
 import { saveUserFullProfile, type UserFullProfile } from '../../utils/developerProfiles.ts';
+import { apiUrl } from '../../utils/apiClient.ts';
 
 interface FullScreenLoginPageProps {
   onAuthenticated: (token: string, user: User) => void;
@@ -264,7 +265,7 @@ export function FullScreenLoginPage({
 
     setLoading(true);
     try {
-      const res = await fetch('/api/v1/auth/password-reset/request', {
+      const res = await fetch(apiUrl('/api/v1/auth/password-reset/request'), {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ phone: cleanPhone }),
@@ -363,7 +364,7 @@ export function FullScreenLoginPage({
     setLoading(true);
     try {
       if (resetFlowBackend === 'API') {
-        const res = await fetch('/api/v1/auth/password-reset/verify', {
+        const res = await fetch(apiUrl('/api/v1/auth/password-reset/verify'), {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({
@@ -450,7 +451,7 @@ export function FullScreenLoginPage({
     setLoading(true);
     try {
       if (resetFlowBackend === 'API') {
-        const res = await fetch('/api/v1/auth/password-reset/confirm', {
+        const res = await fetch(apiUrl('/api/v1/auth/password-reset/confirm'), {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({
@@ -572,7 +573,7 @@ export function FullScreenLoginPage({
 
     try {
       if (authMode === 'CREATE_ACCOUNT') {
-        const res = await fetch('/api/v1/auth/register', {
+        const res = await fetch(apiUrl('/api/v1/auth/register'), {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({
@@ -694,7 +695,7 @@ export function FullScreenLoginPage({
       }
 
       // SIGN_IN flow
-      const res = await fetch('/api/v1/auth/login', {
+      const res = await fetch(apiUrl('/api/v1/auth/login'), {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({

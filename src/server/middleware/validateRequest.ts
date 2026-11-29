@@ -87,9 +87,9 @@ export const OPENAPI_REQUEST_SCHEMAS: Record<string, OpenApiObjectSchema> = {
       title: { type: 'string', required: true, minLength: 1, maxLength: 200 },
       description: { type: 'string', required: true, maxLength: 4000 },
       totalBudgetCents: { type: 'integer', required: true, minimum: 1 },
-      currency: { type: 'string', required: true, enum: ['USD'] },
+      currency: { type: 'string', required: true, enum: ['USD', 'INR'] },
       developerId: { type: 'string', required: true, minLength: 1 },
-      reviewerId: { type: 'string', required: true, minLength: 1 },
+      reviewerId: { type: 'string', required: false, minLength: 1 },
       policyRules: {
         type: 'object',
         required: true,

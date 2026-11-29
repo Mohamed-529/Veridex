@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import type { Contract, User } from '../../types/domain.ts';
+import { apiUrl } from '../../utils/apiClient.ts';
 import {
   appendProjectChatMessage,
   getContractPartyNames,
@@ -252,7 +253,7 @@ export function ProjectLiveChatModal({
 
     if (!recipientOnline) {
       setEmailSentToast(`Email alert sent to ${recipientEmail}`);
-      fetch('/api/v1/chat/notify-email', {
+      fetch(apiUrl('/api/v1/chat/notify-email'), {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from '../../router/Router.tsx';
+import { apiUrl } from '../../utils/apiClient.ts';
 
 interface SearchResult {
   contracts: Array<{
@@ -72,7 +73,7 @@ export function GlobalSearchModal({
     const timer = setTimeout(async () => {
       setLoading(true);
       try {
-        const res = await fetch(`/api/v1/search?q=${encodeURIComponent(query)}`, {
+        const res = await fetch(apiUrl(`/api/v1/search?q=${encodeURIComponent(query)}`), {
           headers: { Authorization: `Bearer ${token}` },
         });
         if (res.ok) {

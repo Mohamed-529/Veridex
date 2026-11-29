@@ -744,6 +744,7 @@ export class AppDatabase {
       .prepare('SELECT version FROM schema_migrations WHERE version = 9')
       .get() as { version: number } | undefined;
     if (existingV9) {
+      this.runCurrencyAcceptanceAndRazorpayMigrations();
       return;
     }
 
@@ -782,6 +783,206 @@ export class AppDatabase {
         .prepare('INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)')
         .run(9, '009_mobile_otp_password_reset', new Date().toISOString());
     });
+
+    this.runCurrencyAcceptanceAndRazorpayMigrations();
+  }
+
+  private runCurrencyAcceptanceAndRazorpayMigrations(): void {
+    const existingV10 = this.raw
+      .prepare('SELECT version FROM schema_migrations WHERE version = 10')
+      .get() as { version: number } | undefined;
+    if (existingV10) {
+      return;
+    }
+
+    // SQLite requires foreign_keys = OFF outside an active transaction when rebuilding
+    // parent tables (contracts) referenced by child tables (milestones, audit_logs, etc.).
+    this.raw.exec('PRAGMA foreign_keys = OFF;');
+    try {
+      this.withTransaction(() => {
+        const contractCols = this.raw
+          .prepare('PRAGMA table_info(contracts)')
+          .all() as Array<{ name: string }>;
+        const hasDeveloperAcceptedAt = contractCols.some((c) => c.name === 'developer_accepted_at');
+
+        this.raw.exec(`
+          CREATE TABLE contracts_v10 (
+            id TEXT PRIMARY KEY,
+            title TEXT NOT NULL CHECK (length(trim(title)) > 0),
+            description TEXT NOT NULL,
+            total_budget_cents INTEGER NOT NULL CHECK (total_budget_cents > 0),
+            currency TEXT NOT NULL CHECK (currency IN ('USD', 'INR')),
+            client_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+            developer_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+            reviewer_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+            policy_rules_json TEXT NOT NULL,
+            status TEXT NOT NULL CHECK (status IN ('DRAFT', 'ACTIVE', 'COMPLETED', 'CANCELLED')),
+            version INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
+            developer_accepted_at TEXT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (developer_id != reviewer_id),
+            CHECK (client_id != developer_id)
+          );
+        `);
+
+        if (hasDeveloperAcceptedAt) {
+          this.raw.exec(`
+            INSERT INTO contracts_v10 (
+              id, title, description, total_budget_cents, currency,
+              client_id, developer_id, reviewer_id, policy_rules_json,
+              status, version, developer_accepted_at, created_at, updated_at
+            )
+            SELECT
+              id, title, description, total_budget_cents, currency,
+              client_id, developer_id, reviewer_id, policy_rules_json,
+              status, version, developer_accepted_at, created_at, updated_at
+            FROM contracts;
+          `);
+        } else {
+          this.raw.exec(`
+            INSERT INTO contracts_v10 (
+              id, title, description, total_budget_cents, currency,
+              client_id, developer_id, reviewer_id, policy_rules_json,
+              status, version, developer_accepted_at, created_at, updated_at
+            )
+            SELECT
+              id, title, description, total_budget_cents, currency,
+              client_id, developer_id, reviewer_id, policy_rules_json,
+              status, version,
+              CASE WHEN id = 'contract_seed_01' THEN updated_at ELSE NULL END,
+              created_at, updated_at
+            FROM contracts;
+          `);
+        }
+
+        this.raw.exec(`
+          DROP TABLE contracts;
+          ALTER TABLE contracts_v10 RENAME TO contracts;
+          CREATE INDEX IF NOT EXISTS idx_contracts_client_id ON contracts(client_id);
+          CREATE INDEX IF NOT EXISTS idx_contracts_developer_id ON contracts(developer_id);
+          CREATE INDEX IF NOT EXISTS idx_contracts_reviewer_id ON contracts(reviewer_id);
+        `);
+
+        const paymentCols = this.raw
+          .prepare('PRAGMA table_info(payment_transactions)')
+          .all() as Array<{ name: string }>;
+        const hasProviderCol = paymentCols.some((c) => c.name === 'provider');
+
+        this.raw.exec(`
+          CREATE TABLE payment_transactions_v10 (
+            id TEXT PRIMARY KEY,
+            milestone_id TEXT NOT NULL REFERENCES milestones(id) ON DELETE RESTRICT,
+            approval_id TEXT NULL REFERENCES human_approvals(id) ON DELETE RESTRICT,
+            provider TEXT NOT NULL DEFAULT 'PAYPAL' CHECK (provider IN ('PAYPAL', 'RAZORPAY')),
+            provider_order_id TEXT NULL,
+            provider_payment_id TEXT NULL,
+            provider_capture_id TEXT NULL,
+            provider_status TEXT NULL,
+            signature_verified INTEGER NOT NULL DEFAULT 0 CHECK (signature_verified IN (0, 1)),
+            verified_with_provider_at TEXT NULL,
+            paypal_order_id TEXT NULL,
+            paypal_authorization_id TEXT NULL,
+            paypal_capture_id TEXT NULL,
+            idempotency_key TEXT UNIQUE NOT NULL,
+            authorized_amount_cents INTEGER NOT NULL CHECK (authorized_amount_cents >= 0),
+            captured_amount_cents INTEGER NOT NULL DEFAULT 0 CHECK (captured_amount_cents >= 0),
+            currency TEXT NOT NULL CHECK (currency IN ('USD', 'INR')),
+            status TEXT NOT NULL CHECK (status IN (
+              'ORDER_CREATED', 'AUTHORIZED', 'CAPTURED', 'PARTIALLY_CAPTURED_VOIDED',
+              'SIMULATED_ORDER_CREATED', 'SIMULATED_AUTHORIZED',
+              'SIMULATED_CAPTURED', 'SIMULATED_PARTIALLY_CAPTURED',
+              'ORDER_CREATION_PENDING', 'AUTHORIZATION_PENDING', 'CAPTURE_PENDING',
+              'AUTHORIZATION_FAILED', 'CAPTURE_FAILED', 'REQUIRES_RECONCILIATION',
+              'UNKNOWN_OUTCOME',
+              'VOIDED', 'FAILED', 'EXPIRED'
+            )),
+            auth_expires_at TEXT NULL,
+            raw_paypal_response_json TEXT NOT NULL DEFAULT '{}',
+            updated_at TEXT NOT NULL
+          );
+        `);
+
+        if (hasProviderCol) {
+          this.raw.exec(`
+            INSERT INTO payment_transactions_v10 (
+              id, milestone_id, approval_id, provider, provider_order_id,
+              provider_payment_id, provider_capture_id, provider_status,
+              signature_verified, verified_with_provider_at,
+              paypal_order_id, paypal_authorization_id, paypal_capture_id,
+              idempotency_key, authorized_amount_cents, captured_amount_cents,
+              currency, status, auth_expires_at, raw_paypal_response_json, updated_at
+            )
+            SELECT
+              id, milestone_id, approval_id, provider, provider_order_id,
+              provider_payment_id, provider_capture_id, provider_status,
+              signature_verified, verified_with_provider_at,
+              paypal_order_id, paypal_authorization_id, paypal_capture_id,
+              idempotency_key, authorized_amount_cents, captured_amount_cents,
+              currency, status, auth_expires_at, raw_paypal_response_json, updated_at
+            FROM payment_transactions;
+          `);
+        } else {
+          this.raw.exec(`
+            INSERT INTO payment_transactions_v10 (
+              id, milestone_id, approval_id, provider, provider_order_id,
+              provider_payment_id, provider_capture_id, provider_status,
+              signature_verified, verified_with_provider_at,
+              paypal_order_id, paypal_authorization_id, paypal_capture_id,
+              idempotency_key, authorized_amount_cents, captured_amount_cents,
+              currency, status, auth_expires_at, raw_paypal_response_json, updated_at
+            )
+            SELECT
+              id, milestone_id, approval_id, 'PAYPAL', paypal_order_id,
+              paypal_authorization_id, paypal_capture_id, status,
+              0, NULL,
+              paypal_order_id, paypal_authorization_id, paypal_capture_id,
+              idempotency_key, authorized_amount_cents, captured_amount_cents,
+              currency, status, auth_expires_at, raw_paypal_response_json, updated_at
+            FROM payment_transactions;
+          `);
+        }
+
+        this.raw.exec(`
+          DROP TABLE payment_transactions;
+          ALTER TABLE payment_transactions_v10 RENAME TO payment_transactions;
+          CREATE INDEX IF NOT EXISTS idx_payments_milestone_id ON payment_transactions(milestone_id);
+          CREATE INDEX IF NOT EXISTS idx_payments_capture_id ON payment_transactions(paypal_capture_id);
+          CREATE INDEX IF NOT EXISTS idx_payments_order_id ON payment_transactions(paypal_order_id);
+          CREATE INDEX IF NOT EXISTS idx_payments_auth_id ON payment_transactions(paypal_authorization_id);
+          CREATE INDEX IF NOT EXISTS idx_payments_status ON payment_transactions(status);
+          CREATE INDEX IF NOT EXISTS idx_payments_provider_order_id ON payment_transactions(provider_order_id);
+          CREATE INDEX IF NOT EXISTS idx_payments_provider_payment_id ON payment_transactions(provider_payment_id);
+
+          CREATE TABLE IF NOT EXISTS razorpay_webhook_events (
+            event_id TEXT PRIMARY KEY,
+            event_type TEXT NOT NULL,
+            signature_status TEXT NOT NULL CHECK (signature_status IN ('SUCCESS', 'FAILURE', 'UNVERIFIED')),
+            processing_status TEXT NOT NULL CHECK (processing_status IN ('PROCESSING', 'PROCESSED', 'FAILED', 'REJECTED')),
+            processing_result TEXT NULL,
+            reconciled_transaction_id TEXT NULL,
+            payload_sha256 TEXT NOT NULL,
+            error_message TEXT NULL,
+            received_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+          );
+          CREATE INDEX IF NOT EXISTS idx_razorpay_webhook_event_type ON razorpay_webhook_events(event_type);
+        `);
+
+        this.raw
+          .prepare('INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)')
+          .run(10, '010_currency_acceptance_and_razorpay_foundation', new Date().toISOString());
+      });
+    } finally {
+      this.raw.exec('PRAGMA foreign_keys = ON;');
+    }
+
+    const fkViolations = this.raw.prepare('PRAGMA foreign_key_check;').all();
+    if (fkViolations.length > 0) {
+      throw new Error(
+        `Migration v10 foreign key integrity violation: ${JSON.stringify(fkViolations[0])}`
+      );
+    }
   }
 
   private seedIfEmpty(): void {
@@ -841,8 +1042,8 @@ export class AppDatabase {
           INSERT INTO contracts (
             id, title, description, total_budget_cents, currency,
             client_id, developer_id, reviewer_id, policy_rules_json,
-            status, version, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, 'USD', ?, ?, ?, ?, 'ACTIVE', 1, ?, ?)
+            status, version, developer_accepted_at, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, 'USD', ?, ?, ?, ?, 'ACTIVE', 1, ?, ?, ?)
         `)
         .run(
           contractId,
@@ -853,6 +1054,7 @@ export class AppDatabase {
           'dev_01',
           'reviewer_01',
           JSON.stringify(policyRules),
+          now,
           now,
           now
         );

@@ -5,6 +5,7 @@ import type {
   EvidenceProvenanceVerificationRecord,
   EvidencePassport,
 } from '../../types/domain';
+import { apiUrl } from '../../utils/apiClient.ts';
 
 interface EvidenceDetailPanelProps {
   data: FinancialLedgerRow;
@@ -35,14 +36,14 @@ export function EvidenceDetailPanel({
       setFetchError(null);
       try {
         const [evRes, provRes, passRes] = await Promise.all([
-          fetch(`/api/v1/milestones/${data.milestoneId}/evidence`, {
+          fetch(apiUrl(`/api/v1/milestones/${data.milestoneId}/evidence`), {
             headers: { Authorization: `Bearer ${token}` },
           }),
-          fetch(`/api/v1/milestones/${data.milestoneId}/evidence/provenance`, {
+          fetch(apiUrl(`/api/v1/milestones/${data.milestoneId}/evidence/provenance`), {
             headers: { Authorization: `Bearer ${token}` },
           }),
           fetch(
-            `/api/v1/contracts/${data.contractId}/milestones/${data.milestoneId}/evidence-passport`,
+            apiUrl(`/api/v1/contracts/${data.contractId}/milestones/${data.milestoneId}/evidence-passport`),
             { headers: { Authorization: `Bearer ${token}` } }
           ),
         ]);

@@ -5,7 +5,10 @@ import type {
   EvidenceProvenanceVerificationRecord,
   EvidenceSubmission,
   EvidenceVerificationResultItem,
+  GitHubChangedFileDiff,
+  GitHubCodeInspectionSummary,
   GitHubCommitVerification,
+  GitHubInspectedSourceFile,
   GitHubPullRequestVerification,
   GitHubRepositoryVerification,
   GitHubWebhookEventRecord,
@@ -35,6 +38,11 @@ const GITHUB_PR_PARSE_REGEX =
 const GITHUB_ACTIONS_RUN_PARSE_REGEX =
   /^https:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)\/actions\/runs\/([0-9]+)\/?$/;
 
+const INSPECTABLE_SOURCE_EXT_REGEX =
+  /\.(ts|tsx|js|jsx|mjs|cjs|py|go|rs|java|kt|sql|json|ya?ml|md)$/i;
+const SKIP_INSPECT_FILE_REGEX =
+  /(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|node_modules\/|dist\/|build\/)|\.min\.(js|css)$/i;
+
 export interface GitHubVerificationServiceOptions {
   fetchImpl?: typeof fetch;
   githubToken?: string;
@@ -50,6 +58,9 @@ interface GitHubApiCallOutcome<T> {
   httpStatus: number | null;
   data: T | null;
   errorMessage: string | null;
+  rateLimited?: boolean;
+  rateLimitRemaining?: number | null;
+  rateLimitResetIso?: string | null;
 }
 
 /**
@@ -181,11 +192,53 @@ export class GitHubVerificationService {
         signal: controller.signal,
       });
 
+      const rawRemaining = res.headers?.get?.('x-ratelimit-remaining');
+      const rateLimitRemaining =
+        rawRemaining !== null && rawRemaining !== undefined && rawRemaining !== ''
+          ? Number(rawRemaining)
+          : null;
+      const rawReset = res.headers?.get?.('x-ratelimit-reset');
+      const rateLimitResetIso =
+        rawReset !== null && rawReset !== undefined && /^\d+$/.test(rawReset)
+          ? new Date(Number(rawReset) * 1000).toISOString()
+          : null;
+      const retryAfter = res.headers?.get?.('retry-after');
+
+      if (
+        res.status === 429 ||
+        (res.status === 403 && (rateLimitRemaining === 0 || Boolean(retryAfter)))
+      ) {
+        return {
+          status: 'UNAVAILABLE',
+          httpStatus: res.status,
+          data: null,
+          rateLimited: true,
+          rateLimitRemaining: rateLimitRemaining ?? 0,
+          rateLimitResetIso,
+          errorMessage: `GitHub API rate limit exceeded (HTTP ${res.status})${
+            rateLimitResetIso ? ` — resets at ${rateLimitResetIso}` : ''
+          }.`,
+        };
+      }
+
+      if (res.status === 401) {
+        return {
+          status: 'UNAVAILABLE',
+          httpStatus: 401,
+          data: null,
+          rateLimitRemaining,
+          rateLimitResetIso,
+          errorMessage: `GitHub API authentication failed (HTTP 401) for '${apiPath}'. Verify GITHUB_TOKEN.`,
+        };
+      }
+
       if (res.status === 404) {
         return {
           status: 'NOT_FOUND',
           httpStatus: 404,
           data: null,
+          rateLimitRemaining,
+          rateLimitResetIso,
           errorMessage: `GitHub resource '${apiPath}' returned HTTP 404 Not Found.`,
         };
       }
@@ -195,6 +248,8 @@ export class GitHubVerificationService {
           status: 'UNAVAILABLE',
           httpStatus: res.status,
           data: null,
+          rateLimitRemaining,
+          rateLimitResetIso,
           errorMessage: `GitHub API '${apiPath}' returned HTTP ${res.status}.`,
         };
       }
@@ -205,6 +260,8 @@ export class GitHubVerificationService {
           status: 'UNAVAILABLE',
           httpStatus: res.status,
           data: null,
+          rateLimitRemaining,
+          rateLimitResetIso,
           errorMessage: `GitHub API '${apiPath}' returned non-object JSON.`,
         };
       }
@@ -214,6 +271,8 @@ export class GitHubVerificationService {
         httpStatus: res.status,
         data: json,
         errorMessage: null,
+        rateLimitRemaining,
+        rateLimitResetIso,
       };
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
@@ -226,6 +285,220 @@ export class GitHubVerificationService {
     } finally {
       clearTimeout(timeoutId);
     }
+  }
+
+  /**
+   * Fetches bounded read-only PR file diffs, commit file tree, and changed source file excerpts
+   * from GitHub REST API to supply verifiable repository code evidence to AI evaluation.
+   */
+  public async inspectSubmissionCodeAndDiffs(
+    submission: EvidenceSubmission
+  ): Promise<GitHubCodeInspectionSummary> {
+    const inspectedAt = new Date().toISOString();
+    if (!this.isGitHubApiConfigured()) {
+      return {
+        inspectedAt,
+        status: 'UNAVAILABLE',
+        reason: 'GitHub API is not configured (GITHUB_TOKEN missing).',
+        prFilesCount: 0,
+        changedFiles: [],
+        repoTreeSample: [],
+        sourceFiles: [],
+        rateLimitRemaining: null,
+        rateLimitResetIso: null,
+      };
+    }
+
+    const repoMatch = GITHUB_REPO_PARSE_REGEX.exec(submission.repoUrl.trim());
+    if (!repoMatch) {
+      return {
+        inspectedAt,
+        status: 'UNAVAILABLE',
+        reason: 'Invalid GitHub repository URL.',
+        prFilesCount: 0,
+        changedFiles: [],
+        repoTreeSample: [],
+        sourceFiles: [],
+        rateLimitRemaining: null,
+        rateLimitResetIso: null,
+      };
+    }
+
+    const owner = repoMatch[1];
+    const repo = repoMatch[2];
+    const encodedOwner = encodeURIComponent(owner);
+    const encodedRepo = encodeURIComponent(repo);
+
+    let lastRemaining: number | null = null;
+    let lastResetIso: string | null = null;
+    const changedFiles: GitHubChangedFileDiff[] = [];
+    const repoTreeSample: string[] = [];
+    const sourceFiles: GitHubInspectedSourceFile[] = [];
+    let prFilesCount = 0;
+
+    // 1. Fetch PR changed files & bounded unified diffs if PR belongs to the same repository
+    const prMatch = GITHUB_PR_PARSE_REGEX.exec(submission.prUrl.trim());
+    if (
+      prMatch &&
+      prMatch[1].toLowerCase() === owner.toLowerCase() &&
+      prMatch[2].toLowerCase() === repo.toLowerCase()
+    ) {
+      const prNumber = prMatch[3];
+      const prFilesRes = await this.callGitHubApi<Array<Record<string, unknown>>>(
+        `/repos/${encodedOwner}/${encodedRepo}/pulls/${prNumber}/files?per_page=30`
+      );
+      lastRemaining = prFilesRes.rateLimitRemaining ?? lastRemaining;
+      lastResetIso = prFilesRes.rateLimitResetIso ?? lastResetIso;
+
+      if (prFilesRes.rateLimited) {
+        return {
+          inspectedAt,
+          status: 'RATE_LIMITED',
+          reason: prFilesRes.errorMessage ?? 'GitHub API rate limit exceeded while fetching PR diffs.',
+          prFilesCount: 0,
+          changedFiles: [],
+          repoTreeSample: [],
+          sourceFiles: [],
+          rateLimitRemaining: lastRemaining,
+          rateLimitResetIso: lastResetIso,
+        };
+      }
+
+      if (prFilesRes.status === 'OK' && Array.isArray(prFilesRes.data)) {
+        prFilesCount = prFilesRes.data.length;
+        let totalPatchBudget = 14_000;
+        for (const item of prFilesRes.data.slice(0, 10)) {
+          const filename = typeof item.filename === 'string' ? item.filename : '';
+          if (!filename) continue;
+          const rawPatch = typeof item.patch === 'string' ? item.patch : '';
+          const perFileLimit = Math.min(2_000, Math.max(0, totalPatchBudget));
+          const truncated = rawPatch.length > perFileLimit;
+          const patch = perFileLimit > 0 ? rawPatch.slice(0, perFileLimit) : '';
+          totalPatchBudget -= patch.length;
+          changedFiles.push({
+            filename,
+            status: typeof item.status === 'string' ? item.status : 'modified',
+            additions: Number(item.additions ?? 0),
+            deletions: Number(item.deletions ?? 0),
+            changes: Number(item.changes ?? 0),
+            patch,
+            truncated,
+          });
+        }
+      }
+    }
+
+    // 2. Fetch bounded recursive repository tree at submitted commit SHA
+    const treeRes = await this.callGitHubApi<Record<string, unknown>>(
+      `/repos/${encodedOwner}/${encodedRepo}/git/trees/${encodeURIComponent(submission.commitSha)}?recursive=1`
+    );
+    lastRemaining = treeRes.rateLimitRemaining ?? lastRemaining;
+    lastResetIso = treeRes.rateLimitResetIso ?? lastResetIso;
+    if (treeRes.rateLimited) {
+      return {
+        inspectedAt,
+        status: 'RATE_LIMITED',
+        reason: treeRes.errorMessage ?? 'GitHub API rate limit exceeded while fetching repository tree.',
+        prFilesCount,
+        changedFiles,
+        repoTreeSample,
+        sourceFiles,
+        rateLimitRemaining: lastRemaining,
+        rateLimitResetIso: lastResetIso,
+      };
+    }
+
+    if (treeRes.status === 'OK' && treeRes.data && Array.isArray(treeRes.data.tree)) {
+      for (const entry of treeRes.data.tree as Array<Record<string, unknown>>) {
+        if (repoTreeSample.length >= 120) break;
+        if (entry.type === 'blob' && typeof entry.path === 'string') {
+          repoTreeSample.push(entry.path);
+        }
+      }
+    }
+
+    // 3. Fetch up to 4 priority changed source files at exact submitted commit SHA
+    const candidatePaths = Array.from(
+      new Set([
+        ...changedFiles
+          .filter((f) => f.status !== 'removed')
+          .map((f) => f.filename),
+        ...(submission.ciReport.changedFiles ?? []),
+      ])
+    )
+      .filter((p) => INSPECTABLE_SOURCE_EXT_REGEX.test(p) && !SKIP_INSPECT_FILE_REGEX.test(p))
+      .slice(0, 4);
+
+    let totalSourceBudget = 12_000;
+    for (const filePath of candidatePaths) {
+      if (totalSourceBudget <= 0) break;
+      const encodedPath = filePath
+        .split('/')
+        .map((seg) => encodeURIComponent(seg))
+        .join('/');
+      const contentRes = await this.callGitHubApi<Record<string, unknown>>(
+        `/repos/${encodedOwner}/${encodedRepo}/contents/${encodedPath}?ref=${encodeURIComponent(submission.commitSha)}`
+      );
+      lastRemaining = contentRes.rateLimitRemaining ?? lastRemaining;
+      lastResetIso = contentRes.rateLimitResetIso ?? lastResetIso;
+
+      if (contentRes.rateLimited) {
+        return {
+          inspectedAt,
+          status: 'RATE_LIMITED',
+          reason: contentRes.errorMessage ?? 'GitHub API rate limit exceeded while fetching source files.',
+          prFilesCount,
+          changedFiles,
+          repoTreeSample,
+          sourceFiles,
+          rateLimitRemaining: lastRemaining,
+          rateLimitResetIso: lastResetIso,
+        };
+      }
+
+      if (
+        contentRes.status === 'OK' &&
+        contentRes.data &&
+        typeof contentRes.data.content === 'string' &&
+        contentRes.data.encoding === 'base64'
+      ) {
+        const decoded = Buffer.from(
+          contentRes.data.content.replace(/\n/g, ''),
+          'base64'
+        ).toString('utf8');
+        const perFileLimit = Math.min(3_500, totalSourceBudget);
+        const truncated = decoded.length > perFileLimit;
+        const excerpt = decoded.slice(0, perFileLimit);
+        totalSourceBudget -= excerpt.length;
+        sourceFiles.push({
+          path: filePath,
+          size: Number(contentRes.data.size ?? decoded.length),
+          sha: typeof contentRes.data.sha === 'string' ? contentRes.data.sha : null,
+          excerpt,
+          truncated,
+        });
+      }
+    }
+
+    const hasAnyArtifact =
+      changedFiles.length > 0 || repoTreeSample.length > 0 || sourceFiles.length > 0;
+    return {
+      inspectedAt,
+      status: hasAnyArtifact
+        ? changedFiles.length > 0 && sourceFiles.length > 0
+          ? 'INSPECTED'
+          : 'PARTIAL'
+        : 'UNAVAILABLE',
+      reason: hasAnyArtifact
+        ? `Fetched ${changedFiles.length} PR diff file(s), ${repoTreeSample.length} tree entries, and ${sourceFiles.length} source excerpt(s) from GitHub.`
+        : 'No PR diffs, tree entries, or source files could be fetched from GitHub.',
+      prFilesCount,
+      changedFiles,
+      repoTreeSample,
+      sourceFiles,
+      rateLimitRemaining: lastRemaining,
+      rateLimitResetIso: lastResetIso,
+    };
   }
 
   /**

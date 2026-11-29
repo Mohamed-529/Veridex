@@ -245,6 +245,14 @@ describe('Prompt 2/8 — Evidence Passport: Verifiable Engineering Evidence Reco
     });
     assert.equal(activateRes.status, 200);
 
+    // Assigned developer accepts contract before evidence submission
+    const acceptRes = await sendRequest(container.app, {
+      method: 'POST',
+      path: `/api/v1/contracts/${contractId}/accept`,
+      headers: { Authorization: `Bearer ${devToken}` },
+    });
+    assert.equal(acceptRes.status, 200);
+
     return { contractId, milestoneId, clientToken, devToken, reviewerToken };
   }
 
@@ -276,7 +284,7 @@ describe('Prompt 2/8 — Evidence Passport: Verifiable Engineering Evidence Reco
       assert.ok(passport.id.startsWith('pass_'));
       assert.equal(passport.identity.contractId, contractId);
       assert.equal(passport.identity.milestoneId, milestoneId);
-      assert.equal(passport.identity.criteriaVersion, 2);
+      assert.equal(passport.identity.criteriaVersion, 3);
       assert.ok(passport.identity.criteriaHash.length === 64);
       assert.equal(passport.isCryptographicallyValid, true);
       assert.ok(passport.passportDigestSha256.length === 64);

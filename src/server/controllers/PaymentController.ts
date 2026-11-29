@@ -1,4 +1,8 @@
 import type { PayPalService } from '../services/PayPalService.ts';
+import type {
+  RazorpayService,
+  VerifyRazorpayPaymentInput,
+} from '../services/RazorpayService.ts';
 import {
   AppError,
   type ApiRequest,
@@ -8,9 +12,11 @@ import {
 
 export class PaymentController {
   private readonly paypalService: PayPalService;
+  private readonly razorpayService?: RazorpayService;
 
-  constructor(paypalService: PayPalService) {
+  constructor(paypalService: PayPalService, razorpayService?: RazorpayService) {
     this.paypalService = paypalService;
+    this.razorpayService = razorpayService;
   }
 
   private getPayPalRequestId(req: ApiRequest): string | undefined {
@@ -152,6 +158,116 @@ export class PaymentController {
         req.params.id
       );
       res.status(200).json({ orderDetails });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  private requireRazorpay(): RazorpayService {
+    if (!this.razorpayService) {
+      throw new AppError(
+        503,
+        'RAZORPAY_SERVICE_UNAVAILABLE',
+        'Razorpay payment service is not initialized.'
+      );
+    }
+    return this.razorpayService;
+  }
+
+  public createRazorpayOrder = async (
+    req: ApiRequest,
+    res: ApiResponse,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      if (!req.actor) {
+        throw new AppError(401, 'AUTH_TOKEN_REQUIRED', 'Authentication required.');
+      }
+      const result = await this.requireRazorpay().createOrder(
+        req.actor,
+        req.params.id,
+        this.getPayPalRequestId(req)
+      );
+      res.status(201).json(result);
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public verifyRazorpayPayment = async (
+    req: ApiRequest,
+    res: ApiResponse,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      if (!req.actor) {
+        throw new AppError(401, 'AUTH_TOKEN_REQUIRED', 'Authentication required.');
+      }
+      const body = (req.body ?? {}) as VerifyRazorpayPaymentInput;
+      const transaction = await this.requireRazorpay().verifyPayment(
+        req.actor,
+        req.params.id,
+        body
+      );
+      res.status(200).json({ transaction, verified: true });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public captureRazorpayPayment = async (
+    req: ApiRequest,
+    res: ApiResponse,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      if (!req.actor) {
+        throw new AppError(401, 'AUTH_TOKEN_REQUIRED', 'Authentication required.');
+      }
+      const transaction = await this.requireRazorpay().capturePayment(
+        req.actor,
+        req.params.id,
+        this.getPayPalRequestId(req)
+      );
+      res.status(200).json({ transaction });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public reconcileRazorpayPayment = async (
+    req: ApiRequest,
+    res: ApiResponse,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      if (!req.actor) {
+        throw new AppError(401, 'AUTH_TOKEN_REQUIRED', 'Authentication required.');
+      }
+      const reconciliation = await this.requireRazorpay().reconcilePayment(
+        req.actor,
+        req.params.id
+      );
+      res.status(200).json({ reconciliation });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public handleRazorpayWebhook = async (
+    req: ApiRequest,
+    res: ApiResponse,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      const rawBody =
+        typeof req.rawBody === 'string'
+          ? req.rawBody
+          : typeof req.body === 'string'
+            ? req.body
+            : JSON.stringify(req.body ?? {});
+      const result = await this.requireRazorpay().handleWebhook(req.headers, rawBody);
+      res.status(200).json(result);
     } catch (err) {
       next(err);
     }

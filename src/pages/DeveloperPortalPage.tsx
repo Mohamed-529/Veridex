@@ -11,6 +11,7 @@
  */
 
 import React, { useState } from 'react';
+import { apiUrl } from '../utils/apiClient.ts';
 
 interface EndpointItem {
   method: 'GET' | 'POST';
@@ -165,7 +166,7 @@ console.log('Evidence Passport Digest:', passport.passportDigest);`;
 
           <div className="flex items-center gap-3 flex-wrap">
             <a
-              href="/api/v1/openapi.yaml"
+              href={apiUrl('/api/v1/openapi.yaml')}
               target="_blank"
               rel="noopener noreferrer"
               className="px-4 py-2 text-xs font-semibold rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 transition-colors shadow-sm"
@@ -173,7 +174,7 @@ console.log('Evidence Passport Digest:', passport.passportDigest);`;
               📄 openapi.yaml
             </a>
             <a
-              href="/api/v1/openapi.json"
+              href={apiUrl('/api/v1/openapi.json')}
               target="_blank"
               rel="noopener noreferrer"
               className="px-4 py-2 text-xs font-semibold rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 transition-colors shadow-sm"

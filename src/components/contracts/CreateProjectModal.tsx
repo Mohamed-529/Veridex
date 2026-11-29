@@ -1,8 +1,8 @@
-import React, { useState, useRef, useMemo } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from '../../router/Router.tsx';
-import type { Contract, RequiredProofType, User } from '../../types/domain.ts';
-import { getAllRegisteredDeveloperProfiles } from '../../utils/developerProfiles.ts';
+import type { Contract, CurrencyCode, RequiredProofType, User } from '../../types/domain.ts';
 import { saveLocalContract } from '../../utils/localWorkflowStore.ts';
+import { apiUrl } from '../../utils/apiClient.ts';
 import {
   generateFunctionalMilestonesForPrompt,
   getMilestoneLayerBadge,
@@ -11,44 +11,27 @@ import {
   type MilestoneDeliveryMode,
 } from '../../utils/inputValidation.ts';
 
-const BUILTIN_DEVELOPERS = [
-  {
-    id: 'dev_01',
-    name: 'Mohamed-529',
-    title: 'Principal Full-Stack & Verification Architect',
-    badge: 'SLSA Level 2 · 99.1% Proof Score',
-    avatar: 'M5',
-    skills: ['TypeScript', 'React', 'Node.js', 'Cashfree PG'],
-    proofLink: 'https://github.com/Mohamed-529/Veridex',
-  },
-  {
-    id: 'dev_tn_01',
-    name: 'Karthik Subramanian',
-    title: 'Principal Full-Stack & Fintech Architect',
-    badge: '99 Proof Score · Embarko Verified',
-    avatar: 'KS',
-    skills: ['React', 'TypeScript', 'Node.js', 'PayPal SDK'],
-    proofLink: 'https://github.com/karthik-subramanian',
-  },
-  {
-    id: 'dev_tn_02',
-    name: 'Ananya Natarajan',
-    title: 'AI Systems & Verification Lead',
-    badge: '97 Proof Score · AI Agent Lead',
-    avatar: 'AN',
-    skills: ['Python', 'TypeScript', 'Gemini AI', 'FastAPI'],
-    proofLink: 'https://github.com/ananya-natarajan',
-  },
-  {
-    id: 'dev_tn_03',
-    name: 'Praveen Rajendran',
-    title: 'Cloud Security & Payments Engineer',
-    badge: '96 Proof Score · 0 Critical CVEs',
-    avatar: 'PR',
-    skills: ['React', 'Next.js', 'Node.js', 'SQLite'],
-    proofLink: 'https://github.com/praveen-rajendran',
-  },
-];
+interface DirectoryDeveloper {
+  id: string;
+  name: string;
+  email?: string;
+  title: string;
+  badge: string;
+  avatar: string;
+  skills: string[];
+  proofLink: string;
+}
+
+const DEFAULT_SEED_DEVELOPER: DirectoryDeveloper = {
+  id: 'dev_01',
+  name: 'Marcus Chen',
+  email: 'marcus.dev@cloudbuilders.example',
+  title: 'Principal Full-Stack & Verification Engineer',
+  badge: 'SQLite Verified · Seed Developer',
+  avatar: 'MC',
+  skills: ['TypeScript', 'React', 'Node.js', 'SQLite'],
+  proofLink: 'https://github.com/Mohamed-529/Veridex',
+};
 
 interface MilestoneDraft {
   sequenceOrder: number;
@@ -84,31 +67,75 @@ export function CreateProjectModal({
 }: CreateProjectModalProps) {
   const navigate = useNavigate();
 
-  const availableDevelopers = useMemo(() => {
-    const registered = getAllRegisteredDeveloperProfiles().map((p) => ({
-      id: p.userId,
-      name: p.name,
-      title: p.headline || 'Verified Software Engineer',
-      badge: `Verified · ${p.availability}`,
-      avatar: p.avatar || p.name.slice(0, 2).toUpperCase(),
-      skills: p.skills?.length ? p.skills : ['Full-Stack', 'TypeScript', 'React'],
-      proofLink: p.portfolioUrl || p.githubUrl || 'https://veridex.embarko.app',
-    }));
-    return [
-      ...registered,
-      ...BUILTIN_DEVELOPERS.filter((b) => !registered.some((r) => r.id === b.id)),
-    ];
-  }, [isOpen]);
+  const [availableDevelopers, setAvailableDevelopers] = useState<DirectoryDeveloper[]>([
+    DEFAULT_SEED_DEVELOPER,
+  ]);
+  const [developersError, setDevelopersError] = useState<string | null>(null);
+  const [currency, setCurrency] = useState<CurrencyCode>('INR');
 
-  // 3-Step Wizard State (Step 1: Project Intake Only -> Step 2: Suggested Developers & Generated Milestones -> Step 3: Green Confirmation & Escrow Lock Summary Card)
+  useEffect(() => {
+    if (!isOpen || !token) return;
+    let cancelled = false;
+    setDevelopersError(null);
+    void (async () => {
+      try {
+        const res = await fetch(apiUrl('/api/v1/users/developers'), {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const ct = res.headers.get('content-type') ?? '';
+        if (!ct.includes('application/json')) return;
+        const data = (await res.json()) as {
+          developers?: Array<{ id: string; name: string; email: string }>;
+          error?: { message?: string };
+        };
+        if (!res.ok) {
+          if (!cancelled) {
+            setDevelopersError(
+              data.error?.message || `Failed to load developer directory (HTTP ${res.status}).`
+            );
+          }
+          return;
+        }
+        const rows = Array.isArray(data.developers) ? data.developers : [];
+        if (!cancelled && rows.length > 0) {
+          const mapped: DirectoryDeveloper[] = rows.map((dev) => ({
+            id: dev.id,
+            name: dev.name,
+            email: dev.email,
+            title: 'Registered Developer Account',
+            badge: `Verified SQLite Account · ${dev.id}`,
+            avatar: dev.name
+              .split(/\s+/)
+              .map((w) => w[0] || '')
+              .join('')
+              .slice(0, 2)
+              .toUpperCase(),
+            skills: ['TypeScript', 'Node.js', 'GitHub PRs'],
+            proofLink: 'https://github.com/Mohamed-529/Veridex',
+          }));
+          setAvailableDevelopers(mapped);
+          setSelectedDeveloperId((prev) =>
+            prev && mapped.some((m) => m.id === prev) ? prev : mapped[0].id
+          );
+        }
+      } catch {
+        if (!cancelled) {
+          setDevelopersError('Could not reach backend developer directory.');
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, token]);
+
+  // 3-Step Wizard State (Step 1: Project Intake Only -> Step 2: Suggested Developers & Generated Milestones -> Step 3: Confirmation Summary Card)
   const [wizardStep, setWizardStep] = useState<WizardStep>(1);
   const [activeTab, setActiveTab] = useState<IntakeTab>('AI_QUICK_SPEC');
   const [deliveryMode, setDeliveryMode] = useState<MilestoneDeliveryMode>('EXISTING_CODEBASE');
 
-  // Assigned Developer Selection (null = Select Developer Later / Open for Bidding)
-  const [selectedDeveloperId, setSelectedDeveloperId] = useState<string | null>(
-    () => availableDevelopers[0]?.id ?? 'dev_01'
-  );
+  // Assigned Developer Selection (real SQLite developer id)
+  const [selectedDeveloperId, setSelectedDeveloperId] = useState<string | null>('dev_01');
 
   // Tab 1: AI Quick Spec Input
   const [promptInput, setPromptInput] = useState('');
@@ -327,67 +354,46 @@ export function CreateProjectModal({
   // Step 3 Final Submission: Lock Escrow & Confirm Contract
   const handleFinalLockContract = async () => {
     setError(null);
+    setError(null);
     setLoading(true);
 
-    const chosenDev = availableDevelopers.find((d) => d.id === selectedDeveloperId);
-    const developerId = chosenDev?.id ?? 'unassigned_open_bidding';
-    const developerName = chosenDev?.name ?? 'Open for Bidding (Assign Later)';
-    const clientName = currentUser?.name ?? 'Client';
+    const chosenDev =
+      availableDevelopers.find((d) => d.id === selectedDeveloperId) ?? availableDevelopers[0];
+    if (!chosenDev) {
+      setError('Please select a registered developer account from the directory.');
+      setLoading(false);
+      return;
+    }
 
-    const localId = `contract_custom_${Date.now().toString(36)}`;
-    const nowIso = new Date().toISOString();
-    const localContractFallback: Contract = {
-      id: localId,
-      title: title || 'Verifiable Software Delivery Contract',
-      description: description || 'Milestone-governed software delivery contract.',
-      totalBudgetCents,
-      currency: 'USD',
-      clientId: currentUser?.id ?? 'client_01',
-      developerId,
-      reviewerId: currentUser?.id ?? 'client_01',
-      policyRules: {
-        requirePassingCi: true,
-        requireSecurityScan: true,
-        maxAllowedCriticalVulns: 0,
-        maxAllowedHighVulns: 0,
-        allowPartialPayout: true,
-        latePenaltyDailyBps: 100,
-      },
-      status: 'ACTIVE',
-      version: 1,
-      createdAt: nowIso,
-      updatedAt: nowIso,
-      milestones: milestones.map((m, idx) => ({
-        id: `${localId}_ms_${idx + 1}`,
-        contractId: localId,
-        sequenceOrder: idx + 1,
-        title: m.title,
-        description: m.description,
-        agreedAmountCents: Math.round((Number(m.agreedAmount) || 0) * 100),
-        deadlineIso: m.deadlineIso,
-        acceptanceCriteria: m.acceptanceCriteria,
-        dependencyMilestoneIds: idx > 0 ? [`${localId}_ms_${idx}`] : [],
-        status: idx === 0 ? 'ACTIVE' : 'DRAFT',
-        paymentStatus: 'NOT_READY',
-        createdAt: nowIso,
-        updatedAt: nowIso,
-      })),
+    const developerId = chosenDev.id;
+    const developerName = chosenDev.name;
+    const clientName = currentUser?.name ?? 'Client';
+    const contractTitle = title.trim() || 'Verifiable Software Delivery Contract';
+    const contractDescription =
+      description.trim() || 'Milestone-governed software delivery contract.';
+    const policyRules = {
+      requirePassingCi: true,
+      requireSecurityScan: true,
+      maxAllowedCriticalVulns: 0,
+      maxAllowedHighVulns: 0,
+      allowPartialPayout: true,
+      latePenaltyDailyBps: 100,
     };
 
     try {
-      const res = await fetch('/api/v1/contracts', {
+      const res = await fetch(apiUrl('/api/v1/contracts'), {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
-          title: localContractFallback.title,
-          description: localContractFallback.description,
+          title: contractTitle,
+          description: contractDescription,
           totalBudgetCents,
-          currency: 'USD',
+          currency,
           developerId,
-          policyRules: localContractFallback.policyRules,
+          policyRules,
           milestones: milestones.map((m, idx) => ({
             sequenceOrder: idx + 1,
             title: m.title,
@@ -399,25 +405,66 @@ export function CreateProjectModal({
         }),
       });
 
-      if (res.ok) {
-        const data = await res.json().catch(() => null);
-        const createdContract: Contract = data?.contract?.id ? data.contract : localContractFallback;
-        saveLocalContract(createdContract, clientName, developerName, deliveryMode);
-        await onSuccess(createdContract);
+      const ct = res.headers.get('content-type') ?? '';
+      const data = ct.includes('application/json')
+        ? ((await res.json().catch(() => null)) as {
+            contract?: Contract;
+            error?: { code?: string; message?: string };
+          } | null)
+        : null;
+
+      if (!res.ok) {
+        const msg =
+          data?.error?.message ||
+          `Backend rejected contract creation (HTTP ${res.status}). Verify developer assignment and milestone fields.`;
+        setError(msg);
         setLoading(false);
-        onClose();
-        navigate('/contracts');
         return;
       }
-    } catch {
-      // Static preview fallback
-    }
 
-    saveLocalContract(localContractFallback, clientName, developerName, deliveryMode);
-    await onSuccess(localContractFallback);
-    setLoading(false);
-    onClose();
-    navigate('/contracts');
+      if (!data?.contract?.id) {
+        setError('Backend did not return a created contract record.');
+        setLoading(false);
+        return;
+      }
+
+      // Immediately activate the contract so the assigned developer can accept it
+      let finalContract: Contract = data.contract;
+      const activateRes = await fetch(
+        apiUrl(`/api/v1/contracts/${encodeURIComponent(data.contract.id)}/activate`),
+        {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({}),
+        }
+      );
+      if (activateRes.ok) {
+        const actData = (await activateRes.json().catch(() => null)) as {
+          contract?: Contract;
+        } | null;
+        if (actData?.contract?.id) {
+          finalContract = actData.contract;
+        }
+      }
+
+      saveLocalContract(finalContract, clientName, developerName, deliveryMode);
+      await onSuccess(finalContract);
+      setLoading(false);
+      onClose();
+      navigate('/contracts');
+      return;
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? `Unable to reach backend API to create contract: ${err.message}`
+          : 'Unable to reach backend API to create contract.'
+      );
+      setLoading(false);
+      return;
+    }
   };
 
   const chosenDeveloperObj = availableDevelopers.find((d) => d.id === selectedDeveloperId) ?? null;
@@ -462,7 +509,36 @@ export function CreateProjectModal({
         {/* ============================================================== */}
         {/* 1-CLICK DEMO AUTO-FILL BAR AT TOP OF MODAL                     */}
         {/* ============================================================== */}
-        <div className="px-4 sm:px-6 pt-3 pb-1">
+        <div className="px-4 sm:px-6 pt-3 pb-1 space-y-2.5">
+          {error && (
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold">
+              {error}
+            </div>
+          )}
+          {developersError && (
+            <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-[11px]">
+              {developersError}
+            </div>
+          )}
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white border border-[rgba(11,31,23,0.08)]">
+            <span className="text-[11px] font-semibold text-[#0b1f17]">Contract Currency:</span>
+            <div className="flex items-center gap-1.5">
+              {(['INR', 'USD'] as const).map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  onClick={() => setCurrency(code)}
+                  className={`px-3 py-1 rounded-lg text-[11px] font-mono font-bold transition cursor-pointer ${
+                    currency === code
+                      ? 'bg-[#146C4E] text-white'
+                      : 'bg-[#F7F5EE] text-[#3D4D44] border border-[#E6E2D6]'
+                  }`}
+                >
+                  {code === 'INR' ? '₹ INR (Razorpay)' : '$ USD'}
+                </button>
+              ))}
+            </div>
+          </div>
           <div className="p-3.5 rounded-2xl bg-[#E8F3EE] border border-[#146C4E]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <div className="space-y-0.5 min-w-0">
               <div className="text-[10px] font-mono font-bold text-[#146C4E] uppercase tracking-wider">

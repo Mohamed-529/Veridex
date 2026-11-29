@@ -8,8 +8,8 @@ import {
   VERIDEX_DEFAULT_COUNTERPARTY_UPI,
   VERIDEX_ESCROW_VAULT_NAME,
   VERIDEX_ESCROW_VAULT_UPI,
-  generateSimulatedUtr,
 } from '../utils/escrowVault.ts';
+import { formatCurrencySubunits } from '../utils/apiClient.ts';
 import {
   getUserProfileById,
   isDemoSandboxUser,
@@ -488,24 +488,13 @@ export function ReviewsPage({
     const finalNote =
       !rationaleErr && justification.trim()
         ? justification.trim()
-        : `Tri-Agent AI 99.1% Match verified; Client approves milestone for Cashfree PG Sandbox settlement release to ${
-            developerUpiId || realDeveloperName
-          }.`;
+        : `Evidence verified against milestone acceptance criteria; Client approves milestone for Razorpay Test Mode capture.`;
     setJustification(finalNote);
-    const autoReleaseUtr = generateSimulatedUtr('5');
     if (onApproveAndReleaseToUpi) {
-      await onApproveAndReleaseToUpi(finalNote, {
-        releaseUtr: autoReleaseUtr,
-        destinationUpi: developerUpiId,
-        simulated: false,
-      });
+      await onApproveAndReleaseToUpi(finalNote);
     } else {
       await onReviewAction('approve');
-      await onPayPalAction('capture', {
-        releaseUtr: autoReleaseUtr,
-        destinationUpi: developerUpiId,
-        simulated: false,
-      });
+      await onPayPalAction('capture');
     }
     setActiveStage(4);
   };
@@ -903,7 +892,7 @@ export function ReviewsPage({
                   </span>
                 </div>
 
-                {/* PRE-WORK SANDBOX FUNDING BANNER (Step 1 — Client funds Milestone via Cashfree Sandbox Checkout BEFORE Developer submits code) */}
+                {/* PRE-WORK RAZORPAY TEST MODE AUTHORIZATION BANNER */}
                 {!isAuthorized && !isCaptured ? (
                   !isDeveloper ? (
                     <div className="p-4 sm:p-5 rounded-2xl bg-[#fffbeb] border-2 border-[#f59e0b] space-y-3">
@@ -911,14 +900,14 @@ export function ReviewsPage({
                         <div className="space-y-1 min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="px-2 py-0.5 rounded bg-[#132019] text-white text-[10px] font-mono font-bold">
-                              STEP 1 &middot; CASHFREE SANDBOX MILESTONE FUNDING
+                              STEP 1 &middot; RAZORPAY TEST MODE AUTHORIZATION
                             </span>
                             <span className="text-xs font-mono font-semibold text-[#92400e] break-all">
-                              🔒 {VERIDEX_ESCROW_VAULT_UPI} ({VERIDEX_ESCROW_VAULT_NAME})
+                              Manual Capture (payment_capture: 0 · Non-Escrow)
                             </span>
                           </div>
                           <div className="text-sm font-bold text-[#132019]">
-                            Fund {formatUsdCents(reviewDetails?.milestone.agreedAmountCents ?? activeContract?.totalBudgetCents ?? 100)} in Cashfree Sandbox Checkout
+                            Authorize {formatCurrencySubunits(reviewDetails?.milestone.agreedAmountCents ?? activeContract?.totalBudgetCents ?? 100, activeContract?.currency ?? 'INR')} via Razorpay Test Checkout
                           </div>
                         </div>
                       </div>
@@ -939,30 +928,18 @@ export function ReviewsPage({
                           className="w-full sm:w-auto px-5 py-2.5 min-h-[44px] rounded-full bg-[#146C4E] hover:bg-[#0F5A40] disabled:opacity-50 text-white text-xs font-bold shadow-sm transition text-center cursor-pointer"
                         >
                           {loading
-                            ? 'Processing Sandbox Funding...'
-                            : `🔒 Fund ${formatUsdCents(reviewDetails?.milestone.agreedAmountCents ?? activeContract?.totalBudgetCents ?? 100)} via Cashfree Sandbox Checkout`}
-                        </button>
-                        <button
-                          type="button"
-                          data-testid="reviews-open-1inr-hold-modal-btn"
-                          disabled={loading}
-                          onClick={() => {
-                            setApprovedAmountCentsInput(100);
-                            setVaultModal({ mode: 'HOLD', amountCents: 100 });
-                          }}
-                          className="w-full sm:w-auto px-4 py-2.5 min-h-[44px] rounded-full bg-white hover:bg-[#F7F5EE] border border-[#146C4E]/40 text-[#146C4E] text-xs font-semibold transition text-center cursor-pointer"
-                        >
-                          ⚡ Fund ₹1.00 Sandbox Test Hold
+                            ? 'Opening Razorpay Checkout...'
+                            : `🔒 Authorize ${formatCurrencySubunits(reviewDetails?.milestone.agreedAmountCents ?? activeContract?.totalBudgetCents ?? 100, activeContract?.currency ?? 'INR')} via Razorpay Test Mode`}
                         </button>
                       </div>
                     </div>
                   ) : (
                     <div className="p-3.5 rounded-2xl bg-[#fffbeb] border border-amber-200 text-amber-900 text-xs flex flex-wrap items-center justify-between gap-2">
                       <span>
-                        <strong>Sandbox Funding Pending:</strong> {realClientName} must fund the Milestone ₹ amount via Cashfree Sandbox Checkout (<code className="font-mono font-semibold">{VERIDEX_ESCROW_VAULT_UPI}</code>) before code delivery settlement is unlocked.
+                        <strong>Razorpay Test Authorization Pending:</strong> {realClientName} must authorize the milestone order via Razorpay Test Mode Checkout before post-approval capture can run.
                       </span>
                       <span className="px-2.5 py-0.5 rounded-full bg-white border border-amber-300 font-mono text-[10px] font-bold">
-                        AWAITING SANDBOX FUNDING
+                        AWAITING AUTHORIZATION
                       </span>
                     </div>
                   )
@@ -2005,13 +1982,11 @@ export function ReviewsPage({
                           type="button"
                           disabled={loading}
                           onClick={() => {
-                            const autoReleaseUtr = generateSimulatedUtr('5');
                             void onApproveAndReleaseToUpi(
-                              `Stage 2 Deep Code AI verification passed; Client approves milestone and releases frozen escrow hold directly to ${
-                                developerUpiId || realDeveloperName
+                              `Stage 2 code verification passed; Client approves milestone and initiates Razorpay Test Mode capture for ${
+                                realDeveloperName
                               }.`,
                               {
-                                releaseUtr: autoReleaseUtr,
                                 destinationUpi: developerUpiId,
                                 simulated: false,
                               }
@@ -2020,8 +1995,8 @@ export function ReviewsPage({
                           className="px-5 py-2.5 rounded-full bg-[#059669] hover:bg-[#047857] disabled:opacity-50 text-white text-xs font-bold shadow-md transition cursor-pointer"
                         >
                           {loading
-                            ? 'Releasing to UPI...'
-                            : `⚡ One-Click Approve & Release to ${developerUpiId} →`}
+                            ? 'Capturing via Razorpay...'
+                            : 'Approve & Capture Razorpay Test Payment →'}
                         </button>
                       )}
                     <button
@@ -2392,22 +2367,22 @@ export function ReviewsPage({
                     <div className="min-w-0">
                       <h2 className="text-base font-semibold text-[#132019]">
                         {isDeveloper
-                          ? 'Stage 4 · Cashfree Sandbox Settlement & Developer Payout'
-                          : 'Stage 4 · Cashfree Sandbox Payment & 6-Stage Settlement Ledger'}
+                          ? 'Stage 4 · Razorpay Test Mode Payment & Audit Status'
+                          : 'Stage 4 · Razorpay Test Mode Authorization, Capture & Audit Ledger'}
                       </h2>
                       <p className="text-[11px] text-[#526058]">
                         {isDeveloper
-                          ? 'Pre-funded in Cashfree Sandbox awaiting Stage 3 Client Sign-Off and deterministic settlement release.'
-                          : 'Tracks Client → Cashfree Sandbox Payment → Veridex Funding Status → Client Approval → Sandbox Settlement Workflow → Developer Payment Status.'}
+                          ? 'Tracks server-verified Razorpay Test Mode authorization, human approval gate, and capture status.'
+                          : 'Tracks Client → Razorpay Test Mode Order (payment_capture: 0) → Cryptographic & Provider Verification → Human Approval → Server-Verified Capture.'}
                       </p>
                     </div>
                   </div>
                   <span className="px-2.5 py-0.5 rounded-full text-[10px] bg-[#E8F3EE] text-[#146C4E] border border-[#146C4E]/25 font-mono font-bold shrink-0">
-                    CASHFREE PG SANDBOX
+                    RAZORPAY TEST MODE
                   </span>
                 </div>
 
-                {/* 6-Stage Cashfree Sandbox Payment & Settlement Ledger Card */}
+                {/* 6-Stage Razorpay Test Mode Payment & Audit Ledger Card */}
                 <div
                   data-testid="payment-exchange-ledger"
                   className="p-4 sm:p-6 rounded-2xl bg-[#0F2F24] text-white border border-white/12 space-y-4 shadow-[0_8px_24px_rgba(15,47,36,0.12)]"
@@ -2416,7 +2391,7 @@ export function ReviewsPage({
                     <div className="flex items-center gap-2 min-w-0">
                       <span className="w-2 h-2 rounded-full bg-[#34D399] shrink-0" />
                       <span className="text-xs font-mono text-white font-semibold truncate">
-                        6-Stage Cashfree Sandbox Payment &amp; Settlement Ledger
+                        Razorpay Test Mode Payment &amp; Audit Ledger
                       </span>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
@@ -2426,7 +2401,7 @@ export function ReviewsPage({
                         onClick={() => setPrivacyBlur((prev) => !prev)}
                         className="px-2.5 py-1 rounded-[6px] bg-white/10 hover:bg-white/15 border border-white/15 text-[11px] font-mono text-white transition cursor-pointer"
                       >
-                        {privacyBlur ? '👁️ Show Bank Details' : '🔒 Blur Bank Details (Video Mode)'}
+                        {privacyBlur ? '👁️ Show Details' : '🔒 Blur Details (Video Mode)'}
                       </button>
                       <span
                         className={`px-2.5 py-0.5 rounded-[6px] text-xs font-mono font-semibold shrink-0 ${
@@ -2438,10 +2413,10 @@ export function ReviewsPage({
                         }`}
                       >
                         {isCaptured
-                          ? '✓ SETTLED TO DEVELOPER (SANDBOX)'
+                          ? '✓ CAPTURED (RAZORPAY TEST MODE)'
                           : isAuthorized
-                          ? 'FUNDED IN CASHFREE SANDBOX'
-                          : latestTx?.status ?? reviewDetails?.milestone.paymentStatus ?? 'AWAITING FUNDING'}
+                          ? 'AUTHORIZED (MANUAL CAPTURE HOLD)'
+                          : latestTx?.status ?? reviewDetails?.milestone.paymentStatus ?? 'AWAITING ORDER'}
                       </span>
                     </div>
                   </div>
@@ -2462,7 +2437,7 @@ export function ReviewsPage({
                       <div className="flex items-center justify-between gap-1">
                         <span className="text-white/65 text-[10px]">1. CLIENT</span>
                         <span className="text-[#6EE7B7] font-bold text-[11px]">
-                          -{formatUsdCents(policy?.permittedAmountCents ?? reviewDetails?.milestone.agreedAmountCents ?? 227500)}
+                          -{formatCurrencySubunits(policy?.permittedAmountCents ?? reviewDetails?.milestone.agreedAmountCents ?? 227500, activeContract?.currency ?? 'INR')}
                         </span>
                       </div>
                       <div className="font-bold text-white truncate">{realClientName}</div>
@@ -2474,7 +2449,7 @@ export function ReviewsPage({
                       </div>
                     </div>
 
-                    {/* Stage 2: Cashfree Sandbox Payment */}
+                    {/* Stage 2: Razorpay Test Mode Order & Payment */}
                     <div
                       className={`p-3.5 rounded-[10px] border space-y-1 min-w-0 transition-colors ${
                         isCaptured
@@ -2483,21 +2458,23 @@ export function ReviewsPage({
                       }`}
                     >
                       <div className="flex items-center justify-between gap-1">
-                        <span className="text-white/65 text-[10px]">2. CASHFREE SANDBOX PAYMENT</span>
-                        <span className="text-[#6EE7B7] font-bold text-[10px]">✓ TEST PG</span>
+                        <span className="text-white/65 text-[10px]">2. RAZORPAY TEST ORDER</span>
+                        <span className="text-[#6EE7B7] font-bold text-[10px]">
+                          {latestTx?.signatureVerified ? '✓ HMAC VERIFIED' : 'TEST API'}
+                        </span>
                       </div>
                       <div className="font-bold text-white break-all sm:truncate">
-                        Order: {latestTx?.paypalOrderId ?? 'CF_ORDER_SANDBOX'}
+                        Order: {latestTx?.providerOrderId ?? latestTx?.paypalOrderId ?? 'Not created yet'}
                       </div>
                       <div className="text-[11px] text-white/85 break-all sm:truncate">
-                        Pay ID: {verifiedHoldUtr ? `cf_pay_${verifiedHoldUtr}` : latestTx?.paypalAuthorizationId ?? 'cf_pay_419283746510'}
+                        Pay ID: {latestTx?.providerPaymentId ?? latestTx?.paypalAuthorizationId ?? 'Pending Checkout'}
                       </div>
                       <div className="text-[10px] text-white/60 truncate">
-                        Test VPA: testsuccess@gocash
+                        Provider Status: {latestTx?.providerStatus ?? 'none'}
                       </div>
                     </div>
 
-                    {/* Stage 3: Veridex Funding Status */}
+                    {/* Stage 3: Authorization Verification Status */}
                     <div
                       className={`p-3.5 rounded-[10px] border space-y-1 min-w-0 transition-colors ${
                         isCaptured
@@ -2506,19 +2483,19 @@ export function ReviewsPage({
                       }`}
                     >
                       <div className="flex items-center justify-between gap-1">
-                        <span className="text-white/65 text-[10px]">3. VERIDEX FUNDING STATUS</span>
+                        <span className="text-white/65 text-[10px]">3. AUTHORIZATION STATUS</span>
                         <span className="text-[#6EE7B7] font-bold text-[10px]">
-                          {isAuthorized || isCaptured ? '✓ FUNDED' : 'OPEN'}
+                          {isAuthorized || isCaptured ? '✓ VERIFIED' : 'OPEN'}
                         </span>
                       </div>
                       <div className="font-bold text-[#6EE7B7] truncate">
-                        {isAuthorized || isCaptured ? 'FUNDED_IN_SANDBOX' : 'AWAITING FUNDING'}
+                        {isAuthorized || isCaptured ? 'AUTHORIZED_TEST_MODE' : 'AWAITING AUTHORIZATION'}
                       </div>
-                      <div className={`text-[11px] text-white/85 break-all sm:truncate ${privacyBlur ? 'blur-[4px] select-none' : ''}`}>
-                        {VERIDEX_ESCROW_VAULT_UPI}
+                      <div className="text-[11px] text-white/85 break-all sm:truncate">
+                        Mode: payment_capture = 0
                       </div>
                       <div className="text-[10px] text-white/60 truncate">
-                        {VERIDEX_ESCROW_VAULT_NAME}
+                        {latestTx?.verifiedWithProviderAt ? `Verified ${latestTx.verifiedWithProviderAt.slice(0, 19)}` : 'Server API verification required'}
                       </div>
                     </div>
 
@@ -2531,9 +2508,9 @@ export function ReviewsPage({
                       }`}
                     >
                       <div className="flex items-center justify-between gap-1">
-                        <span className="text-white/65 text-[10px]">4. CLIENT APPROVAL</span>
+                        <span className="text-white/65 text-[10px]">4. HUMAN APPROVAL GATE</span>
                         <span className="text-[#6EE7B7] font-bold text-[10px]">
-                          {isApprovedByHuman || isCaptured ? '✓ SIGNED OFF' : 'GATE'}
+                          {isApprovedByHuman || isCaptured ? '✓ APPROVED' : 'REQUIRED'}
                         </span>
                       </div>
                       <div className="font-bold text-white truncate">
@@ -2543,11 +2520,11 @@ export function ReviewsPage({
                         Reviewer: {realClientName}
                       </div>
                       <div className="text-[10px] text-white/60 truncate">
-                        99.1% Match &middot; Human-in-the-Loop Gate
+                        AI is advisory only · Human-in-the-Loop Gate
                       </div>
                     </div>
 
-                    {/* Stage 5: Sandbox Settlement Workflow */}
+                    {/* Stage 5: Server-Verified Capture */}
                     <div
                       className={`p-3.5 rounded-[10px] border space-y-1 min-w-0 transition-colors ${
                         isCaptured
@@ -2556,23 +2533,23 @@ export function ReviewsPage({
                       }`}
                     >
                       <div className="flex items-center justify-between gap-1">
-                        <span className="text-white/65 text-[10px]">5. SANDBOX SETTLEMENT WORKFLOW</span>
+                        <span className="text-white/65 text-[10px]">5. RAZORPAY CAPTURE</span>
                         <span className="text-[#6EE7B7] font-bold text-[10px]">✓ POLICY ENGINE</span>
                       </div>
                       <div className="font-bold text-white break-all sm:truncate">
                         {isCaptured
-                          ? `cf_settle_${verifiedReleaseUtr ?? latestTx?.paypalCaptureId ?? 'SETTLED'}`
-                          : 'AWAITING RELEASE'}
+                          ? latestTx?.providerCaptureId ?? latestTx?.paypalCaptureId ?? 'CAPTURED'
+                          : 'AWAITING CAPTURE'}
                       </div>
                       <div className="text-[11px] text-white/80 truncate">
-                        Cap: {formatUsdCents(policy?.permittedAmountCents ?? reviewDetails?.milestone.agreedAmountCents ?? 227500)}
+                        Cap: {formatCurrencySubunits(policy?.permittedAmountCents ?? reviewDetails?.milestone.agreedAmountCents ?? 227500, activeContract?.currency ?? 'INR')}
                       </div>
                       <div className="text-[10px] text-white/60 truncate">
                         Deterministic Policy Cap Enforced
                       </div>
                     </div>
 
-                    {/* Stage 6: Developer Payment Status */}
+                    {/* Stage 6: Developer Record */}
                     <div
                       className={`p-3.5 rounded-[10px] border space-y-1 min-w-0 transition-colors ${
                         isCaptured
@@ -2581,26 +2558,26 @@ export function ReviewsPage({
                       }`}
                     >
                       <div className="flex items-center justify-between gap-1">
-                        <span className="text-white/65 text-[10px]">6. DEVELOPER PAYMENT STATUS</span>
+                        <span className="text-white/65 text-[10px]">6. MILESTONE RECORD</span>
                         <span className="text-[#6EE7B7] font-bold text-[11px]">
-                          +{formatUsdCents(policy?.permittedAmountCents ?? reviewDetails?.milestone.agreedAmountCents ?? 227500)}
+                          +{formatCurrencySubunits(policy?.permittedAmountCents ?? reviewDetails?.milestone.agreedAmountCents ?? 227500, activeContract?.currency ?? 'INR')}
                         </span>
                       </div>
                       <div className="font-bold text-[#6EE7B7] truncate">
-                        {isCaptured ? 'SETTLED_IN_SANDBOX' : 'PENDING SETTLEMENT'}
+                        {isCaptured ? 'CAPTURED_IN_TEST_MODE' : 'PENDING CAPTURE'}
                       </div>
                       <div className={`text-[11px] text-white break-all sm:truncate ${privacyBlur ? 'blur-[4px] select-none' : ''}`}>
-                        {realDeveloperName} &middot; {developerUpiId}
+                        {realDeveloperName}
                       </div>
-                      <div className={`text-[10px] text-white/60 break-all sm:truncate ${privacyBlur ? 'blur-[4px] select-none' : ''}`}>
-                        Acct {developerBankAccount} &middot; {developerIfsc}
+                      <div className="text-[10px] text-white/60 truncate">
+                        SHA-256 Hash-Chained Audit Trail
                       </div>
                     </div>
                   </div>
 
-                  {/* Honest Cashfree Sandbox Disclosure Badge */}
+                  {/* Honest Razorpay Test Mode Non-Escrow Disclosure */}
                   <div className="p-3 rounded-xl bg-black/25 border border-white/10 text-[11px] text-white/85 leading-relaxed">
-                    <strong className="text-[#6EE7B7]">Cashfree Sandbox Mode:</strong> Proves test payment verification, funding status, client approval gating, and settlement workflow integration. Does not execute live bank money movement or custodial escrow.
+                    <strong className="text-[#6EE7B7]">Razorpay Test Mode Disclosure:</strong> Uses genuine Razorpay Test Mode API orders (<code className="font-mono">payment_capture: 0</code>), Checkout.js authorization, HMAC-SHA256 + live provider verification, and human-approval-gated capture. This is <strong>not</strong> custodial bank escrow or automated bank payout.
                   </div>
 
                   {isCaptured && (
@@ -2749,8 +2726,8 @@ export function ReviewsPage({
                           }`}
                         >
                           {isAuthorized || isCaptured
-                            ? `✓ Step 1: Frozen in Veridex Vault${verifiedHoldUtr ? ` (UTR ${verifiedHoldUtr})` : ''}`
-                            : `🔒 Step 1: Freeze ₹ into Veridex Vault (${VERIDEX_ESCROW_VAULT_UPI})`}
+                            ? `✓ Step 1: Razorpay Authorized (${latestTx?.providerPaymentId ?? latestTx?.paypalAuthorizationId ?? 'Verified'})`
+                            : `🔒 Step 1: Authorize via Razorpay Test Mode`}
                         </button>
 
                         <button
@@ -2758,18 +2735,13 @@ export function ReviewsPage({
                           data-testid="open-release-vault-modal-btn"
                           disabled={loading || !isApprovedByHuman || !isAuthorized || isCaptured}
                           onClick={() => {
-                            const autoReleaseUtr = generateSimulatedUtr('5');
-                            void onPayPalAction('capture', {
-                              releaseUtr: autoReleaseUtr,
-                              destinationUpi: developerUpiId,
-                              simulated: false,
-                            });
+                            void onPayPalAction('capture');
                           }}
                           title={
                             !isApprovedByHuman
-                              ? 'AI PASS + Client Sign-Off in Stage 3 is mandatory before releasing funds'
+                              ? 'Human Client Approval in Stage 3 is mandatory before capturing Razorpay payment'
                               : !isAuthorized
-                              ? 'Freeze funds into Veridex Escrow Vault first'
+                              ? 'Authorize Razorpay Test Mode payment first'
                               : undefined
                           }
                           className={`px-4 py-3 min-h-[44px] rounded-full text-xs font-bold text-center transition shadow-sm disabled:opacity-45 disabled:cursor-not-allowed ${
@@ -2781,12 +2753,12 @@ export function ReviewsPage({
                           }`}
                         >
                           {isCaptured
-                            ? `✓ Released to ${developerUpiId} (SETTLED)`
+                            ? `✓ Captured in Razorpay Test Mode (SETTLED)`
                             : !isApprovedByHuman
                             ? '🔒 Complete Stage 3 Client Sign-Off First'
                             : !isAuthorized
-                            ? '🔒 Freeze in Veridex Vault First'
-                            : `Release Frozen Funds to Developer's Registered UPI (${developerUpiId}) →`}
+                            ? '🔒 Authorize Razorpay Payment First'
+                            : `Capture Approved Payment via Razorpay Test Mode →`}
                         </button>
                       </div>
 
@@ -2795,7 +2767,7 @@ export function ReviewsPage({
                         onClick={() => void onPayPalReconcile()}
                         className="w-full px-4 py-2 rounded-full bg-white hover:bg-[#f6f5f0] text-[#2f7a50] text-xs font-medium border border-[rgba(47,122,80,0.2)] transition text-center"
                       >
-                        🔄 Reconcile Escrow Ledger
+                        🔄 Reconcile with Razorpay API
                       </button>
                     </div>
                   )}
@@ -2998,22 +2970,22 @@ export function ReviewsPage({
           activeContract?.totalBudgetCents ??
           100
         }
+        currency={activeContract?.currency ?? 'INR'}
         milestoneTitle={reviewDetails?.milestone.title ?? 'Milestone 1 Delivery'}
         clientName={realClientName}
         developerName={realDeveloperName}
         developerUpiId={developerUpiId}
-        existingHoldUtr={verifiedHoldUtr}
+        existingHoldUtr={latestTx?.providerPaymentId ?? verifiedHoldUtr}
         submitting={loading}
         onClose={() => setVaultModal(null)}
-        onConfirm={async ({ utr, simulated, destinationUpi }) => {
+        onConfirm={async () => {
           if (!vaultModal) return;
           if (vaultModal.mode === 'HOLD') {
             if (onFreezeEscrowHold && activeContract) {
               const tx = await onFreezeEscrowHold(
                 activeContract.id,
                 selectedMilestoneId,
-                vaultModal.amountCents,
-                { holdUtr: utr, simulated }
+                vaultModal.amountCents
               );
               if (tx) setVaultModal(null);
             } else {
@@ -3021,11 +2993,7 @@ export function ReviewsPage({
               setVaultModal(null);
             }
           } else {
-            await onPayPalAction('capture', {
-              releaseUtr: utr,
-              destinationUpi,
-              simulated,
-            });
+            await onPayPalAction('capture');
             setVaultModal(null);
           }
         }}

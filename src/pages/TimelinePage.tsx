@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { BryntumGanttViewer } from '../components/BryntumGanttViewer.tsx';
 import type { Contract, ContractScheduleResponse, ScheduleRecoveryProposal, ContractScheduleTask } from '../types/domain.ts';
+import { apiUrl } from '../utils/apiClient.ts';
 
 interface TimelinePageProps {
   scheduleData: ContractScheduleResponse | null;
@@ -141,7 +142,7 @@ export function TimelinePage({
     if (!effectiveScheduleData?.contractId || !simMilestoneId) return;
     try {
       const res = await fetch(
-        `/api/v1/contracts/${effectiveScheduleData.contractId}/schedule/impact?milestoneId=${encodeURIComponent(simMilestoneId)}&delayDays=${simDelayDays}`,
+        apiUrl(`/api/v1/contracts/${effectiveScheduleData.contractId}/schedule/impact?milestoneId=${encodeURIComponent(simMilestoneId)}&delayDays=${simDelayDays}`),
         {
           headers: token ? { Authorization: `Bearer ${token}` } : {},
         }

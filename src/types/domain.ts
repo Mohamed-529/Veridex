@@ -6,6 +6,8 @@
 
 export type UserRole = 'CLIENT' | 'DEVELOPER' | 'REVIEWER';
 export type AuditActorRole = UserRole | 'SYSTEM';
+export type CurrencyCode = 'USD' | 'INR';
+export type PaymentProvider = 'PAYPAL' | 'RAZORPAY';
 
 export type ContractStatus = 'DRAFT' | 'ACTIVE' | 'COMPLETED' | 'CANCELLED';
 
@@ -120,13 +122,14 @@ export interface Contract {
   title: string;
   description: string;
   totalBudgetCents: number;
-  currency: 'USD';
+  currency: CurrencyCode;
   clientId: string;
   developerId: string;
   reviewerId: string;
   policyRules: ContractPolicyRules;
   status: ContractStatus;
   version: number;
+  developerAcceptedAt?: string | null;
   createdAt: string;
   updatedAt: string;
   milestones?: Milestone[];
@@ -146,9 +149,9 @@ export interface CreateContractInput {
   title: string;
   description: string;
   totalBudgetCents: number;
-  currency: 'USD';
+  currency: CurrencyCode;
   developerId: string;
-  reviewerId: string;
+  reviewerId?: string;
   policyRules: ContractPolicyRules;
   milestones: CreateMilestoneInput[];
 }
@@ -177,7 +180,7 @@ export interface ParsedContractSpec {
   title: string;
   description: string;
   totalBudgetCents: number;
-  currency: 'USD';
+  currency: CurrencyCode;
   policyRules: ContractPolicyRules;
   milestones: ParsedMilestoneSpec[];
   metadata: {
@@ -503,7 +506,7 @@ export interface PolicyCalculationResult {
   lateDays: number;
   latePenaltyCents: number;
   permittedAmountCents: number;
-  currency: 'USD';
+  currency: CurrencyCode;
   formulaExplanation: string;
 }
 
@@ -604,7 +607,7 @@ export interface FinancialLedgerRow {
   decidedAt: string | null;
   paymentEligible: boolean;
   paymentStatus: PaymentStatus;
-  paymentExecutionMode?: 'PAYPAL_SANDBOX' | 'SANDBOX_SIMULATION' | 'NONE';
+  paymentExecutionMode?: 'PAYPAL_SANDBOX' | 'RAZORPAY_TEST_MODE' | 'SANDBOX_SIMULATION' | 'NONE';
   auditEventCount: number;
   auditTrailIds: string[];
   latestAuditEntryHash: string | null;
@@ -819,19 +822,26 @@ export interface PayPalReconciliationReport {
   };
 }
 
-export type PayPalExecutionMode = 'PAYPAL_SANDBOX' | 'SANDBOX_SIMULATION';
+export type PayPalExecutionMode = 'PAYPAL_SANDBOX' | 'RAZORPAY_TEST_MODE' | 'SANDBOX_SIMULATION';
 
 export interface PayPalTransactionRecord {
   id: string;
   milestoneId: string;
   approvalId: string | null;
+  provider?: PaymentProvider;
+  providerOrderId?: string | null;
+  providerPaymentId?: string | null;
+  providerCaptureId?: string | null;
+  providerStatus?: string | null;
+  signatureVerified?: boolean;
+  verifiedWithProviderAt?: string | null;
   paypalOrderId: string | null;
   paypalAuthorizationId: string | null;
   paypalCaptureId: string | null;
   idempotencyKey: string;
   authorizedAmountCents: number;
   capturedAmountCents: number;
-  currency: 'USD';
+  currency: CurrencyCode;
   status: PayPalTransactionStatus;
   executionMode: PayPalExecutionMode;
   nonEscrowDisclosure: string;
@@ -859,6 +869,49 @@ export interface PayPalWebhookEventRecord {
   errorMessage: string | null;
   receivedAt: string;
   updatedAt: string;
+}
+
+export interface RazorpayWebhookEventRecord {
+  eventId: string;
+  eventType: string;
+  signatureStatus: PayPalWebhookVerificationStatus;
+  processingStatus: PayPalWebhookProcessingStatus;
+  processingResult: string | null;
+  reconciledTransactionId: string | null;
+  payloadSha256: string;
+  errorMessage: string | null;
+  receivedAt: string;
+  updatedAt: string;
+}
+
+export interface GitHubChangedFileDiff {
+  filename: string;
+  status: string;
+  additions: number;
+  deletions: number;
+  changes: number;
+  patch: string;
+  truncated: boolean;
+}
+
+export interface GitHubInspectedSourceFile {
+  path: string;
+  size: number;
+  sha: string | null;
+  excerpt: string;
+  truncated: boolean;
+}
+
+export interface GitHubCodeInspectionSummary {
+  inspectedAt: string;
+  status: 'INSPECTED' | 'PARTIAL' | 'RATE_LIMITED' | 'UNAVAILABLE';
+  reason: string;
+  prFilesCount: number;
+  changedFiles: GitHubChangedFileDiff[];
+  repoTreeSample: string[];
+  sourceFiles: GitHubInspectedSourceFile[];
+  rateLimitRemaining: number | null;
+  rateLimitResetIso: string | null;
 }
 
 /**

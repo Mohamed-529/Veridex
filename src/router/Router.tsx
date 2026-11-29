@@ -15,7 +15,8 @@ export type AppRoute =
   | '/settings'
   | '/profile'
   | '/developers'
-  | '/docs';
+  | '/docs'
+  | '/jury-sandbox';
 
 export const VALID_APP_ROUTES: ReadonlySet<string> = new Set<string>([
   '/',
@@ -33,6 +34,7 @@ export const VALID_APP_ROUTES: ReadonlySet<string> = new Set<string>([
   '/profile',
   '/developers',
   '/docs',
+  '/jury-sandbox',
 ]);
 
 function normalizePath(raw: string): string {

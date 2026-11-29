@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from '../router/Router.tsx';
 import type { User, Contract, PayPalTransactionRecord } from '../types/domain.ts';
+import { apiUrl } from '../utils/apiClient.ts';
 import { DeveloperFullProfileModal } from '../components/marketplace/DeveloperFullProfileModal.tsx';
 import { DeveloperAccordionShowcase } from '../components/marketplace/DeveloperAccordionShowcase.tsx';
 import {
@@ -714,7 +715,7 @@ export function MarketplacePage({
 
       let finalContract: Contract = buildLocalContract(localId);
       try {
-        const res = await fetch('/api/v1/contracts', {
+        const res = await fetch(apiUrl('/api/v1/contracts'), {
           method: 'POST',
           headers: {
             'content-type': 'application/json',

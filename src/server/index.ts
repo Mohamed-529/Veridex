@@ -16,6 +16,7 @@ import {
   HumanApprovalRepository,
   MilestoneRepository,
   PaymentTransactionRepository,
+  RazorpayWebhookEventRepository,
   ScheduleProposalRepository,
   SessionRepository,
   UserRepository,
@@ -42,6 +43,7 @@ import { SettlementPolicyService } from './services/SettlementPolicyService.ts';
 import { HumanReviewService } from './services/HumanReviewService.ts';
 import { ScheduleControlTowerService } from './services/ScheduleControlTowerService.ts';
 import { PayPalService, type PayPalServiceOptions } from './services/PayPalService.ts';
+import { RazorpayService, type RazorpayServiceOptions } from './services/RazorpayService.ts';
 import { AuthController } from './controllers/AuthController.ts';
 import { ContractController } from './controllers/ContractController.ts';
 import { EvidenceController } from './controllers/EvidenceController.ts';
@@ -178,21 +180,63 @@ function createMountedHttpApp(
     const parsedUrl = new URL(originalUrl, 'http://localhost');
     const pathname = parsedUrl.pathname;
 
-    // Standard HTTP Security Headers & CORS Preflight
+    // Standard HTTP Security Headers & Explicit CORS Allowlist (never wildcard on authenticated APIs)
     const responseHeaders: Record<string, string> = {
       'x-content-type-options': 'nosniff',
       'x-frame-options': 'DENY',
       'x-xss-protection': '0',
       'referrer-policy': 'strict-origin-when-cross-origin',
-      'access-control-allow-origin': '*',
+      vary: 'Origin',
     };
 
+    const requestOrigin =
+      typeof rawReq.headers.origin === 'string' ? rawReq.headers.origin.trim() : '';
+    if (requestOrigin) {
+      const configuredOrigins = (process.env.CORS_ALLOWED_ORIGINS ?? '')
+        .split(',')
+        .map((o) => o.trim().replace(/\/$/, ''))
+        .filter(Boolean);
+      const appUrlOrigin = process.env.APP_URL?.trim().replace(/\/$/, '');
+      if (appUrlOrigin) {
+        configuredOrigins.push(appUrlOrigin);
+      }
+      if (process.env.NODE_ENV !== 'production') {
+        configuredOrigins.push(
+          'http://localhost:3000',
+          'http://127.0.0.1:3000',
+          'http://localhost:5173',
+          'http://127.0.0.1:5173'
+        );
+      }
+      const normalizedOrigin = requestOrigin.replace(/\/$/, '');
+      const allowedSet = new Set(configuredOrigins);
+      if (allowedSet.has(normalizedOrigin)) {
+        responseHeaders['access-control-allow-origin'] = requestOrigin;
+        responseHeaders['access-control-allow-credentials'] = 'true';
+      }
+    }
+
     if (method === 'OPTIONS') {
+      if (requestOrigin && !responseHeaders['access-control-allow-origin']) {
+        rawRes.writeHead(403, {
+          ...responseHeaders,
+          'content-type': 'application/json; charset=utf-8',
+        });
+        rawRes.end(
+          JSON.stringify({
+            error: {
+              code: 'CORS_ORIGIN_NOT_ALLOWED',
+              message: `Origin '${requestOrigin}' is not permitted by CORS_ALLOWED_ORIGINS.`,
+            },
+          })
+        );
+        return;
+      }
       rawRes.writeHead(204, {
         ...responseHeaders,
         'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS',
         'access-control-allow-headers':
-          'Content-Type, Authorization, X-Request-Id, X-Forwarded-For, X-Real-IP',
+          'Content-Type, Authorization, X-Request-Id, X-Forwarded-For, X-Real-IP, PayPal-Request-Id, Idempotency-Key',
         'access-control-max-age': '86400',
       });
       rawRes.end();
@@ -324,6 +368,7 @@ function createMountedHttpApp(
       const isSensitivePath =
         subPath.startsWith('/auth/') ||
         subPath.includes('/paypal/') ||
+        subPath.includes('/razorpay/') ||
         subPath.startsWith('/webhooks/');
       if (isSensitivePath && rateLimiterConfig?.sensitive) {
         const checkResult = rateLimiterConfig.sensitive.check(clientIp);
@@ -448,6 +493,8 @@ export interface ServerContainer {
   humanReviewService: HumanReviewService;
   scheduleControlTowerService: ScheduleControlTowerService;
   paypalService: PayPalService;
+  razorpayService: RazorpayService;
+  razorpayWebhookRepo: RazorpayWebhookEventRepository;
   passportRepo: EvidencePassportRepository;
   evidencePassportService: EvidencePassportService;
   disputePackRepo: DisputeEvidencePackRepository;
@@ -464,6 +511,7 @@ export function createServerApp(options?: {
   authOptions?: AuthServiceOptions;
   evaluatorProvider?: MultiAgentEvaluatorProvider;
   paypalOptions?: PayPalServiceOptions;
+  razorpayOptions?: RazorpayServiceOptions;
   githubOptions?: GitHubVerificationServiceOptions;
   passportOptions?: EvidencePassportServiceOptions;
   rateLimitOptions?: RateLimitingConfig;
@@ -480,6 +528,7 @@ export function createServerApp(options?: {
   const proposalRepo = new ScheduleProposalRepository(db.raw, milestoneRepo);
   const paymentRepo = new PaymentTransactionRepository(db.raw);
   const webhookEventRepo = new WebhookEventRepository(db.raw);
+  const razorpayWebhookRepo = new RazorpayWebhookEventRepository(db.raw);
   const githubWebhookRepo = new GitHubWebhookEventRepository(db.raw);
   const passportRepo = new EvidencePassportRepository(db.raw);
   const disputePackRepo = new DisputeEvidencePackRepository(db.raw);
@@ -589,6 +638,19 @@ export function createServerApp(options?: {
     }
   );
 
+  const razorpayService = new RazorpayService(
+    db,
+    contractRepo,
+    milestoneRepo,
+    evaluationRepo,
+    approvalRepo,
+    paymentRepo,
+    razorpayWebhookRepo,
+    settlementPolicyService,
+    auditService,
+    options?.razorpayOptions
+  );
+
   const authController = new AuthController(authService);
   const auditReplayService = new AuditReplayService(
     db.raw,
@@ -631,7 +693,7 @@ export function createServerApp(options?: {
     evaluationService,
     humanReviewService
   );
-  const paymentController = new PaymentController(paypalService);
+  const paymentController = new PaymentController(paypalService, razorpayService);
 
   const disputeEvidencePackService = new DisputeEvidencePackService(
     db,
@@ -700,6 +762,8 @@ export function createServerApp(options?: {
     humanReviewService,
     scheduleControlTowerService,
     paypalService,
+    razorpayService,
+    razorpayWebhookRepo,
     passportRepo,
     evidencePassportService,
     disputePackRepo,
@@ -808,18 +872,13 @@ async function startDevOrProdServer(): Promise<void> {
   const envSecret = process.env.AUTH_TOKEN_SECRET?.trim();
   const { app, db } = createServerApp({
     authOptions: {
-      // Standalone production boot on instant hosts must never crash when the env secret is unset.
-      secret:
-        envSecret && envSecret.length >= 32
-          ? envSecret
-          : isProd
-            ? 'trustchain-production-fiduciary-auth-token-secret-2026-secure-32ch'
-            : undefined,
+      // Production MUST supply AUTH_TOKEN_SECRET (>= 32 chars). Never fall back to a hardcoded literal.
+      secret: envSecret && envSecret.length >= 32 ? envSecret : undefined,
       nodeEnv: process.env.NODE_ENV ?? 'development',
       enableDemoImpersonation:
         process.env.ENABLE_DEMO_IMPERSONATION !== undefined
           ? process.env.ENABLE_DEMO_IMPERSONATION === 'true'
-          : true,
+          : !isProd,
     },
   });
 

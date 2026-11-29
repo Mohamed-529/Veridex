@@ -316,6 +316,14 @@ describe('End-to-End Scenario: Flipkart Warehouse Management System', () => {
     });
     assert.equal(activateRes.res.status, 200);
     assert.equal(activateRes.json.contract.status, 'ACTIVE');
+
+    // Assigned developer accepts contract before evidence submission
+    const acceptRes = await apiRequest(`/contracts/${contractId}/accept`, {
+      method: 'POST',
+      token: devToken,
+    });
+    assert.equal(acceptRes.res.status, 200);
+    assert.ok(acceptRes.json.contract.developerAcceptedAt);
   });
 
   // Workflow B: Developer Journey — Submit Delivery Evidence

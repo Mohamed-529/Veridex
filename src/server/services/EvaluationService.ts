@@ -7,10 +7,12 @@ import type {
   Contract,
   ContractPolicyRules,
   CriterionVerificationResult,
+  CurrencyCode,
   EvaluationRun,
   EvidenceAnalysis,
   EvidenceReference,
   EvidenceSubmission,
+  GitHubCodeInspectionSummary,
   Milestone,
   PolicyCalculationResult,
   ReviewRecommendedOutcome,
@@ -162,13 +164,19 @@ const PROHIBITED_AI_AUTHORITY_KEYS = [
  * after neutralizing any embedded closing tags, and scans for prompt-injection patterns.
  */
 export function inspectAndIsolateUntrustedEvidence(
-  submission: EvidenceSubmission
+  submission: EvidenceSubmission,
+  codeInspection?: GitHubCodeInspectionSummary | null
 ): PromptInjectionScanResult {
+  const escapeTag = (value: string): string =>
+    value.replace(/<\/?untrusted_evidence>/gi, '[ESCAPED_UNTRUSTED_TAG]');
+
   const rawSegments = [
     submission.developerNotes,
     submission.ciReport.logSummary,
     ...(submission.ciReport.changedFiles ?? []),
     ...submission.securityScan.findings.map((f) => `${f.packageName}: ${f.description}`),
+    ...(codeInspection?.changedFiles ?? []).map((f) => `${f.filename}\n${f.patch}`),
+    ...(codeInspection?.sourceFiles ?? []).map((f) => `${f.path}\n${f.excerpt}`),
   ];
 
   const combinedRaw = rawSegments.join('\n');
@@ -181,23 +189,48 @@ export function inspectAndIsolateUntrustedEvidence(
   }
 
   // Neutralize any attempt to close `<untrusted_evidence>` early
-  const sanitizedNotes = submission.developerNotes
-    .replace(/<\/?untrusted_evidence>/gi, '[ESCAPED_UNTRUSTED_TAG]');
-  const sanitizedCiLog = submission.ciReport.logSummary
-    .replace(/<\/?untrusted_evidence>/gi, '[ESCAPED_UNTRUSTED_TAG]');
+  const sanitizedNotes = escapeTag(submission.developerNotes);
+  const sanitizedCiLog = escapeTag(submission.ciReport.logSummary);
 
-  const isolatedUntrustedPayload = [
+  const untrustedBlocks: string[] = [
     '<untrusted_evidence>',
     `  <developer_notes>${sanitizedNotes}</developer_notes>`,
     `  <ci_log_summary>${sanitizedCiLog}</ci_log_summary>`,
     `  <changed_files>${(submission.ciReport.changedFiles ?? []).join(', ')}</changed_files>`,
-    '</untrusted_evidence>',
-  ].join('\n');
+  ];
+
+  if (codeInspection && codeInspection.changedFiles.length > 0) {
+    untrustedBlocks.push('  <github_pr_diffs>');
+    for (const diff of codeInspection.changedFiles) {
+      untrustedBlocks.push(
+        `    <file path="${escapeTag(diff.filename)}" status="${diff.status}" additions="${diff.additions}" deletions="${diff.deletions}" truncated="${diff.truncated}">${escapeTag(diff.patch)}</file>`
+      );
+    }
+    untrustedBlocks.push('  </github_pr_diffs>');
+  }
+
+  if (codeInspection && codeInspection.repoTreeSample.length > 0) {
+    untrustedBlocks.push(
+      `  <github_repo_tree>${escapeTag(codeInspection.repoTreeSample.join(', '))}</github_repo_tree>`
+    );
+  }
+
+  if (codeInspection && codeInspection.sourceFiles.length > 0) {
+    untrustedBlocks.push('  <github_source_excerpts>');
+    for (const src of codeInspection.sourceFiles) {
+      untrustedBlocks.push(
+        `    <source path="${escapeTag(src.path)}" size="${src.size}" truncated="${src.truncated}">${escapeTag(src.excerpt)}</source>`
+      );
+    }
+    untrustedBlocks.push('  </github_source_excerpts>');
+  }
+
+  untrustedBlocks.push('</untrusted_evidence>');
 
   return {
     promptInjectionDetected: indicators.length > 0,
     indicators,
-    isolatedUntrustedPayload,
+    isolatedUntrustedPayload: untrustedBlocks.join('\n'),
   };
 }
 
@@ -1061,6 +1094,7 @@ export class GeminiHttpEvaluator implements MultiAgentEvaluatorProvider {
  */
 export function calculateDeterministicPolicy(params: {
   agreedAmountCents: number;
+  currency?: CurrencyCode;
   deadlineIso: string;
   submittedAtIso: string;
   policyRules: ContractPolicyRules;
@@ -1074,6 +1108,7 @@ export function calculateDeterministicPolicy(params: {
 }): PolicyCalculationResult {
   const {
     agreedAmountCents,
+    currency = 'USD',
     deadlineIso,
     submittedAtIso,
     policyRules,
@@ -1145,7 +1180,7 @@ export function calculateDeterministicPolicy(params: {
     lateDays,
     latePenaltyCents,
     permittedAmountCents,
-    currency: 'USD',
+    currency,
     formulaExplanation,
   };
 }
@@ -1748,10 +1783,27 @@ export class EvaluationService {
             provenanceStatus === 'PARTIALLY_VERIFIED')
       );
 
+      let codeInspection: GitHubCodeInspectionSummary | null = null;
+      if (
+        this.githubVerificationService?.isGitHubApiConfigured() &&
+        !payloadTampered &&
+        !provenanceMismatchBlocked
+      ) {
+        try {
+          codeInspection =
+            await this.githubVerificationService.inspectSubmissionCodeAndDiffs(latestSubmission);
+        } catch {
+          codeInspection = null;
+        }
+      }
+
       const canonicalRefs =
         latestSubmission.canonicalReferences ??
         buildCanonicalEvidenceReferences(latestSubmission);
-      const isolatedUntrusted = inspectAndIsolateUntrustedEvidence(latestSubmission);
+      const isolatedUntrusted = inspectAndIsolateUntrustedEvidence(
+        latestSubmission,
+        codeInspection
+      );
       isMock = effectiveMode === 'DETERMINISTIC_MOCK';
 
       let activeEvaluator = this.evaluatorProvider;
@@ -1928,9 +1980,16 @@ export class EvaluationService {
         arbitratorRecommendation.rationale = `[GITHUB VERIFICATION UNAVAILABLE — HUMAN REVIEW REQUIRED] ${arbitratorRecommendation.rationale}`;
       }
 
+      if (codeInspection) {
+        evidenceAnalysis.factualObservations.push(
+          `[GITHUB_CODE_INSPECTION:${codeInspection.status}] ${codeInspection.reason}`
+        );
+      }
+
       // Stage D: Deterministic Settlement Policy Engine (Authoritative Math)
       const policyCalculation = calculateDeterministicPolicy({
         agreedAmountCents: milestone.agreedAmountCents,
+        currency: contract.currency,
         deadlineIso: milestone.deadlineIso,
         submittedAtIso: latestSubmission.submittedAt,
         policyRules: contract.policyRules,

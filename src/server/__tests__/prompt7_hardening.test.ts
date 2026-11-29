@@ -673,11 +673,21 @@ describe('Prompt 7 — Backend Hardening, Reliability & Scalability Suite', () =
       assert.equal(res.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
       assert.ok(res.headers.get('x-request-id'), 'Missing x-request-id header');
 
-      // 2. OPTIONS Preflight CORS handling
-      const optRes = await fetch(`${baseUrl}/contracts`, { method: 'OPTIONS' });
+      // 2. OPTIONS Preflight CORS handling (explicit allowlist, no wildcard)
+      const optRes = await fetch(`${baseUrl}/contracts`, {
+        method: 'OPTIONS',
+        headers: { Origin: 'http://localhost:3000' },
+      });
       assert.equal(optRes.status, 204);
-      assert.equal(optRes.headers.get('access-control-allow-origin'), '*');
+      assert.equal(optRes.headers.get('access-control-allow-origin'), 'http://localhost:3000');
       assert.ok(optRes.headers.get('access-control-allow-methods')?.includes('POST'));
+
+      // Disallowed origin must not receive wildcard or reflected CORS header
+      const badOptRes = await fetch(`${baseUrl}/contracts`, {
+        method: 'OPTIONS',
+        headers: { Origin: 'https://untrusted-origin.example' },
+      });
+      assert.equal(badOptRes.headers.get('access-control-allow-origin'), null);
     } finally {
       server.close();
       container.db.close();

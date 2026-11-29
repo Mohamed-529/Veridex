@@ -114,6 +114,14 @@ export class EvidenceService {
       );
     }
 
+    if (!contract.developerAcceptedAt) {
+      throw new AppError(
+        409,
+        'CONTRACT_NOT_ACCEPTED',
+        `Developer '${actor.id}' must accept contract '${contract.id}' before submitting milestone delivery evidence.`
+      );
+    }
+
     if (
       milestone.status === 'APPROVED' ||
       milestone.status === 'SETTLED' ||

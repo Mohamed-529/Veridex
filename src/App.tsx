@@ -20,12 +20,11 @@ import type {
   HumanReviewDecision,
 } from './types/domain.ts';
 import {
-  VERIDEX_DEFAULT_COUNTERPARTY_UPI,
-  VERIDEX_ESCROW_VAULT_NAME,
-  VERIDEX_ESCROW_VAULT_UPI,
-  generateSimulatedUtr,
-  validateUtrNumber,
-} from './utils/escrowVault.ts';
+  apiUrl,
+  formatCurrencySubunits,
+  openRazorpayCheckout,
+  type RazorpayCheckoutConfig,
+} from './utils/apiClient.ts';
 
 function buildDefaultReviewDetails(milestoneId = 'ms_seed_01', contractId = 'contract_seed_01'): MilestoneReviewDetails {
   return {
@@ -209,15 +208,16 @@ async function authenticateDemoAccount(
       return null;
     }
   };
-  const viaSwitch = await attempt('/api/v1/auth/demo-switch', { userId });
+  const viaSwitch = await attempt(apiUrl('/api/v1/auth/demo-switch'), { userId });
   if (viaSwitch) return viaSwitch;
   if (staticHostDetected) return null;
   const creds = DEMO_PERSONA_LOGINS[userId];
-  return creds ? attempt('/api/v1/auth/login', creds) : null;
+  return creds ? attempt(apiUrl('/api/v1/auth/login'), creds) : null;
 }
 
 const DEEP_LINK_ROUTES: ReadonlySet<string> = new Set([
   '/reviews',
+  '/jury-sandbox',
   '/dashboard',
   '/contracts',
   '/intelligence',
@@ -1105,28 +1105,28 @@ function AppContent() {
           return;
         }
         const [contractsRes, schedRes, revRes, provRes, ppRes, ledgerRes, passRes, auditRes] = await Promise.all([
-          fetch('/api/v1/contracts', {
+          fetch(apiUrl('/api/v1/contracts'), {
             headers: { Authorization: `Bearer ${activeToken}` },
           }),
-          fetch(`/api/v1/contracts/${contractId}/schedule`, {
+          fetch(apiUrl(`/api/v1/contracts/${contractId}/schedule`), {
             headers: { Authorization: `Bearer ${activeToken}` },
           }),
-          fetch(`/api/v1/milestones/${milestoneId}/review`, {
+          fetch(apiUrl(`/api/v1/milestones/${milestoneId}/review`), {
             headers: { Authorization: `Bearer ${activeToken}` },
           }),
-          fetch(`/api/v1/milestones/${milestoneId}/evidence/provenance`, {
+          fetch(apiUrl(`/api/v1/milestones/${milestoneId}/evidence/provenance`), {
             headers: { Authorization: `Bearer ${activeToken}` },
           }),
-          fetch(`/api/v1/milestones/${milestoneId}/paypal/transactions`, {
+          fetch(apiUrl(`/api/v1/milestones/${milestoneId}/paypal/transactions`), {
             headers: { Authorization: `Bearer ${activeToken}` },
           }),
-          fetch('/api/v1/ledger', {
+          fetch(apiUrl('/api/v1/ledger'), {
             headers: { Authorization: `Bearer ${activeToken}` },
           }),
-          fetch(`/api/v1/contracts/${contractId}/milestones/${milestoneId}/evidence-passport`, {
+          fetch(apiUrl(`/api/v1/contracts/${contractId}/milestones/${milestoneId}/evidence-passport`), {
             headers: { Authorization: `Bearer ${activeToken}` },
           }),
-          fetch('/api/v1/audit', {
+          fetch(apiUrl('/api/v1/audit'), {
             headers: { Authorization: `Bearer ${activeToken}` },
           }),
         ]);
@@ -1371,7 +1371,7 @@ function AppContent() {
           }
         : { demoFixtureKey: fixtureKey };
 
-      const res = await fetch(`/api/v1/milestones/${selectedMilestoneId}/evidence`, {
+      const res = await fetch(apiUrl(`/api/v1/milestones/${selectedMilestoneId}/evidence`), {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
@@ -1388,8 +1388,24 @@ function AppContent() {
         await refreshAllData(token, selectedMilestoneId, selectedContractId);
         return;
       }
-    } catch {
-      // Backend unavailable (e.g. static preview on Embarko)
+      if (res.status >= 400 && (res.headers.get('content-type') ?? '').includes('application/json')) {
+        setStatusBanner({
+          type: 'error',
+          message: result.error || `Backend rejected evidence submission (HTTP ${res.status}).`,
+        });
+        setLoading(false);
+        return;
+      }
+    } catch (err) {
+      setStatusBanner({
+        type: 'error',
+        message:
+          err instanceof Error
+            ? `Unable to submit delivery evidence to backend: ${err.message}`
+            : 'Unable to submit delivery evidence to backend.',
+      });
+      setLoading(false);
+      return;
     }
 
     const submissionRecord: EvidenceSubmission = {
@@ -1471,22 +1487,39 @@ function AppContent() {
     if (!token) return;
     setLoading(true);
     if (!isOfflineDemoToken(token)) try {
-      const res = await fetch(`/api/v1/milestones/${selectedMilestoneId}/evaluate`, {
+      const res = await fetch(apiUrl(`/api/v1/milestones/${selectedMilestoneId}/evaluate`), {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
       });
       const result = await safeFetchJson<{ evaluation: any }>(res);
       if (result.ok && result.data) {
         const evalRun = result.data.evaluation;
+        const evalCurrency = evalRun.policyCalculation?.currency || reviewDetails?.contract.currency || 'USD';
         setStatusBanner({
           type: 'success',
-          message: `Tri-Agent AI Advisory Synthesis completed (${evalRun.evaluationMode}): Arbitrator recommends ${evalRun.arbitratorRecommendation.recommendedOutcome} (Risk: ${evalRun.riskAnalysis.overallRiskSeverity}). Permitted Cap: $${((evalRun.policyCalculation?.permittedAmountCents ?? 0) / 100).toFixed(2)}.`,
+          message: `Tri-Agent AI Advisory Synthesis completed (${evalRun.evaluationMode}): Arbitrator recommends ${evalRun.arbitratorRecommendation.recommendedOutcome} (Risk: ${evalRun.riskAnalysis.overallRiskSeverity}). Permitted Cap: ${formatCurrencySubunits(evalRun.policyCalculation?.permittedAmountCents ?? 0, evalCurrency)}.`,
         });
         await refreshAllData(token, selectedMilestoneId, selectedContractId);
         return;
       }
-    } catch {
-      // Backend unavailable (e.g. static preview on Embarko)
+      if (res.status >= 400 && (res.headers.get('content-type') ?? '').includes('application/json')) {
+        setStatusBanner({
+          type: 'error',
+          message: result.error || `Backend AI evaluation failed (HTTP ${res.status}).`,
+        });
+        setLoading(false);
+        return;
+      }
+    } catch (err) {
+      setStatusBanner({
+        type: 'error',
+        message:
+          err instanceof Error
+            ? `Unable to reach backend AI evaluation service: ${err.message}`
+            : 'Unable to reach backend AI evaluation service.',
+      });
+      setLoading(false);
+      return;
     }
 
     const nowIso = new Date().toISOString();
@@ -1601,12 +1634,12 @@ function AppContent() {
       milestoneId: selectedMilestoneId,
       submissionId: sub.id,
       status: 'COMPLETED',
-      evaluationMode: 'LIVE_GEMINI',
-      isMockEvaluation: false,
+      evaluationMode: 'DETERMINISTIC_FALLBACK',
+      isMockEvaluation: true,
       evidenceAnalysis: {
         agentName: 'EvidenceAgent',
-        model: 'gemini-2.5-flash',
-        isMock: false,
+        model: 'client-static-fallback',
+        isMock: true,
         verifiedCount: verifiedCriteriaCount,
         totalCount: totalCriteria,
         missingEvidence: isRepoMismatch ? topFindingLines : [],
@@ -1629,8 +1662,8 @@ function AppContent() {
       },
       riskAnalysis: {
         agentName: 'RiskAgent',
-        model: 'gemini-2.5-flash',
-        isMock: false,
+        model: 'client-static-fallback',
+        isMock: true,
         overallRiskSeverity: isRepoMismatch ? 'HIGH' : 'NONE',
         criticalVulnCount: deepReport.findings.filter((f) => f.category === 'SECURITY_FLAW').length,
         highVulnCount: deepReport.findings.filter((f) => f.category === 'STUB_OR_TODO').length,
@@ -1650,8 +1683,8 @@ function AppContent() {
       },
       arbitratorRecommendation: {
         agentName: 'ArbitratorAgent',
-        model: 'gemini-2.5-flash',
-        isMock: false,
+        model: 'client-static-fallback',
+        isMock: true,
         recommendedOutcome: isRepoMismatch ? 'FAIL' : 'PASS',
         recommendation: isRepoMismatch ? 'RECOMMEND_REJECTION' : 'RECOMMEND_APPROVAL',
         confidenceLevel: 'HIGH',
@@ -1739,7 +1772,7 @@ function AppContent() {
     if (!token) return;
     setLoading(true);
     if (!isOfflineDemoToken(token)) try {
-      const res = await fetch(`/api/v1/milestones/${selectedMilestoneId}/evidence/verify`, {
+      const res = await fetch(apiUrl(`/api/v1/milestones/${selectedMilestoneId}/evidence/verify`), {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -1751,6 +1784,14 @@ function AppContent() {
           message: `Independent GitHub Provenance Verification: status=${prov?.verificationStatus ?? prov?.overallStatus} (integrity=${prov?.integrity?.payloadHashMatches ? 'MATCH' : 'TAMPERED'}).`,
         });
         await refreshAllData(token, selectedMilestoneId, selectedContractId);
+        setLoading(false);
+        return;
+      }
+      if (res.status >= 400 && (res.headers.get('content-type') ?? '').includes('application/json')) {
+        setStatusBanner({
+          type: 'error',
+          message: result.error || `GitHub provenance verification failed (HTTP ${res.status}).`,
+        });
         setLoading(false);
         return;
       }
@@ -1819,7 +1860,7 @@ function AppContent() {
     setLoading(true);
     if (!isOfflineDemoToken(token)) try {
       const res = await fetch(
-        `/api/v1/contracts/${selectedContractId}/milestones/${selectedMilestoneId}/evidence-passport/runtime-validate`,
+        apiUrl(`/api/v1/contracts/${selectedContractId}/milestones/${selectedMilestoneId}/evidence-passport/runtime-validate`),
         {
           method: 'POST',
           headers: {
@@ -1843,8 +1884,8 @@ function AppContent() {
       // Static-host fallback
     }
     setStatusBanner({
-      type: 'success',
-      message: `✓ Runtime Validation (PASSED): Public endpoint ${trimmedUrl}${healthEndpoint ? healthEndpoint : ''} responded (SSRF guard clear, TLS verified).`,
+      type: 'error',
+      message: 'Backend runtime validation service is unavailable. Verify API connectivity before trusting runtime smoke checks.',
     });
     setLoading(false);
   };
@@ -1862,7 +1903,7 @@ function AppContent() {
     setLoading(true);
     if (!isOfflineDemoToken(token)) try {
       const res = await fetch(
-        `/api/v1/contracts/${selectedContractId}/milestones/${selectedMilestoneId}/dispute-pack`,
+        apiUrl(`/api/v1/contracts/${selectedContractId}/milestones/${selectedMilestoneId}/dispute-pack`),
         {
           method: 'POST',
           headers: {
@@ -1886,10 +1927,9 @@ function AppContent() {
       // Static-host fallback
     }
 
-    const digest = `9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08`;
     setStatusBanner({
-      type: 'success',
-      message: `✓ Dispute Evidence Pack generated for ${selectedMilestoneId} (SHA-256 Digest: ${digest.slice(0, 16)}...).`,
+      type: 'error',
+      message: 'Backend dispute pack service is unavailable; no cryptographic pack was generated.',
     });
     setLoading(false);
   };
@@ -1899,7 +1939,7 @@ function AppContent() {
     setLoading(true);
     if (!isOfflineDemoToken(token)) try {
       const res = await fetch(
-        `/api/v1/contracts/${selectedContractId}/milestones/${selectedMilestoneId}/dispute-pack/verify`,
+        apiUrl(`/api/v1/contracts/${selectedContractId}/milestones/${selectedMilestoneId}/dispute-pack/verify`),
         { headers: { Authorization: `Bearer ${token}` } }
       );
       const result = await safeFetchJson<{ verification: { overallStatus: string; digestMatches: boolean; auditChainValid: boolean } }>(res);
@@ -1915,8 +1955,8 @@ function AppContent() {
       // Static-host fallback
     }
     setStatusBanner({
-      type: 'success',
-      message: `✓ Dispute Pack Verification (VERIFIED): digestMatch=true, auditChainValid=true.`,
+      type: 'error',
+      message: 'Backend dispute pack verification failed or is unreachable.',
     });
     setLoading(false);
   };
@@ -1925,7 +1965,7 @@ function AppContent() {
     if (!token) return;
     try {
       const res = await fetch(
-        `/api/v1/contracts/${selectedContractId}/milestones/${selectedMilestoneId}/dispute-pack/export`,
+        apiUrl(`/api/v1/contracts/${selectedContractId}/milestones/${selectedMilestoneId}/dispute-pack/export`),
         { headers: { Authorization: `Bearer ${token}` } }
       );
       const result = await safeFetchJson<any>(res);
@@ -1958,404 +1998,84 @@ function AppContent() {
   const handleReviewAction = async (
     actionEndpoint: 'approve' | 'reject' | 'request-changes',
     overrideJustification?: string
-  ) => {
+  ): Promise<void> => {
     if (!token) return;
     setLoading(true);
     const finalJustification =
       (overrideJustification ?? justification).trim() ||
-      'Deep code AI verification passed and milestone acceptance criteria verified by Client.';
-    const approvedCents = approvedAmountCentsInput || 227500;
-    if (!isOfflineDemoToken(token)) try {
+      'Evidence verification reviewed against milestone acceptance criteria.';
+    const approvedCents =
+      approvedAmountCentsInput ||
+      reviewDetails?.policyCalculation?.permittedAmountCents ||
+      reviewDetails?.milestone.agreedAmountCents ||
+      0;
+
+    try {
       const payload: Record<string, unknown> = {
         justification: finalJustification,
       };
       if (actionEndpoint === 'approve') {
         payload.approvedAmountCents = approvedCents;
       }
-      const res = await fetch(`/api/v1/milestones/${selectedMilestoneId}/review/${actionEndpoint}`, {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(payload),
-      });
+      const res = await fetch(
+        apiUrl(`/api/v1/milestones/${selectedMilestoneId}/review/${actionEndpoint}`),
+        {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify(payload),
+        }
+      );
       const result = await safeFetchJson<any>(res);
       if (result.ok) {
         setStatusBanner({
           type: 'success',
-          message: `Fiduciary decision [${actionEndpoint.toUpperCase()}] successfully recorded and committed to hash-chained audit ledger.`,
+          message: `Fiduciary decision [${actionEndpoint.toUpperCase()}] recorded in SQLite and committed to the hash-chained audit ledger.`,
         });
         await refreshAllData(token, selectedMilestoneId, selectedContractId);
         setLoading(false);
         return;
       }
-    } catch {
-      // Backend unavailable (e.g. static preview on Embarko)
+      setStatusBanner({
+        type: 'error',
+        message:
+          result.error ||
+          `Backend rejected [${actionEndpoint.toUpperCase()}] decision (HTTP ${res.status}). No fake approval was recorded.`,
+      });
+    } catch (err) {
+      setStatusBanner({
+        type: 'error',
+        message:
+          err instanceof Error
+            ? `Unable to record review decision on backend: ${err.message}`
+            : 'Unable to record review decision on backend.',
+      });
+    } finally {
+      setLoading(false);
     }
-
-    // Resilient state update for static hosting
-    const nowIso = new Date().toISOString();
-    const targetStatus = actionEndpoint === 'approve' ? 'APPROVED' : actionEndpoint === 'reject' ? 'REJECTED' : 'REVISION_REQUESTED';
-    const realApprovedCents =
-      approvedAmountCentsInput ||
-      reviewDetails?.policyCalculation?.permittedAmountCents ||
-      reviewDetails?.milestone.agreedAmountCents ||
-      227500;
-    const approvalRecord: MilestoneReviewDetails['approvals'][number] = {
-      id: `appr_${Date.now()}`,
-      milestoneId: selectedMilestoneId,
-      reviewerId: currentUser?.id ?? 'reviewer_01',
-      evaluationId: reviewDetails?.latestEvaluation?.id ?? 'eval_seed_01',
-      decision: (actionEndpoint === 'approve' ? 'APPROVE' : actionEndpoint === 'reject' ? 'REJECT' : 'REQUEST_REVISIONS') as HumanReviewDecision,
-      approvedAmountCents: actionEndpoint === 'approve' ? realApprovedCents : 0,
-      justification: finalJustification,
-      isOverride: false,
-      decidedAt: nowIso,
-    };
-
-    patchLocalMilestoneState(selectedContractId, selectedMilestoneId, {
-      approval: approvalRecord,
-    });
-
-    setReviewDetails((prev) => {
-      if (!prev) return prev;
-      return {
-        ...prev,
-        milestone: {
-          ...prev.milestone,
-          status: targetStatus as any,
-        },
-        stateMachineStatus: targetStatus as any,
-        approvals: [approvalRecord, ...(prev.approvals ?? [])],
-        allowedActions: {
-          ...prev.allowedActions,
-          canApprove: false,
-          canReject: false,
-          canRequestChanges: false,
-        },
-      };
-    });
-
-    setLedgerRows((prev) =>
-      prev.map((row) =>
-        row.milestoneId === selectedMilestoneId
-          ? {
-              ...row,
-              milestoneStatus: targetStatus as any,
-              stateMachineStatus: targetStatus as any,
-              approvalId: approvalRecord.id,
-              reviewerId: approvalRecord.reviewerId,
-              reviewerDecision: approvalRecord.decision,
-              approvedAmountCents: approvalRecord.approvedAmountCents,
-              decidedAt: approvalRecord.decidedAt,
-              paymentEligible: actionEndpoint === 'approve',
-            }
-          : row
-      )
-    );
-
-    setStatusBanner({
-      type: 'success',
-      message: `Fiduciary decision [${actionEndpoint.toUpperCase()}] successfully recorded and committed to hash-chained audit ledger (Approved: ₹${(realApprovedCents / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} INR).`,
-    });
-    setLoading(false);
   };
 
   /**
-   * Immediate Pre-Work Escrow Freeze:
-   * Triggered by the Client immediately after assigning a developer (in Marketplace Step 3 or Reviews Stage 1),
-   * establishing Order Created + Hold Authorized (payment_capture: 0) BEFORE developer code submission.
+   * Genuine Razorpay Test Mode Manual-Capture Authorization Flow:
+   * 1. POST /api/v1/milestones/:id/razorpay/order (server creates order with payment_capture: 0)
+   * 2. Opens Razorpay Checkout.js popup so Client completes Test Mode authorization
+   * 3. POST /api/v1/milestones/:id/razorpay/verify (server verifies HMAC-SHA256 + Razorpay API GET /v1/payments/{id})
+   * Never fabricates AUTHORIZED status on error or dismissal.
    */
   const handleFreezeEscrowHold = async (
     targetContractId?: string,
-    targetMilestoneId?: string,
-    overrideAmountCents?: number,
-    options?: { holdUtr?: string; simulated?: boolean }
+    targetMilestoneId?: string
   ): Promise<PayPalTransactionRecord | null> => {
     if (!token) return null;
     const cId = targetContractId || selectedContractId;
     const msId = targetMilestoneId || selectedMilestoneId;
     if (!cId || !msId) return null;
 
-    if (options?.holdUtr !== undefined) {
-      const utrErr = validateUtrNumber(options.holdUtr);
-      if (utrErr) {
-        setStatusBanner({ type: 'error', message: `Hold UTR verification failed: ${utrErr}` });
-        return null;
-      }
-    }
-
     setLoading(true);
-    const gatewayCfg = getEscrowGatewayConfig();
-    const targetContract =
-      contracts.find((c) => c.id === cId) ?? getLocalContracts().find((c) => c.id === cId);
-    const targetMs = targetContract?.milestones?.find((m) => m.id === msId);
-    const holdAmountCents =
-      overrideAmountCents ??
-      targetMs?.agreedAmountCents ??
-      reviewDetails?.milestone.agreedAmountCents ??
-      targetContract?.totalBudgetCents ??
-      100;
-    const nowIso = new Date().toISOString();
-    const verifiedHoldUtr = options?.holdUtr?.trim() || undefined;
-    let finalTx: PayPalTransactionRecord | null = null;
-
-    // 1. Try FastAPI Escrow Order + Authorize (payment_capture: 0)
-    if (shouldTryFastApiGateway(gatewayCfg.fastApiUrl)) {
-      try {
-        const fastApiBase = gatewayCfg.fastApiUrl.replace(/\/$/, '');
-        const orderRes = await fetch(`${fastApiBase}/api/v1/escrow/order`, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
-            milestoneId: msId,
-            contractId: cId,
-            amountSubunits: holdAmountCents,
-            currency: 'INR',
-            gatewayProvider: 'RAZORPAY_INR',
-          }),
-        });
-        const orderJson = await safeFetchJson<{ ok?: boolean; transaction?: PayPalTransactionRecord }>(orderRes);
-        const createdOrderId = orderJson.data?.transaction?.paypalOrderId;
-        if (orderJson.ok && createdOrderId) {
-          const authRes = await fetch(`${fastApiBase}/api/v1/escrow/authorize`, {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({
-              milestoneId: msId,
-              contractId: cId,
-              amountSubunits: holdAmountCents,
-              currency: 'INR',
-              gatewayProvider: 'RAZORPAY_INR',
-              paypalOrderId: createdOrderId,
-            }),
-          });
-          const authJson = await safeFetchJson<{ ok?: boolean; transaction?: PayPalTransactionRecord }>(authRes);
-          if (authJson.ok && authJson.data?.transaction) {
-            finalTx = authJson.data.transaction;
-          }
-        }
-      } catch {
-        // FastAPI server not reachable; fall back to local non-custodial hold state
-      }
-    }
-
-    if (!finalTx) {
-      const code = Date.now().toString(36).toUpperCase();
-      finalTx = {
-        id: `tx_freeze_${Date.now()}`,
-        milestoneId: msId,
-        approvalId: 'pre_work_escrow_hold',
-        paypalOrderId: `ORD-VERIDEX-INR-${code}`,
-        paypalAuthorizationId: verifiedHoldUtr
-          ? `UTR-HOLD-${verifiedHoldUtr}`
-          : `AUTH-HOLD-INR-${code}`,
-        paypalCaptureId: null,
-        idempotencyKey: `idem_freeze_${Date.now()}`,
-        status: 'AUTHORIZED' as any,
-        executionMode: 'PAYPAL_SANDBOX',
-        nonEscrowDisclosure: `${VERIDEX_ESCROW_VAULT_NAME} (${VERIDEX_ESCROW_VAULT_UPI}) UPI Escrow Hold verified before Stage 1 delivery.`,
-        authExpiresAt: new Date(Date.now() + 29 * 24 * 3600 * 1000).toISOString(),
-        authorizedAmountCents: holdAmountCents,
-        capturedAmountCents: 0,
-        currency: 'INR' as any,
-        rawPaypalResponse: {
-          payment_capture: 0,
-          flow: 'VERIDEX_VAULT_UPI_HOLD',
-          escrowVaultUpi: VERIDEX_ESCROW_VAULT_UPI,
-          escrowVaultName: VERIDEX_ESCROW_VAULT_NAME,
-          holdUtr: verifiedHoldUtr ?? null,
-          simulated: Boolean(options?.simulated),
-        },
-        updatedAt: nowIso,
-      };
-    } else if (verifiedHoldUtr) {
-      finalTx = {
-        ...finalTx,
-        paypalAuthorizationId: finalTx.paypalAuthorizationId || `UTR-HOLD-${verifiedHoldUtr}`,
-        rawPaypalResponse: {
-          ...(typeof finalTx.rawPaypalResponse === 'object' && finalTx.rawPaypalResponse
-            ? (finalTx.rawPaypalResponse as Record<string, unknown>)
-            : {}),
-          escrowVaultUpi: VERIDEX_ESCROW_VAULT_UPI,
-          escrowVaultName: VERIDEX_ESCROW_VAULT_NAME,
-          holdUtr: verifiedHoldUtr,
-          simulated: Boolean(options?.simulated),
-        },
-      };
-    }
-
-    patchLocalMilestoneState(cId, msId, {
-      paypalTx: finalTx,
-      escrowVaultUpi: VERIDEX_ESCROW_VAULT_UPI,
-      ...(verifiedHoldUtr ? { holdUtr: verifiedHoldUtr } : {}),
-    });
-
-    if (msId === selectedMilestoneId) {
-      setPaypalTransactions((prev) => [finalTx!, ...prev.filter((t) => t.id !== finalTx!.id)]);
-      setReviewDetails((prev) =>
-        prev
-          ? {
-              ...prev,
-              milestone: {
-                ...prev.milestone,
-                paymentStatus: 'AUTHORIZED' as any,
-              },
-            }
-          : prev
-      );
-    }
-
-    setLedgerRows((prev) =>
-      prev.map((row) =>
-        row.milestoneId === msId
-          ? {
-              ...row,
-              paymentStatus: 'AUTHORIZED' as any,
-              paymentExecutionMode: 'PAYPAL_SANDBOX',
-            }
-          : row
-      )
-    );
-
-    setStatusBanner({
-      type: 'success',
-      message: `✓ ESCROW FROZEN (HELD IN VERIDEX VAULT): ₹${(holdAmountCents / 100).toLocaleString('en-IN', {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      })} INR locked in ${VERIDEX_ESCROW_VAULT_UPI}${
-        verifiedHoldUtr ? ` · Hold UTR: ${verifiedHoldUtr}` : ''
-      }. Developer can now safely submit code.`,
-    });
-    setLoading(false);
-    return finalTx;
-  };
-
-  const handlePayPalAction = async (
-    step: 'order' | 'authorize' | 'capture',
-    options?: { releaseUtr?: string; destinationUpi?: string; simulated?: boolean }
-  ) => {
-    if (!token) return;
-    if (step === 'capture' && options?.releaseUtr !== undefined) {
-      const utrErr = validateUtrNumber(options.releaseUtr);
-      if (utrErr) {
-        setStatusBanner({ type: 'error', message: `Release UTR verification failed: ${utrErr}` });
-        return;
-      }
-    }
-    setLoading(true);
-    const gatewayCfg = getEscrowGatewayConfig();
-    const persistedMsState = getLocalMilestoneState(selectedContractId, selectedMilestoneId);
-    const prevTx = paypalTransactions[0] ?? persistedMsState?.paypalTx;
-    const realAgreedCents = reviewDetails?.milestone.agreedAmountCents || 100;
-    const rawApprovedCents =
-      reviewDetails?.approvals?.[0]?.approvedAmountCents ||
-      approvedAmountCentsInput ||
-      reviewDetails?.policyCalculation?.permittedAmountCents ||
-      realAgreedCents;
-    // Financial Safety Invariant #4: Capture must never exceed the frozen/authorized hold amount
-    const realApprovedCents =
-      step === 'capture' && prevTx?.authorizedAmountCents && prevTx.authorizedAmountCents > 0
-        ? Math.min(rawApprovedCents, prevTx.authorizedAmountCents)
-        : rawApprovedCents;
-
-    const activeContractForTx =
-      contracts.find((c) => c.id === selectedContractId) ??
-      getLocalContracts().find((c) => c.id === selectedContractId);
-    const bilateralForTx = resolveBilateralContractBanking({
-      contractId: selectedContractId,
-      clientId: activeContractForTx?.clientId,
-      developerId: activeContractForTx?.developerId,
-      currentUser,
-      orderId: prevTx?.paypalOrderId,
-      captureId: prevTx?.paypalCaptureId,
-    });
-    const destUpiSuffix = ` from Client UPI (${bilateralForTx.clientUpiId}) to Developer UPI (${bilateralForTx.developerUpiId} · IFSC ${bilateralForTx.developerIfsc} · ${bilateralForTx.utrNumber})`;
-
-    // 1. Try FastAPI Escrow Hold (payment_capture: 0 / AUTHORIZE) & Capture Endpoint
-    if (shouldTryFastApiGateway(gatewayCfg.fastApiUrl)) {
-      try {
-        const fastApiBase = gatewayCfg.fastApiUrl.replace(/\/$/, '');
-        const fastRes = await fetch(`${fastApiBase}/api/v1/escrow/${step}`, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
-            milestoneId: selectedMilestoneId,
-            contractId: selectedContractId,
-            amountSubunits: realApprovedCents,
-            currency: gatewayCfg.currency || 'INR',
-            gatewayProvider: gatewayCfg.gatewayProvider || 'RAZORPAY_INR',
-            paypalOrderId: prevTx?.paypalOrderId ?? undefined,
-            paypalAuthorizationId: prevTx?.paypalAuthorizationId ?? undefined,
-          }),
-        });
-        const fastJson = await safeFetchJson<{ ok?: boolean; transaction?: PayPalTransactionRecord }>(fastRes);
-        if (fastJson.ok && fastJson.data?.transaction) {
-          const tx = fastJson.data.transaction;
-          const nowIso = new Date().toISOString();
-          patchLocalMilestoneState(selectedContractId, selectedMilestoneId, {
-            paypalTx: tx,
-            ...(step === 'capture' ? { settledAtIso: nowIso } : {}),
-          });
-          if (step === 'capture') {
-            markContractSettled(
-              selectedContractId,
-              nowIso,
-              reviewDetails?.latestSubmission?.repoUrl
-            );
-          }
-          setPaypalTransactions((prev) => [tx, ...prev.filter((t) => t.id !== tx.id)]);
-          setReviewDetails((prev) =>
-            prev
-              ? {
-                  ...prev,
-                  milestone: {
-                    ...prev.milestone,
-                    paymentStatus: tx.status as any,
-                    status: step === 'capture' ? 'SETTLED' : prev.milestone.status,
-                  },
-                  stateMachineStatus: step === 'capture' ? 'SETTLED' : prev.stateMachineStatus,
-                }
-              : prev
-          );
-          setLedgerRows((prev) =>
-            prev.map((row) =>
-              row.milestoneId === selectedMilestoneId
-                ? {
-                    ...row,
-                    paymentStatus: tx.status as any,
-                    paymentExecutionMode: 'PAYPAL_SANDBOX',
-                    milestoneStatus: step === 'capture' ? 'SETTLED' : row.milestoneStatus,
-                    stateMachineStatus: step === 'capture' ? 'SETTLED' : row.stateMachineStatus,
-                  }
-                : row
-            )
-          );
-          setStatusBanner({
-            type: 'success',
-            message:
-              step === 'capture'
-                ? `✓ Escrow CAPTURE Succeeded: ₹${(realApprovedCents / 100).toLocaleString('en-IN', {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  })} INR released${destUpiSuffix} · Source Code Unlocked · 45-Day Support Activated!`
-                : `✓ FastAPI Escrow ${step.toUpperCase()} succeeded (₹${(realApprovedCents / 100).toLocaleString('en-IN', {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  })} INR · payment_capture=0).`,
-          });
-          setLoading(false);
-          return;
-        }
-      } catch {
-        // FastAPI server not reachable; try Node backend or graceful simulation fallback
-      }
-    }
-
-    // 2. Try Node/Express Backend Endpoint
-    if (!isOfflineDemoToken(token)) try {
-      const res = await fetch(`/api/v1/milestones/${selectedMilestoneId}/paypal/${step}`, {
+    try {
+      const orderRes = await fetch(apiUrl(`/api/v1/milestones/${msId}/razorpay/order`), {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
@@ -2363,192 +2083,241 @@ function AppContent() {
         },
         body: JSON.stringify({}),
       });
-      const result = await safeFetchJson<{ transaction: PayPalTransactionRecord; approveUrl?: string }>(res);
-      if (result.ok && result.data) {
-        if (step === 'capture') {
-          markContractSettled(
-            selectedContractId,
-            new Date().toISOString(),
-            reviewDetails?.latestSubmission?.repoUrl
-          );
+      const orderResult = await safeFetchJson<{
+        transaction: PayPalTransactionRecord;
+        checkout: RazorpayCheckoutConfig;
+      }>(orderRes);
+
+      if (!orderResult.ok || !orderResult.data?.checkout) {
+        setStatusBanner({
+          type: 'error',
+          message:
+            orderResult.error ||
+            `Failed to create Razorpay Test Mode order (HTTP ${orderRes.status}). Verify RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET on backend.`,
+        });
+        setLoading(false);
+        return null;
+      }
+
+      const checkoutResp = await openRazorpayCheckout({
+        ...orderResult.data.checkout,
+        prefill: {
+          name: currentUser?.name,
+          email: currentUser?.email,
+        },
+      });
+
+      const verifyRes = await fetch(apiUrl(`/api/v1/milestones/${msId}/razorpay/verify`), {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(checkoutResp),
+      });
+      const verifyResult = await safeFetchJson<{ transaction: PayPalTransactionRecord }>(verifyRes);
+
+      if (!verifyResult.ok || !verifyResult.data?.transaction) {
+        setStatusBanner({
+          type: 'error',
+          message:
+            verifyResult.error ||
+            `Razorpay payment signature/provider verification failed (HTTP ${verifyRes.status}).`,
+        });
+        setLoading(false);
+        return null;
+      }
+
+      const verifiedTx = verifyResult.data.transaction;
+      setStatusBanner({
+        type: 'success',
+        message: `Razorpay Test Mode payment verified (${verifiedTx.providerPaymentId ?? verifiedTx.id}, status=${verifiedTx.status}, ${formatCurrencySubunits(verifiedTx.authorizedAmountCents, verifiedTx.currency)} ${verifiedTx.currency}). Manual-capture hold active; human approval is required before capture.`,
+      });
+      await refreshAllData(token, msId, cId);
+      setLoading(false);
+      return verifiedTx;
+    } catch (err) {
+      setStatusBanner({
+        type: 'error',
+        message:
+          err instanceof Error
+            ? `Razorpay Test Mode authorization stopped: ${err.message}`
+            : 'Razorpay Test Mode authorization failed.',
+      });
+      setLoading(false);
+      return null;
+    }
+  };
+
+  /**
+   * Genuine Razorpay Test Mode Payment Actions:
+   * - 'order' / 'authorize' -> launches server-backed Razorpay Checkout.js + cryptographic verify
+   * - 'capture' -> calls human-approval-gated POST /api/v1/milestones/:id/razorpay/capture
+   * Never simulates or fabricates CAPTURED/SETTLED statuses when backend rejects.
+   */
+  const handlePayPalAction = async (
+    step: 'order' | 'authorize' | 'capture'
+  ) => {
+    if (!token) return;
+    if (step === 'order' || step === 'authorize') {
+      await handleFreezeEscrowHold(selectedContractId, selectedMilestoneId);
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await fetch(
+        apiUrl(`/api/v1/milestones/${selectedMilestoneId}/razorpay/capture`),
+        {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({}),
         }
+      );
+      const result = await safeFetchJson<{ transaction: PayPalTransactionRecord }>(res);
+      if (result.ok && result.data?.transaction) {
+        const tx = result.data.transaction;
         setStatusBanner({
           type: 'success',
-          message: `Escrow ${step.toUpperCase()} transaction succeeded: status=${result.data.transaction.status} (${result.data.transaction.executionMode})${step === 'capture' ? destUpiSuffix : ''}. Non-custodial bank hold enforced.`,
+          message: `Razorpay Test Mode CAPTURE verified (${tx.providerCaptureId ?? tx.providerPaymentId ?? tx.id}): ${formatCurrencySubunits(tx.capturedAmountCents, tx.currency)} ${tx.currency} captured after Human Approval and logged in SQLite audit chain.`,
         });
         await refreshAllData(token, selectedMilestoneId, selectedContractId);
         setLoading(false);
         return;
       }
-    } catch {
-      // Backend unavailable (e.g. static preview on Embarko)
+      setStatusBanner({
+        type: 'error',
+        message:
+          result.error ||
+          `Razorpay capture rejected by backend (HTTP ${res.status}). No fake capture was recorded.`,
+      });
+    } catch (err) {
+      setStatusBanner({
+        type: 'error',
+        message:
+          err instanceof Error
+            ? `Unable to execute Razorpay capture: ${err.message}`
+            : 'Unable to execute Razorpay capture.',
+      });
+    } finally {
+      setLoading(false);
     }
-
-    // 3. Graceful Fallback Simulation (when backend keys / server aren't configured yet)
-    const nowIso = new Date().toISOString();
-    const nextStatus = step === 'order' ? 'ORDER_CREATED' : step === 'authorize' ? 'AUTHORIZED' : 'CAPTURED';
-    const activeCurrency = gatewayCfg.currency || reviewDetails?.contract.currency || 'INR';
-    const resolvedDestUpi =
-      options?.destinationUpi ||
-      bilateralForTx.developerUpiId ||
-      VERIDEX_DEFAULT_COUNTERPARTY_UPI;
-    const verifiedReleaseUtr =
-      step === 'capture'
-        ? options?.releaseUtr?.trim() || generateSimulatedUtr('5')
-        : undefined;
-
-    const newTx: PayPalTransactionRecord = {
-      id: `tx_${step}_${Date.now()}`,
-      milestoneId: selectedMilestoneId,
-      approvalId: reviewDetails?.approvals?.[0]?.id ?? 'appr_01',
-      paypalOrderId: prevTx?.paypalOrderId ?? `ORD-VERIDEX-${activeCurrency}-${Date.now().toString(36).toUpperCase()}`,
-      paypalAuthorizationId:
-        step !== 'order'
-          ? prevTx?.paypalAuthorizationId ?? `AUTH-HOLD-${activeCurrency}-${Date.now().toString(36).toUpperCase()}`
-          : null,
-      paypalCaptureId:
-        step === 'capture'
-          ? verifiedReleaseUtr
-            ? `UTR-REL-${verifiedReleaseUtr}`
-            : `CAP-SETTLED-${activeCurrency}-${Date.now().toString(36).toUpperCase()}`
-          : null,
-      idempotencyKey: `idem_${Date.now()}`,
-      status: nextStatus as any,
-      executionMode: 'PAYPAL_SANDBOX',
-      nonEscrowDisclosure: `${VERIDEX_ESCROW_VAULT_NAME} (${VERIDEX_ESCROW_VAULT_UPI}) UPI Escrow settlement.`,
-      authExpiresAt: new Date(Date.now() + 29 * 24 * 3600 * 1000).toISOString(),
-      authorizedAmountCents: prevTx?.authorizedAmountCents || realAgreedCents,
-      capturedAmountCents: step === 'capture' ? realApprovedCents : 0,
-      currency: activeCurrency as 'USD',
-      rawPaypalResponse: {
-        payment_capture: step === 'capture' ? 1 : 0,
-        escrowVaultUpi: VERIDEX_ESCROW_VAULT_UPI,
-        holdUtr: persistedMsState?.holdUtr ?? null,
-        releaseUtr: verifiedReleaseUtr ?? null,
-        destinationDeveloperUpi: resolvedDestUpi,
-        simulated: Boolean(options?.simulated),
-      },
-      updatedAt: nowIso,
-    };
-
-    patchLocalMilestoneState(selectedContractId, selectedMilestoneId, {
-      paypalTx: newTx,
-      escrowVaultUpi: VERIDEX_ESCROW_VAULT_UPI,
-      ...(resolvedDestUpi ? { destinationDeveloperUpi: resolvedDestUpi } : {}),
-      ...(step === 'capture' && verifiedReleaseUtr ? { releaseUtr: verifiedReleaseUtr } : {}),
-      ...(step === 'capture' ? { settledAtIso: nowIso } : {}),
-    });
-    if (step === 'capture') {
-      markContractSettled(
-        selectedContractId,
-        nowIso,
-        reviewDetails?.latestSubmission?.repoUrl
-      );
-    }
-
-    setPaypalTransactions((prev) => [newTx, ...prev.filter((t) => t.id !== newTx.id)]);
-
-    setReviewDetails((prev) => {
-      if (!prev) return prev;
-      return {
-        ...prev,
-        milestone: {
-          ...prev.milestone,
-          paymentStatus: nextStatus as any,
-          status: step === 'capture' ? 'SETTLED' : prev.milestone.status,
-        },
-        stateMachineStatus: step === 'capture' ? 'SETTLED' : prev.stateMachineStatus,
-      };
-    });
-
-    setLedgerRows((prev) =>
-      prev.map((row) =>
-        row.milestoneId === selectedMilestoneId
-          ? {
-              ...row,
-              paymentStatus: nextStatus as any,
-              paymentExecutionMode: 'PAYPAL_SANDBOX',
-              milestoneStatus: step === 'capture' ? 'SETTLED' : row.milestoneStatus,
-              stateMachineStatus: step === 'capture' ? 'SETTLED' : row.stateMachineStatus,
-            }
-          : row
-      )
-    );
-
-    setStatusBanner({
-      type: 'success',
-      message:
-        step === 'capture'
-          ? `✓ SETTLED: ₹${(realApprovedCents / 100).toLocaleString('en-IN', {
-              minimumFractionDigits: 2,
-              maximumFractionDigits: 2,
-            })} INR released from ${VERIDEX_ESCROW_VAULT_UPI}${
-              resolvedDestUpi ? ` to ${resolvedDestUpi}` : destUpiSuffix
-            }${verifiedReleaseUtr ? ` (Release UTR: ${verifiedReleaseUtr})` : ''} · Source Code Unlocked · 45-Day Support Activated!`
-          : `✓ Escrow ${step.toUpperCase()} Hold Succeeded (₹${(realApprovedCents / 100).toLocaleString('en-IN', {
-              minimumFractionDigits: 2,
-              maximumFractionDigits: 2,
-            })} INR frozen in ${VERIDEX_ESCROW_VAULT_UPI}).`,
-    });
-    setLoading(false);
   };
 
   /**
-   * Human Fiduciary Approve + Client-Controlled Release from Fixed Veridex Escrow Vault to Developer UPI.
-   * Only callable by the Client after Stage 2 Deep Code AI Verification passes.
+   * Records Human Approval in SQLite first; only attempts Razorpay capture if approval persists.
    */
-  const handleApproveAndReleaseToUpi = async (
-    customJustification?: string,
-    releaseOptions?: { releaseUtr?: string; destinationUpi?: string; simulated?: boolean }
-  ) => {
+  const handleApproveAndReleaseToUpi = async (customJustification?: string) => {
     if (!token) return;
     const finalNote =
       customJustification?.trim() ||
       justification.trim() ||
-      'AI deep source code verification passed; Client approves milestone and releases frozen escrow hold to Developer UPI.';
+      'Evidence verified; Client approves milestone for Razorpay Test Mode capture.';
     if (customJustification && customJustification.trim()) {
       setJustification(customJustification.trim());
     }
-    await handleReviewAction('approve', finalNote);
-    await handlePayPalAction('capture', releaseOptions);
+    setLoading(true);
+    try {
+      const approvedCents =
+        approvedAmountCentsInput ||
+        reviewDetails?.policyCalculation?.permittedAmountCents ||
+        reviewDetails?.milestone.agreedAmountCents ||
+        0;
+      const approveRes = await fetch(
+        apiUrl(`/api/v1/milestones/${selectedMilestoneId}/review/approve`),
+        {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            justification: finalNote,
+            approvedAmountCents: approvedCents,
+          }),
+        }
+      );
+      const approveJson = await safeFetchJson<any>(approveRes);
+      if (!approveJson.ok) {
+        setStatusBanner({
+          type: 'error',
+          message:
+            approveJson.error ||
+            `Human approval rejected by backend (HTTP ${approveRes.status}). Payment capture was not executed.`,
+        });
+        setLoading(false);
+        return;
+      }
+      await refreshAllData(token, selectedMilestoneId, selectedContractId);
+    } catch (err) {
+      setStatusBanner({
+        type: 'error',
+        message:
+          err instanceof Error
+            ? `Unable to record human approval: ${err.message}`
+            : 'Unable to record human approval.',
+      });
+      setLoading(false);
+      return;
+    }
+    await handlePayPalAction('capture');
   };
 
   const handlePayPalReconcile = async () => {
     if (!token) return;
     setLoading(true);
+    const latestTx = paypalTransactions[0];
+    const endpoint =
+      latestTx?.provider === 'PAYPAL'
+        ? `/api/v1/milestones/${selectedMilestoneId}/paypal/reconcile`
+        : `/api/v1/milestones/${selectedMilestoneId}/razorpay/reconcile`;
     try {
-      const res = await fetch(`/api/v1/milestones/${selectedMilestoneId}/paypal/reconcile`, {
+      const res = await fetch(apiUrl(endpoint), {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
       });
-      const result = await safeFetchJson<{ status: string; matched: boolean; discrepancies?: any[]; transaction?: PayPalTransactionRecord; message?: string }>(res);
+      const result = await safeFetchJson<{
+        providerStatus?: string;
+        inSync?: boolean;
+        status?: string;
+        matched?: boolean;
+        discrepancies?: any[];
+      }>(res);
       if (result.ok && result.data) {
-        setStatusBanner({
-          type: 'info',
-          message: `Reconciliation result: status=${result.data.status}, matched=${result.data.matched}, discrepancyCount=${result.data.discrepancies?.length ?? 0}`,
-        });
+        const msg =
+          result.data.providerStatus !== undefined
+            ? `Razorpay Reconciliation: providerStatus=${result.data.providerStatus}, inSync=${result.data.inSync}.`
+            : `Reconciliation result: status=${result.data.status}, matched=${result.data.matched}, discrepancyCount=${result.data.discrepancies?.length ?? 0}.`;
+        setStatusBanner({ type: 'info', message: msg });
         await refreshAllData(token, selectedMilestoneId, selectedContractId);
         setLoading(false);
         return;
       }
-    } catch {
-      // Static-host fallback
+      setStatusBanner({
+        type: 'error',
+        message: result.error || `Payment reconciliation failed (HTTP ${res.status}).`,
+      });
+    } catch (err) {
+      setStatusBanner({
+        type: 'error',
+        message:
+          err instanceof Error
+            ? `Unable to reconcile payment with provider: ${err.message}`
+            : 'Unable to reconcile payment with provider.',
+      });
+    } finally {
+      setLoading(false);
     }
-    const tx = paypalTransactions[0];
-    setStatusBanner({
-      type: 'info',
-      message: tx
-        ? `✓ PayPal Sandbox Reconciliation Complete: Order ${tx.paypalOrderId} (${tx.status}) matched with 0 discrepancies.`
-        : 'ℹ️ PayPal Sandbox Reconciliation: No active PayPal Order created for this milestone yet.',
-    });
-    setLoading(false);
   };
 
   const handleResetDemoContract = async () => {
     if (!token) return;
     setLoading(true);
     try {
-      const res = await fetch(`/api/v1/contracts/${selectedContractId}/reset-demo`, {
+      const res = await fetch(apiUrl(`/api/v1/contracts/${selectedContractId}/reset-demo`), {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -2726,6 +2495,7 @@ function AppContent() {
         );
 
       case '/reviews':
+      case '/jury-sandbox':
         return (
           <ReviewsPage
             currentUser={currentUser}
@@ -2854,6 +2624,7 @@ function AppContent() {
           return (
             <DeveloperWelcomeHome
               currentUser={currentUser}
+              token={token}
               contracts={scopedContracts}
               selectedContractId={selectedContractId}
               onSelectContract={(cId) => {
@@ -2863,6 +2634,7 @@ function AppContent() {
                 setSelectedMilestoneId(firstMs);
                 void refreshAllData(token, firstMs, cId);
               }}
+              onContractAccepted={() => refreshAllData(token, selectedMilestoneId, selectedContractId)}
               onOpenLiveChat={() => setShowLiveChat(true)}
             />
           );

@@ -14,31 +14,31 @@ import {
   validateUtrNumber,
 } from '../../utils/escrowVault.ts';
 
-test('Fixed Platform Escrow Vault constants are immutable and exact', () => {
-  assert.equal(VERIDEX_ESCROW_VAULT_UPI, 'yusuff.a968-1@okhdfcbank');
-  assert.equal(VERIDEX_ESCROW_VAULT_NAME, 'Veridex Escrow Vault');
+test('Fixed Platform Sandbox Vault constants are neutral and valid', () => {
+  assert.equal(VERIDEX_ESCROW_VAULT_UPI, 'veridex.sandbox@razorpay');
+  assert.equal(VERIDEX_ESCROW_VAULT_NAME, 'Veridex Test Mode Payment Hold');
   assert.equal(isValidUpiVpa(VERIDEX_ESCROW_VAULT_UPI), true);
 });
 
-test('Step 1 Hold UPI URI targets Fixed Veridex Escrow Vault with exact NPCI 2-decimal parameters', () => {
+test('Step 1 Hold UPI URI targets Sandbox Vault with exact NPCI 2-decimal parameters', () => {
   const uri1 = buildVaultHoldUpiUri(1);
   assert.equal(
     uri1,
-    'upi://pay?pa=yusuff.a968-1@okhdfcbank&pn=Veridex%20Escrow%20Vault&am=1.00&cu=INR&tn=VeridexEscrowHold'
+    'upi://pay?pa=veridex.sandbox@razorpay&pn=Veridex%20Test%20Mode%20Payment%20Hold&am=1.00&cu=INR&tn=VeridexEscrowHold'
   );
 
   const uriFractional = buildVaultHoldUpiUri(5200.5);
   assert.equal(
     uriFractional,
-    'upi://pay?pa=yusuff.a968-1@okhdfcbank&pn=Veridex%20Escrow%20Vault&am=5200.50&cu=INR&tn=VeridexEscrowHold'
+    'upi://pay?pa=veridex.sandbox@razorpay&pn=Veridex%20Test%20Mode%20Payment%20Hold&am=5200.50&cu=INR&tn=VeridexEscrowHold'
   );
 });
 
 test('Step 3 Release UPI URI targets dynamic Developer registered UPI ID', () => {
-  const releaseUri = buildDeveloperReleaseUpiUri('yusuff.a968-1@okhdfcbank', 'Yusuf', 1);
+  const releaseUri = buildDeveloperReleaseUpiUri('dev.demo@razorpay', 'Demo Dev', 1);
   assert.equal(
     releaseUri,
-    'upi://pay?pa=yusuff.a968-1@okhdfcbank&pn=Yusuf&am=1.00&cu=INR&tn=VeridexEscrowRelease'
+    'upi://pay?pa=dev.demo@razorpay&pn=Demo%20Dev&am=1.00&cu=INR&tn=VeridexEscrowRelease'
   );
 
   const otherDevUri = buildDeveloperReleaseUpiUri('arjun@okaxis', 'Arjun Karthik', 2500);
@@ -49,7 +49,7 @@ test('Step 3 Release UPI URI targets dynamic Developer registered UPI ID', () =>
 
   // Rejects invalid/injected VPA schemes by falling back safely
   const unsafeAttempt = buildDeveloperReleaseUpiUri('javascript:alert(1)', 'Attacker', 100);
-  assert.ok(unsafeAttempt.startsWith('upi://pay?pa=yusuff.a968-1@okhdfcbank'));
+  assert.ok(unsafeAttempt.startsWith('upi://pay?pa=veridex.sandbox@razorpay'));
 });
 
 test('Strict 12-digit UTR validation rejects malformed inputs and accepts valid 12-digit numeric UTRs', () => {

@@ -5,11 +5,11 @@
  * Clients and Developers remain dynamic per contract.
  */
 
-export const VERIDEX_ESCROW_VAULT_UPI = 'yusuff.a968-1@okhdfcbank' as const;
-export const VERIDEX_DEFAULT_COUNTERPARTY_UPI = 'aabithaansari2007@okhdfcbank' as const;
-export const VERIDEX_ESCROW_VAULT_NAME = 'Veridex Escrow Vault' as const;
-export const VERIDEX_ESCROW_VAULT_BANK = '50200084912044' as const;
-export const VERIDEX_ESCROW_VAULT_IFSC = 'HDFC0000240' as const;
+export const VERIDEX_ESCROW_VAULT_UPI = 'veridex.sandbox@razorpay' as const;
+export const VERIDEX_DEFAULT_COUNTERPARTY_UPI = 'developer.sandbox@razorpay' as const;
+export const VERIDEX_ESCROW_VAULT_NAME = 'Veridex Test Mode Payment Hold' as const;
+export const VERIDEX_ESCROW_VAULT_BANK = '00000000000000' as const;
+export const VERIDEX_ESCROW_VAULT_IFSC = 'TEST0000001' as const;
 
 export const UTR_REGEX = /^\d{12}$/;
 export const UPI_ID_REGEX = /^[a-zA-Z0-9._-]{2,64}@[a-zA-Z0-9.-]{2,32}$/;
