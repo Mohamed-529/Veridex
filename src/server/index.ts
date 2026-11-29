@@ -183,6 +183,23 @@ function createMountedHttpApp(
     const parsedUrl = new URL(originalUrl, 'http://localhost');
     const pathname = parsedUrl.pathname;
 
+    if (pathname === '/brag.mp4' || pathname === '/api/v1/download-demo-video') {
+      const videoPath = path.resolve(process.cwd(), 'brag-output-2026-11-29-061417/brag.mp4');
+      const fallbackVideoPath = path.resolve(process.cwd(), 'public/brag.mp4');
+      const targetPath = fs.existsSync(videoPath) ? videoPath : fallbackVideoPath;
+      if (fs.existsSync(targetPath)) {
+        const stat = fs.statSync(targetPath);
+        rawRes.writeHead(200, {
+          'content-type': 'video/mp4',
+          'content-length': stat.size,
+          'content-disposition': 'attachment; filename="veridex-cinematic-demo.mp4"',
+          'accept-ranges': 'bytes',
+        });
+        fs.createReadStream(targetPath).pipe(rawRes);
+        return;
+      }
+    }
+
     // Standard HTTP Security Headers & Explicit CORS Allowlist (never wildcard on authenticated APIs)
     const responseHeaders: Record<string, string> = {
       'x-content-type-options': 'nosniff',

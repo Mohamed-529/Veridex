@@ -1,50 +1,523 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { motion } from 'motion/react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion, useScroll, useTransform, type MotionValue } from 'motion/react';
+import {
+  ArrowRight,
+  CheckCircle2,
+  Cpu,
+  GitCommit,
+  GitPullRequest,
+  Lock,
+  ShieldCheck,
+  Sliders,
+  Terminal,
+} from 'lucide-react';
 import { VeridexShowcasePlayer } from './VeridexShowcasePlayer.tsx';
 import { SiteFooter } from '../layout/SiteFooter.tsx';
 import { VeridexLogo } from '../brand/VeridexLogo.tsx';
-import { ArchitecturalHeroBackground } from './ArchitecturalHeroBackground.tsx';
-import { InteractiveEscrowPipeline3D } from './InteractiveEscrowPipeline3D.tsx';
 import { ZeroLoginProofSandbox } from './ZeroLoginProofSandbox.tsx';
-
-const HERO_TAGLINE =
-  'Tri-Agent PR & Commit SHA Audit • Non-Custodial ₹ Escrow • Instant Payouts';
-const HERO_TAGLINE_WORDS = (() => {
-  const words = HERO_TAGLINE.split(' ');
-  let offset = 0;
-  return words.map((word) => {
-    const startIdx = offset;
-    offset += word.length + 1;
-    return { word, startIdx, chars: Array.from(word) };
-  });
-})();
-const HERO_TAGLINE_LEN = Array.from(HERO_TAGLINE).length;
 
 interface PublicLandingPageProps {
   onOpenAuth: (mode: 'SIGN_IN' | 'CREATE_ACCOUNT', prefillEmail?: string) => void;
   onLaunchSandbox?: (personaId: 'client_01' | 'dev_01', targetRoute?: string) => void;
 }
 
+/* ============================================================================
+   1. HERO CURSOR-REACTIVE PARTICLE FIELD (140+ Multi-Colored Micro-Dots/Confetti)
+   ============================================================================ */
+interface Particle {
+  baseX: number;
+  baseY: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
+  color: string;
+  alpha: number;
+  phase: number;
+  freq: number;
+  shape: 'dot' | 'confetti' | 'ring';
+  angle: number;
+  spinSpeed: number;
+}
+
+const PARTICLE_PALETTE = [
+  '#10B981', // Emerald
+  '#2563EB', // Electric Blue
+  '#6366F1', // Indigo
+  '#F59E0B', // Amber Gold
+  '#EC4899', // Vivid Pink
+  '#14B8A6', // Teal
+  '#8B5CF6', // Violet
+  '#EF4444', // Coral Red
+  '#0EA5E9', // Sky Cyan
+];
+
+function HeroCursorParticleCanvas() {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    let width = 0;
+    let height = 0;
+    let dpr = 1;
+    let rafId: number | null = null;
+    const mouse = {
+      x: -9999,
+      y: -9999,
+      prevX: -9999,
+      prevY: -9999,
+      mvX: 0,
+      mvY: 0,
+      active: false,
+      lastMoveTs: 0,
+    };
+    let particles: Particle[] = [];
+
+    const initParticles = () => {
+      const parent = canvas.parentElement;
+      const rect = parent ? parent.getBoundingClientRect() : canvas.getBoundingClientRect();
+      width = Math.max(360, rect.width || window.innerWidth);
+      height = Math.max(460, rect.height || 620);
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const count = width < 640 ? 96 : 156;
+      particles = Array.from({ length: count }, (_, i) => {
+        // Golden-ratio quasi-random distribution across the full hero stage
+        const u = ((i * 0.61803398875) % 1);
+        const v = (((i + 0.5) / count) + ((i * 0.381966) % 0.14)) % 1;
+        const bx = u * width;
+        const by = v * height;
+        const shapeType: Particle['shape'] =
+          i % 3 === 0 ? 'confetti' : i % 7 === 0 ? 'ring' : 'dot';
+        return {
+          baseX: bx,
+          baseY: by,
+          x: bx,
+          y: by,
+          vx: (Math.sin(i) * 0.6),
+          vy: (Math.cos(i) * 0.6),
+          radius: i % 4 === 0 ? 4.2 : i % 2 === 0 ? 3.2 : 2.4,
+          color: PARTICLE_PALETTE[i % PARTICLE_PALETTE.length],
+          alpha: 0.62 + (i % 4) * 0.1,
+          phase: (i * 0.77) % (Math.PI * 2),
+          freq: 0.0014 + (i % 5) * 0.00035,
+          shape: shapeType,
+          angle: (i * 37 * Math.PI) / 180,
+          spinSpeed: (i % 2 === 0 ? 1 : -1) * (0.0012 + (i % 3) * 0.0006),
+        };
+      });
+    };
+
+    initParticles();
+
+    const drawFrame = (time: number) => {
+      ctx.clearRect(0, 0, width, height);
+
+      // Decay cursor impulse velocity smoothly
+      mouse.mvX *= 0.9;
+      mouse.mvY *= 0.9;
+
+      // Subtle glowing cursor aura when pointer is inside hero
+      if (mouse.active && time - mouse.lastMoveTs < 2500) {
+        const grad = ctx.createRadialGradient(
+          mouse.x,
+          mouse.y,
+          4,
+          mouse.x,
+          mouse.y,
+          170
+        );
+        grad.addColorStop(0, 'rgba(16, 185, 129, 0.09)');
+        grad.addColorStop(0.5, 'rgba(59, 130, 246, 0.05)');
+        grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(mouse.x, mouse.y, 170, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+
+        // Continuous organic orbital wave motion even before cursor moves
+        const orbitX = Math.cos(time * p.freq + p.phase) * 24 + Math.sin(time * 0.0007 + i) * 10;
+        const orbitY = Math.sin(time * p.freq * 1.15 + p.phase) * 22 + Math.cos(time * 0.0008 + i) * 10;
+        const targetX = p.baseX + orbitX;
+        const targetY = p.baseY + orbitY;
+
+        // Spring restoring force back to orbital trajectory
+        p.vx += (targetX - p.x) * 0.042;
+        p.vy += (targetY - p.y) * 0.042;
+
+        // Active cursor repulsion + swirl vortex + wake impulse
+        if (mouse.active) {
+          const dx = p.x - mouse.x;
+          const dy = p.y - mouse.y;
+          const distSq = dx * dx + dy * dy;
+          const influenceRadius = 215;
+
+          if (distSq < influenceRadius * influenceRadius && distSq > 0.5) {
+            const dist = Math.sqrt(distSq);
+            const falloff = Math.pow(1 - dist / influenceRadius, 1.35);
+            const nx = dx / dist;
+            const ny = dy / dist;
+
+            // Outward repulsion + tangential swirl + cursor velocity wake
+            const repelStrength = 3.8 * falloff;
+            const swirlStrength = 2.1 * falloff;
+            p.vx += (nx * repelStrength - ny * swirlStrength) + mouse.mvX * 0.14 * falloff;
+            p.vy += (ny * repelStrength + nx * swirlStrength) + mouse.mvY * 0.14 * falloff;
+          }
+        }
+
+        p.vx *= 0.85;
+        p.vy *= 0.85;
+        p.x += p.vx;
+        p.y += p.vy;
+        p.angle += p.spinSpeed * 16;
+
+        ctx.save();
+        ctx.globalAlpha = p.alpha;
+        ctx.fillStyle = p.color;
+        ctx.strokeStyle = p.color;
+
+        if (p.shape === 'confetti') {
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.angle);
+          const w = p.radius * 3.1;
+          const h = p.radius * 1.25;
+          ctx.beginPath();
+          ctx.roundRect(-w / 2, -h / 2, w, h, h / 2);
+          ctx.fill();
+        } else if (p.shape === 'ring') {
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.radius * 1.15, 0, Math.PI * 2);
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.restore();
+      }
+
+      rafId = window.requestAnimationFrame(drawFrame);
+    };
+
+    const updatePointer = (clientX: number, clientY: number) => {
+      const rect = canvas.getBoundingClientRect();
+      const inside =
+        clientY >= rect.top - 80 &&
+        clientY <= rect.bottom + 80 &&
+        clientX >= rect.left - 40 &&
+        clientX <= rect.right + 40;
+
+      if (inside) {
+        const nextX = clientX - rect.left;
+        const nextY = clientY - rect.top;
+        if (mouse.active && mouse.prevX > -9000) {
+          mouse.mvX = Math.max(-28, Math.min(28, nextX - mouse.prevX));
+          mouse.mvY = Math.max(-28, Math.min(28, nextY - mouse.prevY));
+        }
+        mouse.prevX = nextX;
+        mouse.prevY = nextY;
+        mouse.x = nextX;
+        mouse.y = nextY;
+        mouse.active = true;
+        mouse.lastMoveTs = performance.now();
+      } else {
+        mouse.active = false;
+      }
+    };
+
+    const handleMouseMove = (e: MouseEvent) => {
+      updatePointer(e.clientX, e.clientY);
+    };
+
+    const handlePointerMove = (e: PointerEvent) => {
+      updatePointer(e.clientX, e.clientY);
+    };
+
+    const handleTouchMove = (e: TouchEvent) => {
+      if (e.touches.length > 0) {
+        updatePointer(e.touches[0].clientX, e.touches[0].clientY);
+      }
+    };
+
+    const handleMouseLeave = () => {
+      mouse.active = false;
+    };
+
+    const handleResize = () => {
+      initParticles();
+    };
+
+    window.addEventListener('mousemove', handleMouseMove, { passive: true });
+    window.addEventListener('pointermove', handlePointerMove, { passive: true });
+    window.addEventListener('touchmove', handleTouchMove, { passive: true });
+    window.addEventListener('mouseleave', handleMouseLeave, { passive: true });
+    window.addEventListener('resize', handleResize, { passive: true });
+
+    rafId = window.requestAnimationFrame(drawFrame);
+
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('touchmove', handleTouchMove);
+      window.removeEventListener('mouseleave', handleMouseLeave);
+      window.removeEventListener('resize', handleResize);
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+    };
+  }, []);
+
+  return (
+    <div
+      className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
+      aria-hidden="true"
+    >
+      <canvas
+        ref={canvasRef}
+        data-testid="hero-cursor-particle-canvas"
+        className="pointer-events-none w-full h-full block"
+      />
+    </div>
+  );
+}
+
+/* ============================================================================
+   2. SCROLL-DRIVEN LETTER-BY-LETTER KINETIC CHARACTER HELPER
+   ============================================================================ */
+function ScrollRevealedCharacter({
+  char,
+  progress,
+  range,
+}: {
+  char: string;
+  progress: MotionValue<number>;
+  range: [number, number];
+}) {
+  const opacity = useTransform(progress, range, [0.15, 1]);
+  return <motion.span style={{ opacity }}>{char}</motion.span>;
+}
+
+function ScrollKineticTextBlock({
+  text,
+  progress,
+  className,
+  startOffset = 0,
+  endOffset = 1,
+}: {
+  text: string;
+  progress: MotionValue<number>;
+  className?: string;
+  startOffset?: number;
+  endOffset?: number;
+}) {
+  const words = useMemo(() => {
+    const rawWords = text.split(' ');
+    const totalChars = Math.max(1, text.length);
+    let cursor = 0;
+    return rawWords.map((word) => {
+      const chars = Array.from(word).map((ch) => {
+        const ratioStart = cursor / totalChars;
+        cursor += 1;
+        const ratioEnd = Math.min(1, (cursor + 2) / totalChars);
+        const mappedStart = startOffset + ratioStart * (endOffset - startOffset);
+        const mappedEnd = Math.min(
+          endOffset,
+          Math.max(mappedStart + 0.015, startOffset + ratioEnd * (endOffset - startOffset))
+        );
+        return { ch, range: [mappedStart, mappedEnd] as [number, number] };
+      });
+      cursor += 1;
+      return { word, chars };
+    });
+  }, [text, startOffset, endOffset]);
+
+  return (
+    <p aria-label={text} className={className}>
+      {words.map((wordObj, wIdx) => (
+        <React.Fragment key={`${wordObj.word}-${wIdx}`}>
+          <span className="inline-block whitespace-nowrap" aria-hidden="true">
+            {wordObj.chars.map((item, cIdx) => (
+              <ScrollRevealedCharacter
+                key={cIdx}
+                char={item.ch}
+                progress={progress}
+                range={item.range}
+              />
+            ))}
+          </span>
+          {wIdx < words.length - 1 ? ' ' : null}
+        </React.Fragment>
+      ))}
+    </p>
+  );
+}
+
+/* ============================================================================
+   3. STICKY SPLIT-SCROLL PILLAR ITEM (Left Column Letter-by-Letter Scroll Reveal)
+   ============================================================================ */
+interface FeaturePillarData {
+  index: 0 | 1 | 2 | 3;
+  number: string;
+  kicker: string;
+  title: string;
+  description: string;
+  metricLine: string;
+}
+
+const FEATURE_PILLARS: ReadonlyArray<FeaturePillarData> = [
+  {
+    index: 0,
+    number: '01',
+    kicker: 'Non-Custodial Capital Protection',
+    title: '01. Escrow Vault',
+    description:
+      'Clients lock milestone budgets upfront via Razorpay Test Mode authorization holds (payment_capture: 0) before engineering starts. Funds remain cryptographically isolated until delivery evidence passes verification.',
+    metricLine: '29-day authorization window · Server-verified HMAC-SHA256 capture · Zero premature release',
+  },
+  {
+    index: 1,
+    number: '02',
+    kicker: 'Autonomous Multi-Agent Inspection',
+    title: '02. Tri-Agent Code Audit',
+    description:
+      'Three specialized advisory agents inspect real GitHub commits, pull request diffs, automated CI test suites, and dependency CVE graphs against every contractual acceptance criterion.',
+    metricLine: 'Evidence Agent · Risk Agent · Arbitrator Agent · Strictly advisory non-executing boundary',
+  },
+  {
+    index: 2,
+    number: '03',
+    kicker: 'Decimal-Safe Financial Math',
+    title: '03. Deterministic Policy Engine',
+    description:
+      'A deterministic policy engine calculates the exact permitted disbursement cap from verified acceptance ratios and late-delivery basis points, enforcing mandatory human approval before any payment capture.',
+    metricLine: 'Permitted Cap = Agreed × Verified Ratio − Late Deductions · Human reviewer gate mandatory',
+  },
+  {
+    index: 3,
+    number: '04',
+    kicker: 'Cryptographic Lifecycle Proof',
+    title: '04. Tamper-Evident Evidence Passport',
+    description:
+      'Every repository commit, agent finding, policy calculation, human sign-off, and settlement receipt is sealed into an immutable SHA-256 hash chain ready for instant audit or arbitration export.',
+    metricLine: 'SHA-256 hash-chained audit ledger · Thermal settlement receipt · Dispute Evidence Pack',
+  },
+];
+
+function PillarScrollTextBlock({
+  pillar,
+  isActive,
+  onActivate,
+}: {
+  pillar: FeaturePillarData;
+  isActive: boolean;
+  onActivate: (index: 0 | 1 | 2 | 3) => void;
+}) {
+  const blockRef = useRef<HTMLDivElement | null>(null);
+  const { scrollYProgress } = useScroll({
+    target: blockRef,
+    offset: ['start 0.88', 'start 0.32'],
+  });
+
+  useEffect(() => {
+    const el = blockRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            onActivate(pillar.index);
+          }
+        }
+      },
+      { rootMargin: '-25% 0px -35% 0px', threshold: 0.15 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [pillar.index, onActivate]);
+
+  return (
+    <div
+      ref={blockRef}
+      onClick={() => onActivate(pillar.index)}
+      className={`min-h-[44vh] lg:min-h-[58vh] flex flex-col justify-center py-10 sm:py-14 pl-5 sm:pl-7 border-l-2 transition-colors duration-300 cursor-pointer ${
+        isActive ? 'border-[#0B0D10]' : 'border-slate-200 hover:border-slate-300'
+      }`}
+    >
+      <div className="space-y-4 max-w-xl">
+        <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-[#146C4E]">
+          <span>Pillar {pillar.number}</span>
+          <span aria-hidden="true">·</span>
+          <span>{pillar.kicker}</span>
+        </div>
+
+        <ScrollKineticTextBlock
+          text={pillar.title}
+          progress={scrollYProgress}
+          startOffset={0}
+          endOffset={0.45}
+          className="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-[-0.025em] text-[#0B0D10] leading-[1.15]"
+        />
+
+        <ScrollKineticTextBlock
+          text={pillar.description}
+          progress={scrollYProgress}
+          startOffset={0.2}
+          endOffset={0.95}
+          className="text-base sm:text-lg text-slate-700 leading-relaxed font-normal"
+        />
+
+        <div className="pt-2 text-xs font-mono text-slate-500">
+          {pillar.metricLine}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ============================================================================
+   MAIN PUBLIC LANDING PAGE COMPONENT (/ route)
+   ============================================================================ */
 export function PublicLandingPage({
   onOpenAuth,
   onLaunchSandbox,
 }: PublicLandingPageProps) {
-  const [heroEmail, setHeroEmail] = useState('');
-  const [taglineSettled, setTaglineSettled] = useState(false);
   const [juryDemoOpen, setJuryDemoOpen] = useState<boolean>(
     () =>
       typeof window !== 'undefined' &&
       (window.location.hash === '#jury-speed-demo' || window.location.hash === '#jury-sandbox')
   );
-  const videoSectionRef = useRef<HTMLElement | null>(null);
+  const [activePillar, setActivePillar] = useState<0 | 1 | 2 | 3>(0);
 
-  useEffect(() => {
-    const totalMs = HERO_TAGLINE_LEN * 25 + 450;
-    const timer = window.setTimeout(() => setTaglineSettled(true), totalMs);
-    return () => window.clearTimeout(timer);
-  }, []);
+  const showcaseSectionRef = useRef<HTMLDivElement | null>(null);
+  const kineticSectionRef = useRef<HTMLDivElement | null>(null);
+  const pillarsSectionRef = useRef<HTMLDivElement | null>(null);
 
-  // Predictable Android hardware Back button & iOS swipe-back handling for Jury Speed Demo
+  // Scroll-linked expansion for Section 2: scales smoothly from a rounded card into near-fullscreen (max-w-[96vw])
+  const { scrollYProgress: showcaseExpandProgress } = useScroll({
+    target: showcaseSectionRef,
+    offset: ['start 0.95', 'start 0.18'],
+  });
+  const showcaseScale = useTransform(showcaseExpandProgress, [0, 1], [0.88, 1]);
+
+  // Scroll-linked letter-by-letter progress for Section 3
+  const { scrollYProgress: kineticScrollProgress } = useScroll({
+    target: kineticSectionRef,
+    offset: ['start 0.82', 'end 0.38'],
+  });
+
   useEffect(() => {
     const handlePopState = (event: PopStateEvent) => {
       const isJuryHash =
@@ -59,11 +532,6 @@ export function PublicLandingPage({
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
-
-  const handleHeroSignUp = (e: React.FormEvent) => {
-    e.preventDefault();
-    onOpenAuth('CREATE_ACCOUNT', heroEmail.trim());
-  };
 
   const handleOpenJuryDemo = () => {
     if (window.location.hash !== '#jury-sandbox' && window.location.hash !== '#jury-speed-demo') {
@@ -85,163 +553,12 @@ export function PublicLandingPage({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const scrollToVideo = () => {
-    videoSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  const scrollToShowcase = () => {
+    showcaseSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
-  const [activeChapter, setActiveChapter] = useState<0 | 1 | 2 | 3>(0);
-  const [scrollProgress, setScrollProgress] = useState(0);
-  const [autoAuditClean, setAutoAuditClean] = useState(false);
-  const scrollTrackRef = useRef<HTMLDivElement | null>(null);
-  const scenarioTheaterRef = useRef<HTMLDivElement | null>(null);
-
-  // Option C Bottom-Center Morphing Pill -> Elevated 4-Item Floating Capsule Navbar (Mobile < 768px)
-  const [mobileNavExpanded, setMobileNavExpanded] = useState(false);
-  const [mobileNavVisible, setMobileNavVisible] = useState(true);
-  const [mobileScrollPct, setMobileScrollPct] = useState(25);
-  const [activeLandingNav, setActiveLandingNav] = useState<'overview' | 'flow' | 'test' | 'escrow'>('overview');
-  const lastScrollYRef = useRef(0);
-  const mobileNavContainerRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    if (!mobileNavExpanded) return;
-    const handlePointerDown = (e: MouseEvent | TouchEvent) => {
-      if (
-        mobileNavContainerRef.current &&
-        !mobileNavContainerRef.current.contains(e.target as Node)
-      ) {
-        setMobileNavExpanded(false);
-      }
-    };
-    document.addEventListener('mousedown', handlePointerDown);
-    document.addEventListener('touchstart', handlePointerDown, { passive: true });
-    return () => {
-      document.removeEventListener('mousedown', handlePointerDown);
-      document.removeEventListener('touchstart', handlePointerDown);
-    };
-  }, [mobileNavExpanded]);
-
-  const STORY_CHAPTERS = [
-    {
-      id: 0 as const,
-      num: '01',
-      title: 'Freeze INR Vault',
-      mobileLabel: '01 Freeze Vault',
-    },
-    {
-      id: 1 as const,
-      num: '02',
-      title: 'Push GitHub PR',
-      mobileLabel: '02 Push Git PR',
-    },
-    {
-      id: 2 as const,
-      num: '03',
-      title: '5-Layer AST Audit',
-      mobileLabel: '03 AI AST Audit',
-    },
-    {
-      id: 3 as const,
-      num: '04',
-      title: 'Instant UPI & ZIP Unlock',
-      mobileLabel: '04 UPI & Unlock',
-    },
-  ];
-
-  // Automatic 2.2s oscillation between Broken Code (Blocked ₹0) and Clean Code (100% Verified) inside Stage 03
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      setAutoAuditClean((prev) => !prev);
-    }, 2200);
-    return () => window.clearInterval(timer);
-  }, []);
-
-  // True 60fps Cursor-style scroll progress listener across the 260vh sticky track (0.00 -> 1.00) + Mobile Pill Hide/Show
-  useEffect(() => {
-    let rafId: number | null = null;
-
-    let initializedScroll = false;
-
-    const updateScrollState = () => {
-      rafId = null;
-      const currentY = window.scrollY || document.documentElement.scrollTop || 0;
-      const maxScroll = Math.max(
-        1,
-        document.documentElement.scrollHeight - window.innerHeight
-      );
-      const docPct = Math.min(100, Math.max(15, Math.round((currentY / maxScroll) * 100)));
-      setMobileScrollPct(currentY < 24 ? 25 : docPct);
-
-      if (!initializedScroll) {
-        // On initial page entry, always show the bottom-center menu button
-        initializedScroll = true;
-        lastScrollYRef.current = currentY;
-        setMobileNavVisible(true);
-      } else {
-        const delta = currentY - lastScrollYRef.current;
-        if (currentY < 64) {
-          setMobileNavVisible(true);
-          setActiveLandingNav('overview');
-        } else if (delta > 12) {
-          // Only hide when actively scrolling down toward the bottom
-          setMobileNavVisible(false);
-          setMobileNavExpanded(false);
-          lastScrollYRef.current = currentY;
-        } else if (delta < -6) {
-          // Show again when scrolling up
-          setMobileNavVisible(true);
-          lastScrollYRef.current = currentY;
-        }
-      }
-
-      const track = scrollTrackRef.current;
-      if (!track) return;
-      const rect = track.getBoundingClientRect();
-      const viewportH = window.innerHeight || 800;
-      const scrollableDistance = Math.max(1, rect.height - viewportH);
-      const scrolled = -rect.top;
-      const p = Math.max(0, Math.min(1, scrolled / scrollableDistance));
-
-      setScrollProgress(p);
-      const nextChapter: 0 | 1 | 2 | 3 =
-        p < 0.25 ? 0 : p < 0.5 ? 1 : p < 0.75 ? 2 : 3;
-      setActiveChapter(nextChapter);
-      if (rect.top <= viewportH * 0.45 && rect.bottom >= viewportH * 0.35) {
-        setActiveLandingNav('flow');
-      }
-    };
-
-    const onScroll = () => {
-      if (rafId === null) {
-        rafId = window.requestAnimationFrame(updateScrollState);
-      }
-    };
-
-    updateScrollState();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll, { passive: true });
-    return () => {
-      window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', onScroll);
-      if (rafId !== null) window.cancelAnimationFrame(rafId);
-    };
-  }, []);
-
-  const handleScrollToChapter = (chapterIndex: 0 | 1 | 2 | 3) => {
-    const track = scrollTrackRef.current;
-    if (!track) {
-      setActiveChapter(chapterIndex);
-      return;
-    }
-    const rect = track.getBoundingClientRect();
-    const trackTopDoc = window.scrollY + rect.top;
-    const viewportH = window.innerHeight || 800;
-    const scrollableDistance = Math.max(1, rect.height - viewportH);
-    const targetProgress = chapterIndex * 0.25 + 0.08;
-    window.scrollTo({
-      top: trackTopDoc + scrollableDistance * targetProgress,
-      behavior: 'smooth',
-    });
+  const scrollToPillars = () => {
+    pillarsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   if (juryDemoOpen) {
@@ -260,65 +577,72 @@ export function PublicLandingPage({
     );
   }
 
+  const KINETIC_STATEMENT =
+    'Software escrow should never rely on blind trust. Veridex inspects actual GitHub pull requests, runs tri-agent security and acceptance audits, enforces deterministic rupee payout caps, and releases milestone funds only after human sign-off.';
+
   return (
-    <div className="min-h-[100dvh] max-w-[100vw] bg-[#F7F5EE] text-[#132019] flex flex-col selection:bg-[#146C4E] selection:text-white font-sans">
-      {/* EDITORIAL NAVIGATION: Veridex + section links + Sign in & Start Escrow */}
-      <header className="sticky top-0 z-40 w-full bg-[#F7F5EE]/95 backdrop-blur-md border-b border-[#E6E2D6]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
-          <div className="flex items-center gap-4 lg:gap-8 min-w-0">
+    <div className="min-h-[100dvh] max-w-[100vw] bg-white text-[#0B0D10] flex flex-col selection:bg-[#0B0D10] selection:text-white font-sans">
+      {/* CLEAN STICKY HEADER ON WHITE (#FFFFFF) */}
+      <header className="sticky top-0 z-40 w-full bg-white/90 backdrop-blur-md border-b border-slate-200/80">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-6 lg:gap-10 min-w-0">
             <button
               type="button"
               onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-              className="flex items-center cursor-pointer group shrink-0 min-w-0"
+              className="flex items-center cursor-pointer group shrink-0"
             >
-              <VeridexLogo size="sm" theme="light" showWordmark className="group-hover:opacity-85 transition-opacity shrink-0" />
+              <VeridexLogo
+                size="sm"
+                theme="light"
+                showWordmark
+                className="group-hover:opacity-85 transition-opacity shrink-0"
+              />
             </button>
 
-            <nav className="hidden md:flex items-center gap-6 text-sm text-[#3D4D44] font-normal">
+            <nav className="hidden md:flex items-center gap-7 text-sm text-slate-600 font-medium">
               <button
                 type="button"
-                onClick={scrollToVideo}
-                className="hover:text-[#132019] transition-colors cursor-pointer whitespace-nowrap"
+                onClick={scrollToShowcase}
+                className="hover:text-[#0B0D10] transition-colors cursor-pointer whitespace-nowrap"
               >
                 How it works
               </button>
               <button
                 type="button"
-                onClick={() => onOpenAuth('CREATE_ACCOUNT')}
-                className="hover:text-[#132019] transition-colors cursor-pointer whitespace-nowrap"
+                onClick={scrollToPillars}
+                className="hover:text-[#0B0D10] transition-colors cursor-pointer whitespace-nowrap"
               >
-                Clients
+                Architecture
+              </button>
+              <button
+                type="button"
+                onClick={handleOpenJuryDemo}
+                className="hover:text-[#0B0D10] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                Jury Sandbox
               </button>
               <button
                 type="button"
                 onClick={() => onOpenAuth('CREATE_ACCOUNT')}
-                className="hover:text-[#132019] transition-colors cursor-pointer whitespace-nowrap"
+                className="hover:text-[#0B0D10] transition-colors cursor-pointer whitespace-nowrap"
               >
                 Developers
-              </button>
-              <button
-                type="button"
-                onClick={scrollToVideo}
-                className="hover:text-[#132019] transition-colors cursor-pointer whitespace-nowrap"
-              >
-                Verification
               </button>
             </nav>
           </div>
 
-          {/* Quiet text link for Sign in + 1 Deep Forest Emerald primary button */}
-          <div className="flex items-center gap-2.5 sm:gap-4 shrink-0">
+          <div className="flex items-center gap-3 shrink-0">
             <button
               type="button"
               onClick={() => onOpenAuth('SIGN_IN')}
-              className="text-sm font-normal text-[#3D4D44] hover:text-[#132019] transition-colors cursor-pointer whitespace-nowrap px-1 py-2"
+              className="text-sm font-medium text-slate-600 hover:text-[#0B0D10] transition-colors cursor-pointer whitespace-nowrap px-2 py-2"
             >
               Sign in
             </button>
             <button
               type="button"
               onClick={() => onOpenAuth('CREATE_ACCOUNT')}
-              className="px-3.5 sm:px-4 py-2 min-h-[38px] rounded-xl bg-[#146C4E] hover:bg-[#0F5A40] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap shadow-xs"
+              className="px-4 sm:px-5 py-2.5 min-h-[40px] rounded-full bg-[#0B0D10] hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap"
             >
               Start Escrow
             </button>
@@ -326,609 +650,556 @@ export function PublicLandingPage({
         </div>
       </header>
 
-      {/* SECTION 1: ARCHITECTURAL SPLIT HERO (Left: Editorial Serif Headline, Tagline & Email CTA; Right/Mobile-Below: Live 3D Verification Node Mesh) */}
-      <section className="relative w-full overflow-hidden bg-[#F7F5EE] border-b border-[#E6E2D6]">
-        {/* Animated Multi-Line Diagonal Architectural SVG Background with Center Readability Mask */}
-        <ArchitecturalHeroBackground />
+      {/* ====================================================================
+          SECTION 1 — HERO WITH INTERACTIVE CURSOR PARTICLE FIELD
+          (Transparent content wrapper above z-0 particle canvas)
+         ==================================================================== */}
+      <section className="relative w-full bg-white overflow-hidden">
+        {/* div:nth-of-type(1) — Full-bleed z-0 interactive particle canvas (pointer-events: none) */}
+        <HeroCursorParticleCanvas />
 
-        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 lg:py-16">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
-            {/* LEFT COLUMN (Cols 1-6): Main Headline, Letter-by-Letter Animated Tagline & Work Email CTA */}
-            <div className="lg:col-span-6 space-y-6 text-left min-w-0">
-              <h1 className="font-editorial text-3xl sm:text-5xl lg:text-[50px] font-medium tracking-[-0.02em] text-[#132019] leading-[1.08] text-balance">
-                Get paid automatically when your code passes verification
-              </h1>
+        {/* div:nth-of-type(2) — Transparent Hero Content Wrapper */}
+        <div className="relative z-10 bg-transparent max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-20 pb-14 sm:pt-28 sm:pb-20 lg:pt-32 lg:pb-24 text-center">
+          <motion.div
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+            className="space-y-7"
+          >
+            <div className="flex items-center justify-center gap-2 text-xs sm:text-sm font-mono text-slate-500">
+              <span>Evidence-to-Settlement Orchestration</span>
+              <span aria-hidden="true">·</span>
+              <span>GitHub PR &amp; Commit SHA Audit</span>
+              <span aria-hidden="true">·</span>
+              <span>Razorpay Test Mode</span>
+            </div>
 
-              {/* Single-Line Letter-by-Letter Animated Tagline (Strictly constrained inside left column so it never overlaps 3D box) */}
-              <p
-                aria-label={HERO_TAGLINE}
-                className="max-w-full overflow-hidden text-xs sm:text-[13px] font-medium tracking-[-0.01em] text-[#132019]/90 leading-relaxed whitespace-normal break-words"
+            <h1 className="text-4xl sm:text-6xl lg:text-[68px] font-bold tracking-[-0.035em] text-[#0B0D10] leading-[1.05] text-balance max-w-4xl mx-auto">
+              Veridex — Autonomous Software Verification &amp; Escrow
+            </h1>
+
+            <p className="text-base sm:text-xl text-slate-600 max-w-2xl mx-auto leading-relaxed font-normal text-balance">
+              Lock milestone budgets in non-custodial authorization holds, verify real GitHub pull requests with three advisory AI agents, and release deterministic payouts upon human approval.
+            </p>
+
+            {/* Two clean pill buttons: Start Escrow and Try Jury Sandbox */}
+            <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3.5 max-w-md sm:max-w-none mx-auto">
+              <button
+                type="button"
+                onClick={() => onOpenAuth('CREATE_ACCOUNT')}
+                className="w-full sm:w-auto min-h-[48px] px-7 py-3.5 rounded-full bg-[#0B0D10] hover:bg-slate-800 text-white text-sm sm:text-base font-semibold text-center transition-all cursor-pointer shadow-[0_10px_30px_rgba(11,13,16,0.16)] flex items-center justify-center gap-2"
               >
-                {HERO_TAGLINE_WORDS.map((wordObj, wIdx) => (
-                  <React.Fragment key={`${wordObj.word}-${wIdx}`}>
-                    <span className="inline-block whitespace-nowrap" aria-hidden="true">
-                      {wordObj.chars.map((char, cIdx) => {
-                        const globalIdx = wordObj.startIdx + cIdx;
-                        const isAccent = char === '•' || char === '₹';
-                        return (
-                          <motion.span
-                            key={globalIdx}
-                            initial={{ opacity: 0, y: 5 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{
-                              duration: 0.22,
-                              delay: globalIdx * 0.025,
-                              ease: [0.22, 1, 0.36, 1],
-                            }}
-                            className={`inline-block ${
-                              isAccent
-                                ? 'text-[#146C4E] font-semibold drop-shadow-[0_0_6px_rgba(20,108,78,0.28)]'
-                                : ''
-                            }`}
-                          >
-                            {char}
-                          </motion.span>
-                        );
-                      })}
-                    </span>
-                    {wIdx < HERO_TAGLINE_WORDS.length - 1 ? ' ' : null}
-                  </React.Fragment>
-                ))}
-                {!taglineSettled && (
-                  <motion.span
-                    aria-hidden="true"
-                    initial={{ opacity: 1 }}
-                    animate={{ opacity: [1, 0.25, 1] }}
-                    transition={{ duration: 0.65, repeat: Infinity, ease: 'easeInOut' }}
-                    className="inline-block w-[2px] h-[0.95em] ml-0.5 align-[-0.12em] bg-[#146C4E] shadow-[0_0_8px_rgba(20,108,78,0.55)]"
-                  />
-                )}
-              </p>
+                <span>Start Escrow</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
 
-              {/* Work Email Input + Start Escrow CTA + Dedicated 45-Sec Jury Live Speed Demo Trigger */}
-              <div className="pt-1 max-w-lg space-y-3">
-                <form onSubmit={handleHeroSignUp}>
-                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-                    <input
-                      type="email"
-                      value={heroEmail}
-                      onChange={(e) => setHeroEmail(e.target.value)}
-                      placeholder="Work email"
-                      aria-label="Work email"
-                      className="w-full min-w-0 sm:flex-1 min-h-[44px] h-11 px-3.5 rounded-xl bg-white border border-[#D8D4C7] text-base sm:text-sm text-[#132019] placeholder:text-[#64746B] focus:outline-none focus:border-[#146C4E] shadow-2xs transition-colors"
-                    />
-                    <button
-                      type="submit"
-                      className="w-full sm:w-auto min-h-[44px] h-11 px-6 rounded-xl bg-[#146C4E] hover:bg-[#0F5A40] text-white text-sm font-semibold text-center transition-colors whitespace-normal sm:whitespace-nowrap cursor-pointer shadow-[0_2px_6px_rgba(20,108,78,0.22)]"
-                    >
-                      Start Escrow
-                    </button>
-                  </div>
-                </form>
-
-                <button
-                  type="button"
-                  data-testid="launch-jury-speed-demo-btn"
-                  onClick={handleOpenJuryDemo}
-                  className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-[#123126] hover:bg-[#1B4636] text-white text-xs sm:text-sm font-semibold text-center transition-colors whitespace-normal sm:whitespace-nowrap cursor-pointer shadow-sm border border-[#146C4E]/45"
-                >
-                  ⚡ 45-Sec Jury Live Test (Verify Code &amp; Print Payout Receipt)
-                </button>
-              </div>
+              <button
+                type="button"
+                data-testid="launch-jury-speed-demo-btn"
+                onClick={handleOpenJuryDemo}
+                className="w-full sm:w-auto min-h-[48px] px-7 py-3.5 rounded-full bg-white/90 backdrop-blur-xs hover:bg-slate-50 text-[#0B0D10] border border-slate-300 hover:border-slate-400 text-sm sm:text-base font-semibold text-center transition-all cursor-pointer"
+              >
+                Try Jury Sandbox
+              </button>
             </div>
-
-            {/* RIGHT COLUMN (Cols 7-12) & COMPACT MOBILE HERO SHOWCASE: Interactive 3D Verification Node Mesh */}
-            <div className="lg:col-span-6 w-full max-w-[460px] sm:max-w-[560px] lg:max-w-none mx-auto min-w-0">
-              <InteractiveEscrowPipeline3D />
-            </div>
-          </div>
+          </motion.div>
         </div>
       </section>
 
-      {/* SECTION 2: CURSOR-STYLE SCROLL-LINKED LEFT/RIGHT MORPHING STAGE (LAPTOP & MOBILE) + AUTOMATIC 3-SCENARIO VISUAL THEATER */}
-      <section
-        ref={videoSectionRef}
-        className="w-full bg-[#F7F5EE] px-4 sm:px-6 lg:px-8"
-      >
-        <div className="max-w-7xl mx-auto">
-          {/* PART 1: TALL SCROLL-TRACK CONTAINER (min-h-[260vh]) WITH STICKY VIEWPORT STAGE */}
-          <div ref={scrollTrackRef} className="min-h-[260vh] relative">
-            <div className="sticky top-14 sm:top-16 h-[calc(100dvh-3.5rem)] sm:h-[calc(100dvh-4rem)] flex items-center py-4 sm:py-8">
-              {/* Same Scroll-Driven Split on Both Mobile (col-span-4 / col-span-8) and Laptop (lg:col-span-5 / lg:col-span-7) */}
-              <div className="w-full grid grid-cols-12 gap-3 sm:gap-6 lg:gap-10 items-center">
-                {/* LEFT COLUMN: Scroll-Linked Step Rail (Mobile: col-span-4 bold labels only, zero extra spans; Laptop: lg:col-span-5) */}
-                <div className="col-span-4 lg:col-span-5 space-y-4 lg:space-y-7 text-left min-w-0">
-                  {/* Headline visible on Laptop */}
-                  <div className="hidden lg:block space-y-2">
-                    <div className="text-xs font-mono uppercase tracking-widest text-[#059669]">
-                      Autonomous Escrow Architecture
-                    </div>
-                    <h2 className="text-3xl xl:text-4xl font-bold tracking-[-0.025em] text-[#0F172A] leading-[1.12] text-balance">
-                      Code verified by AI. Rupees released by math.
-                    </h2>
-                  </div>
+      {/* ====================================================================
+          SECTIONS 2, 3 & 4 — VERTICAL SCROLL FLOW ON CLEAN WHITE (#FFFFFF)
+         ==================================================================== */}
+      <section className="w-full bg-white px-2 sm:px-4 lg:px-6">
+        <div className="w-full mx-auto">
+          {/* ----------------------------------------------------------------
+              SECTION 2 — EXPANDING FULL-WIDTH DARK VIDEO STAGE (max-w-[96vw])
+              Scales smoothly from a rounded card into a near-fullscreen showcase
+             ---------------------------------------------------------------- */}
+          <div ref={showcaseSectionRef} className="pt-2 pb-20 sm:pb-28">
+            <motion.div
+              style={{ scale: showcaseScale }}
+              className="w-full max-w-[96vw] xl:max-w-[1380px] mx-auto origin-top will-change-transform"
+            >
+              <VeridexShowcasePlayer
+                onGetStarted={() => onOpenAuth('CREATE_ACCOUNT')}
+                onLaunchJuryDemo={handleOpenJuryDemo}
+              />
+            </motion.div>
+          </div>
 
-                  {/* Vertical Step Rail with Continuous Scroll-Filled Emerald Progress Line */}
-                  <div className="relative pl-3 sm:pl-5 space-y-2.5 sm:space-y-3.5">
-                    {/* Continuous Vertical Track + Scroll-Filled Emerald Progress Line */}
-                    <div className="absolute left-0 top-1 bottom-1 w-1 sm:w-1.5 rounded-full bg-slate-200 overflow-hidden">
-                      <div
-                        className="w-full bg-[#059669] transition-all duration-75"
-                        style={{ height: `${Math.round(scrollProgress * 100)}%` }}
-                      />
-                    </div>
+          {/* ----------------------------------------------------------------
+              SECTION 3 — SCROLL-DRIVEN LETTER-BY-LETTER KINETIC STATEMENT
+              (Kept as-is: each character animates from opacity 0.15 -> 1)
+             ---------------------------------------------------------------- */}
+          <div
+            ref={kineticSectionRef}
+            className="max-w-7xl mx-auto px-2 sm:px-4 py-24 sm:py-36 lg:py-44 border-t border-slate-200/80"
+          >
+            <div className="max-w-5xl mx-auto space-y-6">
+              <div className="text-xs font-mono uppercase tracking-widest text-[#146C4E]">
+                Verifiable Delivery Standard
+              </div>
 
-                    {STORY_CHAPTERS.map((chapter) => {
-                      const isActive = activeChapter === chapter.id;
-                      return (
-                        <button
-                          key={chapter.id}
-                          type="button"
-                          onClick={() => handleScrollToChapter(chapter.id)}
-                          className={`w-full min-h-[48px] sm:min-h-[60px] lg:min-h-[68px] px-2.5 sm:px-4 lg:px-5 py-2.5 sm:py-3.5 rounded-xl sm:rounded-2xl text-left transition-all duration-300 cursor-pointer flex items-center ${
-                            isActive
-                              ? 'bg-white shadow-sm border border-slate-200/90 text-[#0F172A] scale-[1.02] opacity-100'
-                              : 'bg-transparent border border-transparent text-[#0F172A] opacity-35 hover:opacity-70'
-                          }`}
-                        >
-                          <strong className="block text-sm sm:text-lg md:text-xl lg:text-2xl xl:text-[26px] font-bold tracking-tight leading-snug break-words">
-                            {chapter.num} · {chapter.title}
-                          </strong>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
+              <ScrollKineticTextBlock
+                text={KINETIC_STATEMENT}
+                progress={kineticScrollProgress}
+                startOffset={0}
+                endOffset={1}
+                className="text-3xl sm:text-5xl lg:text-[54px] font-bold tracking-[-0.03em] text-[#0B0D10] leading-[1.14]"
+              />
+            </div>
+          </div>
 
-                {/* RIGHT COLUMN: Pinned Morphing Visual Canvas (Mobile: col-span-8, Laptop: lg:col-span-7) */}
-                <div className="col-span-8 lg:col-span-7 min-w-0">
-                  <div className="min-h-[300px] sm:min-h-[390px] lg:min-h-[440px] rounded-2xl sm:rounded-3xl bg-[#0F172A] p-4 sm:p-8 lg:p-10 relative overflow-hidden shadow-2xl border border-white/10 flex flex-col justify-between">
-                    {/* Ambient Studio Lighting */}
-                    <div
-                      className={`pointer-events-none absolute inset-0 transition-opacity duration-500 ${
-                        activeChapter === 2 && !autoAuditClean
-                          ? 'bg-[radial-gradient(circle_at_50%_50%,rgba(225,29,72,0.22),transparent_68%)]'
-                          : 'bg-[radial-gradient(circle_at_50%_50%,rgba(16,185,129,0.22),transparent_68%)]'
-                      }`}
-                    />
+          {/* ----------------------------------------------------------------
+              SECTION 4 — STICKY SPLIT-SCROLL 4-FEATURE SHOWCASE (Third Scroll)
+              Left Column: 4 scrollable text blocks with letter-by-letter reveal
+              Right Column: sticky top-24 realistic SaaS UI product mockups
+             ---------------------------------------------------------------- */}
+          <div
+            ref={pillarsSectionRef}
+            className="max-w-7xl mx-auto px-2 sm:px-4 py-16 sm:py-24 lg:py-28 border-t border-slate-200/80"
+          >
+            <div className="mb-12 sm:mb-16 max-w-3xl space-y-3">
+              <div className="text-xs font-mono uppercase tracking-widest text-[#146C4E]">
+                Four-Pillar Architecture
+              </div>
+              <h2 className="text-3xl sm:text-5xl font-bold tracking-[-0.03em] text-[#0B0D10] leading-[1.1]">
+                From locked rupees to cryptographic proof.
+              </h2>
+            </div>
 
-                    {/* Top Minimal Stage Header (No manual toggles, no extra span clutter) */}
-                    <div className="relative z-10 flex items-center justify-between gap-2">
-                      <strong className="text-xs sm:text-sm font-mono font-bold text-[#6EE7B7]">
-                        {STORY_CHAPTERS[activeChapter].num} · {STORY_CHAPTERS[activeChapter].title}
-                      </strong>
-                      <div className="text-[11px] font-mono text-slate-400 tabular-nums">
-                        0{activeChapter + 1} / 04
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-14 items-start">
+              {/* LEFT COLUMN: 4 Scrollable Text Blocks with Letter-by-Letter Reveal */}
+              <div className="space-y-4">
+                {FEATURE_PILLARS.map((pillar) => (
+                  <PillarScrollTextBlock
+                    key={pillar.index}
+                    pillar={pillar}
+                    isActive={activePillar === pillar.index}
+                    onActivate={setActivePillar}
+                  />
+                ))}
+              </div>
+
+              {/* RIGHT COLUMN: Sticky top-24 Realistic SaaS UI Product Mockups */}
+              <div className="sticky top-24">
+                <div className="rounded-3xl bg-[#0B0D10] text-white border border-slate-800 shadow-[0_32px_90px_rgba(11,13,16,0.24)] overflow-hidden relative">
+                  {/* Ambient radial studio backlight inside sticky card */}
+                  <div
+                    className="pointer-events-none absolute inset-0"
+                    style={{
+                      background:
+                        activePillar === 0
+                          ? 'radial-gradient(circle at 80% 15%, rgba(16,185,129,0.22), transparent 58%), radial-gradient(circle at 20% 85%, rgba(59,130,246,0.14), transparent 58%)'
+                          : activePillar === 1
+                          ? 'radial-gradient(circle at 25% 20%, rgba(16,185,129,0.22), transparent 58%), radial-gradient(circle at 80% 80%, rgba(99,102,241,0.16), transparent 58%)'
+                          : activePillar === 2
+                          ? 'radial-gradient(circle at 50% 20%, rgba(16,185,129,0.24), transparent 58%), radial-gradient(circle at 80% 85%, rgba(20,184,166,0.16), transparent 58%)'
+                          : 'radial-gradient(circle at 75% 20%, rgba(16,185,129,0.26), transparent 58%), radial-gradient(circle at 20% 80%, rgba(59,130,246,0.16), transparent 58%)',
+                    }}
+                  />
+
+                  {/* Top SaaS Window Chrome & Pillar Switcher */}
+                  <div className="relative z-10 px-6 py-4 border-b border-white/10 flex flex-wrap items-center justify-between gap-2 bg-[#111622]/90 backdrop-blur-md">
+                    <div className="flex items-center gap-2.5">
+                      <div className="flex items-center gap-1.5" aria-hidden="true">
+                        <span className="w-2.5 h-2.5 rounded-full bg-white/25" />
+                        <span className="w-2.5 h-2.5 rounded-full bg-white/25" />
+                        <span className="w-2.5 h-2.5 rounded-full bg-[#10B981]" />
                       </div>
+                      <span className="text-xs font-mono font-semibold text-[#34D399]">
+                        PILLAR {FEATURE_PILLARS[activePillar].number} / 04 ·{' '}
+                        {FEATURE_PILLARS[activePillar].kicker.toUpperCase()}
+                      </span>
                     </div>
 
-                    {/* CENTER-STAGE AUTOMATICALLY MORPHING SVG SCULPTURE */}
-                    <div className="relative z-10 my-auto py-4 sm:py-6 flex items-center justify-center">
-                      {/* STAGE 01 (Scroll 0.00 - 0.25): Freeze INR Vault */}
-                      {activeChapter === 0 && (
-                        <motion.div
-                          key="scroll-stage-01"
-                          initial={{ opacity: 0, scale: 0.92 }}
-                          animate={{ opacity: 1, scale: 1 }}
-                          transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
-                          className="w-full max-w-md flex flex-col items-center gap-5"
-                        >
-                          <svg
-                            viewBox="0 0 360 150"
-                            className="w-full h-auto overflow-visible"
-                            role="img"
-                            aria-label="Client Rupees flowing into the Veridex INR Escrow Vault"
-                          >
-                            {/* Client ₹ Node */}
-                            <rect
-                              x="16"
-                              y="43"
-                              width="64"
-                              height="64"
-                              rx="18"
-                              fill="rgba(255,255,255,0.06)"
-                              stroke="rgba(255,255,255,0.2)"
-                              strokeWidth="2"
-                            />
-                            <text
-                              x="48"
-                              y="83"
-                              textAnchor="middle"
-                              fill="#FFFFFF"
-                              fontSize="26"
-                              fontFamily="JetBrains Mono, monospace"
-                              fontWeight="800"
-                            >
-                              ₹
-                            </text>
-
-                            {/* Energy Conduit Track */}
-                            <line
-                              x1="88"
-                              y1="75"
-                              x2="218"
-                              y2="75"
-                              stroke="rgba(255,255,255,0.14)"
-                              strokeWidth="5"
-                              strokeLinecap="round"
-                            />
-                            <motion.line
-                              x1="88"
-                              y1="75"
-                              x2="218"
-                              y2="75"
-                              stroke="#10B981"
-                              strokeWidth="5"
-                              strokeLinecap="round"
-                              initial={{ pathLength: 0 }}
-                              animate={{ pathLength: [0.15, 1, 0.15] }}
-                              transition={{ duration: 2.0, repeat: Infinity, ease: 'easeInOut' }}
-                            />
-                            {/* Streaming Rupee Orb */}
-                            <motion.circle
-                              r="7"
-                              cy="75"
-                              fill="#6EE7B7"
-                              animate={{ cx: [92, 212] }}
-                              transition={{ duration: 1.5, repeat: Infinity, ease: [0.22, 1, 0.36, 1] }}
-                            />
-
-                            {/* Rotating Vault Ring + QR Core */}
-                            <g transform="translate(285, 75)">
-                              <motion.circle
-                                r="56"
-                                fill="none"
-                                stroke="rgba(16,185,129,0.45)"
-                                strokeWidth="2.5"
-                                strokeDasharray="8 6"
-                                animate={{ rotate: 360 }}
-                                transition={{ duration: 18, repeat: Infinity, ease: 'linear' }}
-                              />
-                              <rect
-                                x="-38"
-                                y="-38"
-                                width="76"
-                                height="76"
-                                rx="20"
-                                fill="#064E3B"
-                                stroke="#10B981"
-                                strokeWidth="3"
-                              />
-                              {/* Vector QR Core */}
-                              <path
-                                d="M-18 -18h14v14h-14v-14zm4 4v6h6v-6h-6zm18 -4h14v14h-14v-14zm4 4v6h6v-6h-6zM-18 4h14v14h-14v-14zm4 4v6h6v-6h-6zm18 -4h6v6h-6v-6zm8 0h6v6h-6v-6zm-8 8h6v6h-6v-6zm8 0h6v6h-6v-6z"
-                                fill="#6EE7B7"
-                              />
-                            </g>
-                          </svg>
-
-                          <div className="px-4 py-1.5 rounded-full bg-[#059669]/20 border border-[#10B981]/50 text-xs sm:text-sm font-mono font-bold text-[#6EE7B7]">
-                            🔒 ₹25,000 Frozen
-                          </div>
-                        </motion.div>
-                      )}
-
-                      {/* STAGE 02 (Scroll 0.25 - 0.50): Push GitHub PR */}
-                      {activeChapter === 1 && (
-                        <motion.div
-                          key="scroll-stage-02"
-                          initial={{ opacity: 0, scale: 0.92 }}
-                          animate={{ opacity: 1, scale: 1 }}
-                          transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
-                          className="w-full max-w-md flex flex-col items-center gap-5"
-                        >
-                          <svg
-                            viewBox="0 0 380 130"
-                            className="w-full h-auto overflow-visible"
-                            role="img"
-                            aria-label="Git commit branch merging into main"
-                          >
-                            {/* Main Branch Track */}
-                            <line
-                              x1="28"
-                              y1="95"
-                              x2="352"
-                              y2="95"
-                              stroke="rgba(255,255,255,0.18)"
-                              strokeWidth="4.5"
-                              strokeLinecap="round"
-                            />
-                            {/* Curved Feature Branch Merging into Main */}
-                            <motion.path
-                              d="M 68 95 C 110 95, 128 28, 190 28 C 252 28, 270 95, 312 95"
-                              fill="none"
-                              stroke="#10B981"
-                              strokeWidth="4.5"
-                              strokeLinecap="round"
-                              initial={{ pathLength: 0 }}
-                              animate={{ pathLength: 1 }}
-                              transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1] }}
-                            />
-                            {/* Traveling Commit Orb */}
-                            <motion.circle
-                              r="7"
-                              fill="#6EE7B7"
-                              animate={{
-                                cx: [68, 190, 312],
-                                cy: [95, 28, 95],
-                              }}
-                              transition={{ duration: 2.0, repeat: Infinity, ease: 'easeInOut' }}
-                            />
-                            <circle cx="68" cy="95" r="7" fill="#0F172A" stroke="#94A3B8" strokeWidth="3" />
-                            <circle cx="190" cy="28" r="8" fill="#10B981" />
-                            <circle cx="312" cy="95" r="9" fill="#10B981" stroke="#6EE7B7" strokeWidth="3" />
-                          </svg>
-
-                          {/* 3 Floating Glass File-Type Cubes (.tsx, .ts, .sql) */}
-                          <div className="flex items-center justify-center gap-3 sm:gap-4">
-                            {['.tsx', '.ts', '.sql'].map((ext) => (
-                              <div
-                                key={ext}
-                                className="px-3.5 sm:px-4 py-2 rounded-2xl bg-white/[0.08] border border-white/15 text-xs sm:text-sm font-mono font-bold text-[#6EE7B7] shadow-lg"
-                              >
-                                {ext}
-                              </div>
-                            ))}
-                          </div>
-                        </motion.div>
-                      )}
-
-                      {/* STAGE 03 (Scroll 0.50 - 0.75): 5-Layer AST Audit (Automatic Broken -> Clean Loop) */}
-                      {activeChapter === 2 && (
-                        <motion.div
-                          key={`scroll-stage-03-${autoAuditClean ? 'clean' : 'broken'}`}
-                          initial={{ opacity: 0, scale: 0.92 }}
-                          animate={{ opacity: 1, scale: 1 }}
-                          transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
-                          className="w-full max-w-md flex flex-col items-center gap-5"
-                        >
-                          {/* Visual Vector Code Block with Automatic Sweeping Laser Beam */}
-                          <div className="relative w-full max-w-[260px] sm:max-w-xs rounded-2xl bg-slate-900/90 border border-white/15 p-4 sm:p-5 space-y-3 overflow-hidden">
-                            <motion.div
-                              animate={{ y: ['0%', '340%', '0%'] }}
-                              transition={{ duration: 2.1, repeat: Infinity, ease: 'easeInOut' }}
-                              className={`pointer-events-none absolute left-0 right-0 h-1 ${
-                                autoAuditClean
-                                  ? 'bg-[#10B981] shadow-[0_0_16px_#10B981]'
-                                  : 'bg-rose-500 shadow-[0_0_16px_#F43F5E]'
-                              }`}
-                            />
-                            <div className="h-2.5 w-3/4 rounded-full bg-emerald-400/40" />
-                            <div className="h-2.5 w-5/6 rounded-full bg-emerald-400/40" />
-                            <div
-                              className={`h-3 rounded-full transition-colors duration-300 ${
-                                autoAuditClean ? 'w-2/3 bg-emerald-400/60' : 'w-full bg-rose-500'
-                              }`}
-                            />
-                            <div className="h-2.5 w-1/2 rounded-full bg-emerald-400/40" />
-                          </div>
-
-                          {/* Automatic Status Verdict Pill */}
-                          <div
-                            className={`px-4 py-1.5 rounded-full text-xs sm:text-sm font-mono font-bold border transition-colors duration-300 ${
-                              autoAuditClean
-                                ? 'bg-[#059669]/20 border-[#10B981]/50 text-[#6EE7B7]'
-                                : 'bg-rose-500/20 border-rose-400/50 text-rose-300'
-                            }`}
-                          >
-                            {autoAuditClean ? '✓ 100% AST Verified' : '✕ Stub Blocked · ₹0'}
-                          </div>
-                        </motion.div>
-                      )}
-
-                      {/* STAGE 04 (Scroll 0.75 - 1.00): Instant UPI & ZIP Unlock */}
-                      {activeChapter === 3 && (
-                        <motion.div
-                          key="scroll-stage-04"
-                          initial={{ opacity: 0, scale: 0.92 }}
-                          animate={{ opacity: 1, scale: 1 }}
-                          transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
-                          className="w-full max-w-md flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-6"
-                        >
-                          {/* Physical Thermal Receipt Card Sliding Out */}
-                          <div className="w-40 sm:w-48">
-                            <div className="h-2.5 rounded-t-full bg-slate-700 border border-white/15" />
-                            <motion.div
-                              initial={{ y: -14 }}
-                              animate={{ y: 0 }}
-                              transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-                              className="mx-1.5 p-3.5 sm:p-4 rounded-b-2xl bg-white text-[#0F172A] shadow-xl border-t-2 border-dashed border-slate-300 text-center space-y-1"
-                            >
-                              <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
-                                UPI RECEIPT
-                              </div>
-                              <div className="text-xs sm:text-sm font-mono font-bold text-[#059669]">
-                                +₹25,000 Paid ✓
-                              </div>
-                            </motion.div>
-                          </div>
-
-                          {/* 3D Vector .ZIP Cube Unlocked */}
-                          <div className="flex flex-col items-center gap-2">
-                            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br from-[#059669] to-[#047857] border border-[#6EE7B7]/50 shadow-[0_0_30px_rgba(16,185,129,0.35)] flex flex-col items-center justify-center text-white">
-                              <svg className="w-6 h-6 sm:w-7 sm:h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
-                              </svg>
-                              <strong className="text-[10px] font-mono font-bold">.ZIP</strong>
-                            </div>
-                            <div className="px-3 py-1 rounded-full bg-[#059669]/20 border border-[#10B981]/50 text-xs font-mono font-bold text-[#6EE7B7]">
-                              🔓 Code Unlocked
-                            </div>
-                          </div>
-                        </motion.div>
-                      )}
-                    </div>
-
-                    {/* Bottom Scroll Progress Indicator Bar */}
-                    <div className="relative z-10 flex items-center gap-2 pt-3 border-t border-white/10">
-                      {STORY_CHAPTERS.map((ch) => (
-                        <div
-                          key={ch.id}
-                          className={`h-1.5 rounded-full transition-all duration-300 ${
-                            activeChapter === ch.id
-                              ? 'flex-1 bg-[#10B981]'
-                              : 'w-3 sm:w-5 bg-white/20'
+                    <div className="flex items-center gap-1.5">
+                      {FEATURE_PILLARS.map((p) => (
+                        <button
+                          key={p.index}
+                          type="button"
+                          onClick={() => setActivePillar(p.index)}
+                          aria-label={`View ${p.title}`}
+                          className={`px-2.5 py-1 rounded-md text-xs font-mono transition-colors cursor-pointer ${
+                            activePillar === p.index
+                              ? 'bg-white text-[#0B0D10] font-bold shadow-sm'
+                              : 'bg-white/10 text-white/60 hover:text-white'
                           }`}
-                        />
+                        >
+                          {p.number}
+                        </button>
                       ))}
                     </div>
                   </div>
+
+                  {/* Realistic Layered Product Mockup Stage (popLayout prevents blank gaps) */}
+                  <div className="relative z-10 p-6 sm:p-7 min-h-[450px] sm:min-h-[480px] flex flex-col justify-between">
+                    <AnimatePresence mode="popLayout">
+                      {/* =====================================================
+                          MOCKUP 01: ESCROW VAULT (Razorpay Hold + Timeline)
+                         ===================================================== */}
+                      {activePillar === 0 && (
+                        <motion.div
+                          key="pillar-mockup-0"
+                          initial={{ opacity: 0, y: 12, scale: 0.98 }}
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          exit={{ opacity: 0, y: -10, scale: 0.98 }}
+                          transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                          className="space-y-4 my-auto"
+                        >
+                          {/* Top Razorpay Vault Header Card */}
+                          <div className="rounded-2xl bg-[#131926]/95 border border-white/15 p-5 shadow-2xl space-y-4">
+                            <div className="flex items-center justify-between gap-3">
+                              <div className="flex items-center gap-3">
+                                <div className="w-10 h-10 rounded-xl bg-[#10B981]/20 border border-[#10B981]/40 flex items-center justify-center">
+                                  <Lock className="w-5 h-5 text-[#34D399]" />
+                                </div>
+                                <div>
+                                  <div className="text-xs font-mono text-white/50">
+                                    RAZORPAY NON-CUSTODIAL HOLD
+                                  </div>
+                                  <div className="text-base font-bold text-white">
+                                    Order #order_RzpTest99281
+                                  </div>
+                                </div>
+                              </div>
+                              <span className="px-2.5 py-1 rounded-md bg-[#10B981]/20 border border-[#10B981]/40 text-xs font-mono font-bold text-[#34D399]">
+                                🔒 LOCKED
+                              </span>
+                            </div>
+
+                            {/* Amount & Counterparties Breakdown */}
+                            <div className="rounded-xl bg-[#0B0D10] border border-white/10 p-4 flex flex-wrap items-center justify-between gap-4">
+                              <div>
+                                <div className="text-[11px] font-mono text-white/45">
+                                  AUTHORIZED ESCROW CAPITAL
+                                </div>
+                                <div className="text-2xl sm:text-3xl font-mono font-bold text-white mt-0.5">
+                                  ₹2,500.00 <span className="text-xs font-normal text-[#34D399]">INR</span>
+                                </div>
+                              </div>
+                              <div className="text-right font-mono text-xs space-y-0.5">
+                                <div className="text-white/50">Capture Mode</div>
+                                <div className="text-[#34D399] font-semibold">
+                                  payment_capture: 0
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-3 text-xs font-mono">
+                              <div className="rounded-xl bg-white/[0.04] border border-white/10 p-3">
+                                <div className="text-white/45 text-[10px]">CLIENT DEPOSITOR</div>
+                                <div className="text-white font-semibold mt-0.5">Maya Kapoor</div>
+                                <div className="text-white/45 text-[11px]">HDFC · •••• 4821</div>
+                              </div>
+                              <div className="rounded-xl bg-white/[0.04] border border-white/10 p-3">
+                                <div className="text-white/45 text-[10px]">ASSIGNED ENGINEER</div>
+                                <div className="text-[#34D399] font-semibold mt-0.5">Arjun Nair</div>
+                                <div className="text-white/45 text-[11px]">arjun.nair@okaxis</div>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* 4-Step Visual Escrow Lifecycle Timeline */}
+                          <div className="rounded-2xl bg-[#131926]/90 border border-white/15 p-4 space-y-2.5">
+                            <div className="flex items-center justify-between text-[11px] font-mono text-white/55">
+                              <span>ESCROW SETTLEMENT TIMELINE</span>
+                              <span className="text-[#34D399]">29-DAY AUTH WINDOW</span>
+                            </div>
+                            <div className="grid grid-cols-4 gap-2 text-center font-mono text-[11px]">
+                              {[
+                                { step: '1. Order', state: 'Done', active: true },
+                                { step: '2. Hold ₹', state: 'Locked', active: true },
+                                { step: '3. AI Audit', state: 'Gated', active: false },
+                                { step: '4. Capture', state: 'Human', active: false },
+                              ].map((node) => (
+                                <div
+                                  key={node.step}
+                                  className={`rounded-xl p-2 border ${
+                                    node.active
+                                      ? 'bg-[#10B981]/15 border-[#10B981]/40 text-[#34D399]'
+                                      : 'bg-[#0B0D10] border-white/10 text-white/50'
+                                  }`}
+                                >
+                                  <div className="font-bold">{node.step}</div>
+                                  <div className="text-[10px] opacity-80">{node.state}</div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        </motion.div>
+                      )}
+
+                      {/* =====================================================
+                          MOCKUP 02: TRI-AGENT CODE AUDIT (3 Agent Cards + Diff)
+                         ===================================================== */}
+                      {activePillar === 1 && (
+                        <motion.div
+                          key="pillar-mockup-1"
+                          initial={{ opacity: 0, y: 12, scale: 0.98 }}
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          exit={{ opacity: 0, y: -10, scale: 0.98 }}
+                          transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                          className="space-y-4 my-auto"
+                        >
+                          {/* 3-Column Realistic Agent Cards */}
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            {[
+                              {
+                                role: 'EVIDENCE AGENT',
+                                metric: '3/3 AC',
+                                detail: 'PR #12 & 64 CI tests matched',
+                              },
+                              {
+                                role: 'RISK AGENT',
+                                metric: '0 CVEs',
+                                detail: 'Lockfile & SAST scan clean',
+                              },
+                              {
+                                role: 'ARBITRATOR',
+                                metric: '99.4%',
+                                detail: 'Advisory PASS synthesis',
+                              },
+                            ].map((ag) => (
+                              <div
+                                key={ag.role}
+                                className="rounded-2xl bg-[#131926]/95 border border-white/15 p-3.5 shadow-xl flex flex-col justify-between space-y-2.5"
+                              >
+                                <div className="flex items-center justify-between gap-1">
+                                  <span className="text-[10px] font-mono text-white/55">
+                                    {ag.role}
+                                  </span>
+                                  <span className="px-1.5 py-0.5 rounded bg-[#10B981]/20 border border-[#10B981]/40 text-[10px] font-mono font-bold text-[#34D399]">
+                                    VERIFIED
+                                  </span>
+                                </div>
+                                <div className="text-lg font-mono font-bold text-white">
+                                  {ag.metric}
+                                </div>
+                                <div className="text-[11px] text-white/60 leading-snug">
+                                  {ag.detail}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+
+                          {/* Realistic Code Diff & AST Telemetry Window */}
+                          <div className="rounded-2xl bg-[#0D121C] border border-white/15 overflow-hidden shadow-2xl">
+                            <div className="px-4 py-2.5 bg-[#151C2B] border-b border-white/10 flex items-center justify-between text-xs font-mono">
+                              <div className="flex items-center gap-2 text-white/80">
+                                <GitPullRequest className="w-3.5 h-3.5 text-[#34D399]" />
+                                <span>src/server/services/PaymentService.ts</span>
+                              </div>
+                              <span className="text-[#34D399]">AST 92.4% Covered</span>
+                            </div>
+                            <div className="p-4 font-mono text-[11px] space-y-1.5">
+                              <div className="text-white/40">
+                                @@ -112,4 +112,9 @@ verifyRazorpaySignature(orderId, paymentId)
+                              </div>
+                              <div className="bg-emerald-500/15 text-emerald-300 px-2.5 py-1 rounded border-l-2 border-emerald-400">
+                                + const expectedHmac = createHmac(&apos;sha256&apos;, secret)
+                              </div>
+                              <div className="bg-emerald-500/15 text-emerald-300 px-2.5 py-1 rounded border-l-2 border-emerald-400">
+                                +   .update(`$&#123;orderId&#125;|$&#123;paymentId&#125;`).digest(&apos;hex&apos;);
+                              </div>
+                              <div className="bg-emerald-500/15 text-emerald-300 px-2.5 py-1 rounded border-l-2 border-emerald-400">
+                                + assert.equal(timingSafeEqual(expectedHmac, sig), true);
+                              </div>
+                            </div>
+                          </div>
+                        </motion.div>
+                      )}
+
+                      {/* =====================================================
+                          MOCKUP 03: DETERMINISTIC POLICY ENGINE (Formula & Bars)
+                         ===================================================== */}
+                      {activePillar === 2 && (
+                        <motion.div
+                          key="pillar-mockup-2"
+                          initial={{ opacity: 0, y: 12, scale: 0.98 }}
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          exit={{ opacity: 0, y: -10, scale: 0.98 }}
+                          transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                          className="space-y-4 my-auto"
+                        >
+                          {/* Top Visual Rule-Engine Formula Banner */}
+                          <div className="rounded-2xl bg-[#131926]/95 border border-[#10B981]/40 p-5 shadow-2xl space-y-3">
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-2 text-xs font-mono text-[#34D399]">
+                                <Sliders className="w-4 h-4" />
+                                <span>DETERMINISTIC SETTLEMENT FORMULA v2.0</span>
+                              </div>
+                              <span className="px-2 py-0.5 rounded bg-[#10B981]/20 text-[#34D399] text-[11px] font-mono font-bold">
+                                GATE PASSED
+                              </span>
+                            </div>
+
+                            <div className="rounded-xl bg-[#0B0D10] border border-white/10 p-3.5 font-mono text-xs sm:text-sm text-white flex flex-wrap items-center justify-between gap-2">
+                              <span>Verified Ratio (1.00) × Contract Cap (₹2,500)</span>
+                              <span className="text-[#34D399] font-bold text-base">
+                                = ₹2,500.00 Payout
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Interactive Threshold Progress Bars */}
+                          <div className="rounded-2xl bg-[#131926]/90 border border-white/15 p-5 space-y-3.5">
+                            <div className="text-[11px] font-mono text-white/50 uppercase">
+                              POLICY THRESHOLD GATES &amp; DEDUCTION METERS
+                            </div>
+
+                            {[
+                              {
+                                label: 'Acceptance Criteria Verified Ratio',
+                                valueText: '3 / 3 Criteria (100%)',
+                                pct: 100,
+                                badge: 'ELIGIBLE',
+                              },
+                              {
+                                label: 'Automated CI Statement Coverage',
+                                valueText: '92.4% (Min Threshold ≥ 80%)',
+                                pct: 92,
+                                badge: 'PASSED',
+                              },
+                              {
+                                label: 'Critical & High Security Vulnerabilities',
+                                valueText: '0 Found (Max Permitted: 0)',
+                                pct: 100,
+                                badge: 'CLEAN',
+                              },
+                            ].map((bar) => (
+                              <div key={bar.label} className="space-y-1.5">
+                                <div className="flex items-center justify-between text-xs font-mono">
+                                  <span className="text-white/80">{bar.label}</span>
+                                  <span className="text-[#34D399] font-semibold">
+                                    {bar.valueText}
+                                  </span>
+                                </div>
+                                <div className="w-full h-2 rounded-full bg-[#0B0D10] overflow-hidden border border-white/10">
+                                  <div
+                                    className="h-full bg-gradient-to-r from-[#059669] to-[#34D399] rounded-full"
+                                    style={{ width: `${bar.pct}%` }}
+                                  />
+                                </div>
+                              </div>
+                            ))}
+
+                            <div className="pt-2 border-t border-white/10 flex items-center justify-between text-xs font-mono">
+                              <span className="text-white/55">Mandatory Fiduciary Reviewer Gate</span>
+                              <span className="text-[#34D399] font-bold">
+                                ✓ Human Sign-Off Enforced
+                              </span>
+                            </div>
+                          </div>
+                        </motion.div>
+                      )}
+
+                      {/* =====================================================
+                          MOCKUP 04: TAMPER-EVIDENT EVIDENCE PASSPORT (SHA-256)
+                         ===================================================== */}
+                      {activePillar === 3 && (
+                        <motion.div
+                          key="pillar-mockup-3"
+                          initial={{ opacity: 0, y: 12, scale: 0.98 }}
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          exit={{ opacity: 0, y: -10, scale: 0.98 }}
+                          transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                          className="space-y-4 my-auto"
+                        >
+                          {/* Cryptographic Certificate Card */}
+                          <div className="rounded-2xl bg-[#131926]/95 border border-[#10B981]/40 p-5 shadow-2xl space-y-4">
+                            <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-3.5">
+                              <div className="flex items-center gap-3">
+                                <div className="w-10 h-10 rounded-xl bg-[#10B981]/20 border border-[#10B981]/45 flex items-center justify-center shadow-[0_0_24px_rgba(16,185,129,0.3)]">
+                                  <ShieldCheck className="w-5 h-5 text-[#34D399]" />
+                                </div>
+                                <div>
+                                  <div className="text-[11px] font-mono text-[#34D399]">
+                                    TRUSTCHAIN CRYPTOGRAPHIC CERTIFICATE
+                                  </div>
+                                  <div className="text-base font-bold text-white">
+                                    Evidence Passport #pass_ms_01
+                                  </div>
+                                </div>
+                              </div>
+                              <span className="px-2.5 py-1 rounded-md bg-[#10B981]/20 border border-[#10B981]/40 text-xs font-mono font-bold text-[#34D399]">
+                                SEALED ✓
+                              </span>
+                            </div>
+
+                            {/* GitHub Commit & Provenance Badge Row */}
+                            <div className="grid grid-cols-2 gap-3 text-xs font-mono">
+                              <div className="rounded-xl bg-[#0B0D10] border border-white/10 p-3 space-y-1">
+                                <div className="text-[10px] text-white/45">GITHUB COMMIT BADGE</div>
+                                <div className="flex items-center gap-1.5 text-[#34D399] font-semibold">
+                                  <GitCommit className="w-3.5 h-3.5" />
+                                  <span>3e4e90ce6cee</span>
+                                </div>
+                              </div>
+                              <div className="rounded-xl bg-[#0B0D10] border border-white/10 p-3 space-y-1">
+                                <div className="text-[10px] text-white/45">SETTLEMENT UTR</div>
+                                <div className="text-white font-semibold">
+                                  RZP · 432918475612
+                                </div>
+                              </div>
+                            </div>
+
+                            {/* Glowing 4-Block SHA-256 Hash Chain */}
+                            <div className="space-y-2">
+                              <div className="text-[11px] font-mono text-white/50">
+                                IMMUTABLE SHA-256 MERKLE AUDIT CHAIN
+                              </div>
+                              <div className="space-y-1.5 font-mono text-[11px]">
+                                {[
+                                  {
+                                    block: 'BLOCK #01 · CONTRACT LOCK',
+                                    hash: 'sha256:4a81f0c2e91b...d308',
+                                  },
+                                  {
+                                    block: 'BLOCK #02 · GITHUB PR & AST',
+                                    hash: 'sha256:9f84127e46c6...81f3',
+                                  },
+                                  {
+                                    block: 'BLOCK #03 · HUMAN SIGN-OFF & PAYOUT',
+                                    hash: 'sha256:7d91c4e8b204...88d2',
+                                  },
+                                ].map((b) => (
+                                  <div
+                                    key={b.block}
+                                    className="rounded-lg bg-[#0B0D10] border border-[#10B981]/25 px-3 py-2 flex items-center justify-between gap-2"
+                                  >
+                                    <span className="text-white/75">{b.block}</span>
+                                    <span className="text-[#34D399]">{b.hash}</span>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+
+                    {/* Bottom Card Footer */}
+                    <div className="pt-4 border-t border-white/10 flex items-center justify-between text-xs font-mono text-white/45">
+                      <span>Veridex Fiduciary Engine · 60fps Sync</span>
+                      <button
+                        type="button"
+                        onClick={handleOpenJuryDemo}
+                        className="text-[#34D399] hover:underline cursor-pointer font-semibold"
+                      >
+                        Try Live in Sandbox &rarr;
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
-
-          {/* PART 2: 100% AUTOMATIC 3-SCENARIO LOOPING VISUAL THEATER */}
-          <div ref={scenarioTheaterRef} className="py-12 sm:py-16">
-            <VeridexShowcasePlayer
-              onGetStarted={() => onOpenAuth('CREATE_ACCOUNT')}
-              onLaunchJuryDemo={handleOpenJuryDemo}
-            />
-          </div>
         </div>
       </section>
 
-      {/* SECTION 3: GLOBAL UNIFIED SITE FOOTER */}
+      {/* GLOBAL SITE FOOTER */}
       <SiteFooter onNavigateAuth={(mode) => onOpenAuth(mode)} variant="light" />
-
-      {/* MOBILE BOTTOM-CENTER CIRCULAR MENU BUTTON -> ELEVATED 4-ITEM FLOATING CAPSULE NAVBAR (Positioned above the bottom-left Embarko badge so neither overlaps) */}
-      <div
-        ref={mobileNavContainerRef}
-        className={`md:hidden fixed inset-x-0 bottom-[calc(3.25rem+env(safe-area-inset-bottom))] z-50 flex flex-col items-center pointer-events-none px-3 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-          mobileNavVisible
-            ? 'translate-y-0 opacity-100'
-            : 'translate-y-32 opacity-0'
-        }`}
-      >
-        {/* EXPANDED 4-ITEM ELEVATED FLOATING CAPSULE NAVBAR (Appears slightly above the circular bottom-center button when triggered) */}
-        <div
-          data-testid="landing-mobile-floating-4-navbar"
-          aria-hidden={!mobileNavExpanded}
-          className={`w-full max-w-[358px] mb-3 rounded-full bg-[#E5E7EB]/95 backdrop-blur-2xl border border-white/85 shadow-[0_18px_42px_rgba(15,23,42,0.22),0_4px_12px_rgba(15,23,42,0.08)] p-1.5 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] origin-bottom ${
-            mobileNavExpanded
-              ? 'pointer-events-auto scale-100 opacity-100 translate-y-0'
-              : 'pointer-events-none scale-75 opacity-0 translate-y-6 h-0 mb-0 p-0 overflow-hidden border-0'
-          }`}
-        >
-          <div className="grid grid-cols-4 gap-1 items-center">
-            {[
-              {
-                id: 'overview' as const,
-                label: 'Overview',
-                action: () => {
-                  setActiveLandingNav('overview');
-                  setMobileNavExpanded(false);
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                },
-                icon: (
-                  <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.1}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" />
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M14 2v6h6M9 15l2 2 4-4" />
-                  </svg>
-                ),
-              },
-              {
-                id: 'flow' as const,
-                label: 'How It Works',
-                action: () => {
-                  setActiveLandingNav('flow');
-                  setMobileNavExpanded(false);
-                  scrollToVideo();
-                },
-                icon: (
-                  <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.1}>
-                    <rect x="3" y="3" width="7" height="7" rx="1.75" />
-                    <rect x="14" y="3" width="7" height="7" rx="1.75" />
-                    <rect x="3" y="14" width="7" height="7" rx="1.75" />
-                    <rect x="14" y="14" width="7" height="7" rx="1.75" />
-                  </svg>
-                ),
-              },
-              {
-                id: 'test' as const,
-                label: '45s Test',
-                action: () => {
-                  setActiveLandingNav('test');
-                  setMobileNavExpanded(false);
-                  handleOpenJuryDemo();
-                },
-                icon: (
-                  <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.1}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
-                  </svg>
-                ),
-              },
-              {
-                id: 'escrow' as const,
-                label: 'Escrow',
-                action: () => {
-                  setActiveLandingNav('escrow');
-                  setMobileNavExpanded(false);
-                  onOpenAuth('CREATE_ACCOUNT');
-                },
-                icon: (
-                  <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.1}>
-                    <circle cx="12" cy="12" r="9" />
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4m0 4h.01" />
-                  </svg>
-                ),
-              },
-            ].map((item) => {
-              const isActive = activeLandingNav === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={item.action}
-                  className={`min-w-0 min-h-[52px] py-1.5 px-1 rounded-full flex flex-col items-center justify-center gap-0.5 transition-all duration-200 cursor-pointer active:scale-95 ${
-                    isActive
-                      ? 'bg-white/95 text-[#0F172A] shadow-[0_2px_10px_rgba(15,23,42,0.1)] font-bold'
-                      : 'text-[#4B5563] hover:text-[#111827] font-medium'
-                  }`}
-                >
-                  <div
-                    className={`w-7 h-7 rounded-xl flex items-center justify-center transition-colors ${
-                      isActive
-                        ? 'bg-[#2563EB] text-white shadow-xs'
-                        : 'text-[#4B5563]'
-                    }`}
-                  >
-                    {item.icon}
-                  </div>
-                  <span className="text-[10.5px] leading-tight truncate max-w-full px-1">
-                    {item.label}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* SOFT TACTILE CIRCULAR 2x2 GRID BUTTON AT BOTTOM-CENTER (Matches image_20a90cae.png) */}
-        <button
-          type="button"
-          data-testid="landing-mobile-morphing-nav-pill"
-          aria-expanded={mobileNavExpanded}
-          aria-label={
-            mobileNavExpanded
-              ? 'Collapse 4-item navigation menu'
-              : 'Expand 4-item navigation menu'
-          }
-          onClick={() => setMobileNavExpanded((prev) => !prev)}
-          className={`pointer-events-auto w-14 h-14 rounded-full flex items-center justify-center transition-all duration-200 active:scale-95 cursor-pointer border ${
-            mobileNavExpanded
-              ? 'bg-[#0F172A] text-white border-[#0F172A] shadow-[0_14px_30px_rgba(15,23,42,0.28)]'
-              : 'bg-gradient-to-b from-[#F4F5F7] to-[#E5E7EB] text-[#4B5563] border-white/90 shadow-[0_10px_24px_rgba(15,23,42,0.16),inset_0_1px_1px_rgba(255,255,255,0.9)]'
-          }`}
-        >
-          <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.85}>
-            <rect x="4" y="4" width="6.5" height="6.5" rx="1.8" />
-            <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8" />
-            <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8" />
-            <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8" />
-          </svg>
-        </button>
-      </div>
     </div>
   );
 }

@@ -23,6 +23,15 @@ const SPA_ROUTES = [
 function staticSpaRoutesPlugin(): Plugin {
   return {
     name: 'veridex-static-spa-routes',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        if (req.url && (req.url === '/brag.mp4' || req.url.startsWith('/brag.mp4?'))) {
+          res.setHeader('Content-Type', 'video/mp4');
+          res.setHeader('Content-Disposition', 'attachment; filename="brag.mp4"');
+        }
+        next();
+      });
+    },
     closeBundle() {
       const distDir = path.resolve(__dirname, 'dist');
       const indexHtml = path.join(distDir, 'index.html');
