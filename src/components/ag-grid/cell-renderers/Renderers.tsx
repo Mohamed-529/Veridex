@@ -59,7 +59,7 @@ export function PaymentStatusRenderer(params: ICellRendererParams) {
           className="text-[9px] font-mono text-[#475569] bg-[#F1F5F9] px-1 py-0.5 rounded border border-[#E2E8F0]"
           title={`Execution Mode: ${mode}`}
         >
-          {mode === 'PAYPAL_SANDBOX' ? 'LIVE-SB' : 'SIM'}
+          {mode === 'PAYPAL_SANDBOX' || mode === 'RAZORPAY_TEST_MODE' ? 'RZP-TEST' : 'SIM'}
         </span>
       )}
     </div>

@@ -14,15 +14,15 @@ const INFO_MODAL_CONTENT: Record<
   { badge: string; title: string; summary: string; points: string[] }
 > = {
   PAYPAL_HOLD: {
-    badge: 'PayPal Orders v2 · Non-Custodial',
-    title: '29-Day PayPal Authorization Hold',
+    badge: 'Razorpay Test Mode · Non-Custodial',
+    title: '29-Day Escrow Authorization Hold',
     summary:
-      'Veridex never takes custody of client funds. Every milestone uses PayPal Orders v2 with intent=AUTHORIZE so funds remain protected in your PayPal funding source until you explicitly approve capture.',
+      'Veridex never takes custody of client funds. Every milestone uses Razorpay Test Mode delayed-capture authorization holds so funds remain protected in your funding source until you explicitly approve capture.',
     points: [
       'Authorization holds protect milestone budgets for up to 29 days.',
       'Funds are never transferred to Veridex or released early.',
       'Clients can void or cancel an unused authorization if deliverables are rejected.',
-      'All payment operations enforce server-side cent-safe math and idempotency keys.',
+      'All payment operations enforce server-side decimal-safe INR math and idempotency keys.',
     ],
   },
   HUMAN_GATE: {
@@ -31,7 +31,7 @@ const INFO_MODAL_CONTENT: Record<
     summary:
       'Our Tri-Agent AI (Evidence, Risk, and Arbitrator agents) inspects code and provides clear recommendations — but AI agents can NEVER approve, capture, or move money.',
     points: [
-      'Mandatory human client approval is enforced on the backend before any PayPal capture.',
+      'Mandatory human client approval is enforced on the backend before any Razorpay capture.',
       'Strict separation of duties: developers can never approve their own deliverables.',
       'The deterministic Settlement Policy Engine caps every payout to the agreed contract formula.',
       'Every approval decision and rationale is permanently recorded in the audit ledger.',
@@ -41,7 +41,7 @@ const INFO_MODAL_CONTENT: Record<
     badge: 'Veridex Legal',
     title: 'Terms of Service',
     summary:
-      'By creating an account or managing software milestones on Veridex, Clients and Developers agree to transparent milestone-based verification and non-custodial PayPal settlement.',
+      'By creating an account or managing software milestones on Veridex, Clients and Developers agree to transparent milestone-based verification and non-custodial Razorpay INR settlement.',
     points: [
       'Clients define clear milestone scope, budgets, and acceptance criteria before work begins.',
       'Developers retain ownership of submitted work until the corresponding milestone is settled.',
@@ -57,7 +57,7 @@ const INFO_MODAL_CONTENT: Record<
     points: [
       'Passwords are salted and hashed (scrypt on server / SHA-256 in static preview) — never stored in plain text.',
       'External GitHub repositories and CI artifacts are treated as untrusted input and never executed inside the API server.',
-      'PayPal API credentials are strictly isolated on the backend and never exposed to frontend code.',
+      'Razorpay API credentials are strictly isolated on the backend and never exposed to frontend code.',
       'Users can sign out or revoke sessions at any time.',
     ],
   },
@@ -65,7 +65,7 @@ const INFO_MODAL_CONTENT: Record<
     badge: 'Tamper-Evident Ledger',
     title: 'Cryptographic SHA-256 Audit Chain',
     summary:
-      'Every contract creation, GitHub evidence submission, AI evaluation, human approval, and PayPal state transition is linked in an append-only hash-chained audit trail.',
+      'Every contract creation, GitHub evidence submission, AI evaluation, human approval, and Razorpay settlement state transition is linked in an append-only hash-chained audit trail.',
     points: [
       'Each audit entry hashes the previous entry hash + canonical event payload.',
       'Any tampering breaks chain continuity and is immediately flagged by Audit Replay.',
@@ -107,7 +107,7 @@ export function SiteFooter({
               <span>&copy; 2026 Veridex &middot; SHA-256 Audit Ledger</span>
             </div>
             <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-[#526058]">
-              <span>Cashfree PG Sandbox</span>
+              <span>Razorpay Test Mode</span>
               <span>&middot;</span>
               <span>Tri-Agent AST Verification</span>
               <span>&middot;</span>
@@ -142,7 +142,7 @@ export function SiteFooter({
                 </div>
 
                 <p className="text-xs text-[#3D4D44] leading-relaxed max-w-sm">
-                  Autonomous software escrow &amp; tri-agent verification engine connecting real GitHub delivery to deterministic INR &amp; PayPal settlement.
+                  Autonomous software escrow &amp; tri-agent verification engine connecting real GitHub delivery to deterministic INR &amp; Razorpay settlement.
                 </p>
 
                 <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] font-mono text-[#3D4D44]">
@@ -151,7 +151,7 @@ export function SiteFooter({
                     onClick={() => setActiveInfoKey('PAYPAL_HOLD')}
                     className="px-2.5 py-1 rounded bg-white/90 hover:bg-white hover:text-[#132019] border border-[#E6E2D6] transition cursor-pointer"
                   >
-                    UPI &amp; Orders v2
+                    UPI &amp; Razorpay Test
                   </button>
                   <button
                     type="button"

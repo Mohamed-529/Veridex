@@ -12,7 +12,7 @@ const STEPS: StepItem[] = [
     num: 1,
     label: 'Idea Shared',
     status: 'done',
-    caption: 'You shared your project requirements and safely reserved the budget with PayPal.',
+    caption: 'You shared your project requirements and safely reserved the budget with Razorpay Test Mode.',
   },
   {
     num: 2,
@@ -30,7 +30,7 @@ const STEPS: StepItem[] = [
     num: 4,
     label: 'You Approve',
     status: 'upcoming',
-    caption: 'Only when you tap Approve does PayPal release the payment to your developer.',
+    caption: 'Only when you tap Approve does Razorpay release the payment to your developer.',
   },
 ];
 

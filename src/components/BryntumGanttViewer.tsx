@@ -351,7 +351,7 @@ export const DEFAULT_BRYNTUM_TASKS: ContractScheduleTask[] = [
         milestoneId: 'ms_demo_03',
         parentId: 'ms_demo_03',
         sequenceOrder: 2,
-        name: 'Task 3.2: PayPal Orders API v2 & Webhook Engine [SECURITY_SCAN]',
+        name: 'Task 3.2: Razorpay Orders & Webhook Settlement Engine [SECURITY_SCAN]',
         startDate: '2026-11-23',
         endDate: '2026-11-28',
         duration: 5,
@@ -359,7 +359,7 @@ export const DEFAULT_BRYNTUM_TASKS: ContractScheduleTask[] = [
         percentDone: 0,
         baselineStartDate: '2026-11-20',
         baselineEndDate: '2026-11-25',
-        baselines: [{ startDate: '2026-11-20', endDate: '2026-11-25', label: 'PayPal Baseline' }],
+        baselines: [{ startDate: '2026-11-20', endDate: '2026-11-25', label: 'Razorpay Baseline' }],
         actualSubmittedAt: null,
         status: 'ACTIVE',
         paymentStatus: 'NOT_READY',
@@ -413,7 +413,7 @@ export const DEFAULT_BRYNTUM_DEPENDENCIES: ContractScheduleDependency[] = [
   },
 ];
 
-function formatUsdCents(cents: number | null | undefined): string {
+function formatInrCents(cents: number | null | undefined): string {
   if (typeof cents !== 'number' || Number.isNaN(cents)) {
     return '₹0.00';
   }
@@ -518,7 +518,7 @@ const GANTT_COLUMNS: GridColumnConfig[] = [
         (record?.get ? record.get('agreedAmountCents') : 0) ??
         0;
       if (cents === 0) return `<span style="color:#64748b;font-family:monospace;">—</span>`;
-      return `<span style="font-family:monospace;font-weight:700;color:#0F172A;">${formatUsdCents(cents)}</span>`;
+      return `<span style="font-family:monospace;font-weight:700;color:#0F172A;">${formatInrCents(cents)}</span>`;
     },
   },
   {

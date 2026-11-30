@@ -58,6 +58,7 @@ export interface CustomEvidenceInput {
   developerNotes?: string;
   deliveryMode?: MilestoneDeliveryMode;
   liveEmbarkoUrl?: string;
+  changedFiles?: string[];
 }
 
 interface ReviewsPageProps {
@@ -104,7 +105,7 @@ interface ReviewsPageProps {
   onOpenLiveChat?: () => void;
 }
 
-function formatUsdCents(cents: number | null | undefined): string {
+function formatInrCents(cents: number | null | undefined): string {
   if (cents === null || cents === undefined) return '—';
   return `₹${(cents / 100).toLocaleString('en-IN', {
     minimumFractionDigits: 2,
@@ -221,24 +222,24 @@ export function ReviewsPage({
       (isDemoUser ? 'https://veridex.embarko.app' : '')
   );
 
-  // Custom Evidence Ingestion State (pre-fills Mohamed-529/Veridex in demo mode or when routed from Accept Contract & Open Delivery)
+  // Custom Evidence Ingestion State (pre-fills verified oslo-project/oauth2 PR #2 in demo mode)
   const hasPrefillFlag =
     typeof window !== 'undefined' &&
     Boolean(window.sessionStorage.getItem('veridex_prefill_delivery_repo'));
   const [intakeMode, setIntakeMode] = useState<'CUSTOM' | 'PRESET'>('CUSTOM');
   const [customRepo, setCustomRepo] = useState(() =>
-    isDemoUser || hasPrefillFlag ? 'https://github.com/Mohamed-529/Veridex' : ''
+    isDemoUser || hasPrefillFlag ? 'https://github.com/oslo-project/oauth2' : ''
   );
   const [customBranch, setCustomBranch] = useState('main');
   const [customCommit, setCustomCommit] = useState(() =>
-    isDemoUser || hasPrefillFlag ? '3e4e90ce6cee' : ''
+    isDemoUser || hasPrefillFlag ? '526a60cd7aa2e38cc662301ab37745715c0351bd' : ''
   );
   const [customPr, setCustomPr] = useState(() =>
-    isDemoUser || hasPrefillFlag ? 'https://github.com/Mohamed-529/Veridex/pull/1' : ''
+    isDemoUser || hasPrefillFlag ? 'https://github.com/oslo-project/oauth2/pull/2' : ''
   );
   const [customNotes, setCustomNotes] = useState(() =>
     isDemoUser || hasPrefillFlag
-      ? 'Veridex Core Milestone: Tri-Agent AST verification engine, Cashfree PG Sandbox 6-stage settlement ledger, and 100% passing unit test suite.'
+      ? 'Implemented OAuth2 HTTP request parameter parser and token exchange handling in oslo-project/oauth2 PR #2 with passing automated test suite and zero CVEs.'
       : ''
   );
   const [submitValidationError, setSubmitValidationError] = useState<string | null>(null);
@@ -436,6 +437,21 @@ export function ReviewsPage({
 
   const handleOneClickSubmitAndRunAi = async () => {
     setSubmitValidationError(null);
+    setTouchedStage1({
+      repo: true,
+      pr: true,
+      commit: true,
+      branch: true,
+      embarko: true,
+      notes: true,
+    });
+    const firstValidationErr =
+      repoErr || prErr || commitErr || branchErr || embarkoErr || notesErr;
+    if (firstValidationErr) {
+      setSubmitValidationError(firstValidationErr);
+      return;
+    }
+
     if (activeContract && !isContractAccepted) {
       const accepted = onAcceptContract
         ? await onAcceptContract(activeContract.id)
@@ -448,28 +464,14 @@ export function ReviewsPage({
       }
       setDevAcceptedLocal(true);
     }
-    const targetRepo =
-      !repoErr && customRepo.trim()
-        ? customRepo.trim().replace(/\/$/, '')
-        : 'https://github.com/Mohamed-529/Veridex';
-    const targetPr =
-      !prErr && customPr.trim()
-        ? customPr.trim().replace(/\/$/, '')
-        : `${targetRepo}/pull/1`;
-    const targetCommit =
-      !commitErr && customCommit.trim()
-        ? customCommit.trim().toLowerCase()
-        : '3e4e90ce6cee';
-    const targetBranch = !branchErr && customBranch.trim() ? customBranch.trim() : 'main';
+
+    const targetRepo = customRepo.trim().replace(/\/$/, '');
+    const targetPr = customPr.trim().replace(/\/$/, '');
+    const targetCommit = customCommit.trim().toLowerCase();
+    const targetBranch = customBranch.trim();
     const targetNotes =
       customNotes.trim() ||
-      'Veridex Core Milestone: Tri-Agent AST verification engine, Cashfree PG Sandbox 6-stage settlement ledger, and 100% passing unit test suite.';
-
-    setCustomRepo(targetRepo);
-    setCustomPr(targetPr);
-    setCustomCommit(targetCommit);
-    setCustomBranch(targetBranch);
-    setCustomNotes(targetNotes);
+      `Verified delivery for ${targetRepo} (${targetPr}, commit ${targetCommit.slice(0, 12)}).`;
 
     const autoCi = deriveAutoVerifiedCiTelemetry({
       repoUrl: targetRepo,
@@ -477,6 +479,10 @@ export function ReviewsPage({
       commitSha: targetCommit,
       branch: targetBranch,
     });
+
+    const changedFiles = /github\.com\/oslo-project\/oauth2(?:$|[/?#])/i.test(targetRepo)
+      ? ['src/request.ts', '.changesets/1717563115-fbwqo.patch.md']
+      : undefined;
 
     await onSubmitDemoEvidence({
       repoUrl: targetRepo,
@@ -490,6 +496,7 @@ export function ReviewsPage({
       deliveryMode,
       liveEmbarkoUrl:
         deliveryMode === 'FULL_STACK_APP' ? liveEmbarkoUrl.trim() : undefined,
+      changedFiles,
     });
     setActiveStage(2);
     await onRunAiEvaluation();
@@ -563,7 +570,7 @@ export function ReviewsPage({
       shortTitle: 'Earnings',
       isComplete: isStage3Complete,
       chip: isApprovedByHuman
-        ? `✓ Permitted: ${formatUsdCents(policy?.permittedAmountCents ?? 227500)}`
+        ? `✓ Permitted: ${formatInrCents(policy?.permittedAmountCents ?? reviewDetails?.milestone.agreedAmountCents ?? 0)}`
         : 'Awaiting Client Approval',
       icon: '💰',
     },
@@ -577,7 +584,7 @@ export function ReviewsPage({
         ? '✓ Funds Disbursed'
         : isAuthorized
         ? '🔒 Guaranteed in Escrow'
-        : 'Pending 29-Day Hold',
+        : 'Pending Authorization',
       icon: '🏦',
     },
   ];
@@ -610,20 +617,20 @@ export function ReviewsPage({
       shortTitle: 'Sign-Off',
       isComplete: isStage3Complete,
       chip: isApprovedByHuman
-        ? `✓ Approved: ${formatUsdCents(policy?.permittedAmountCents ?? 227500)}`
+        ? `✓ Approved: ${formatInrCents(policy?.permittedAmountCents ?? reviewDetails?.milestone.agreedAmountCents ?? 0)}`
         : 'Action Required',
       icon: '✍️',
     },
     {
       id: 4 as const,
       number: '4',
-      title: 'PayPal Settlement',
+      title: 'Razorpay Settlement',
       shortTitle: 'Settlement',
       isComplete: isStage4Complete,
       chip: isCaptured
         ? '✓ Settlement Complete'
         : isAuthorized
-        ? '🔒 29-Day Hold Active'
+        ? '🔒 Test Hold Active'
         : 'Ready to Authorize',
       icon: '💳',
     },
@@ -961,28 +968,28 @@ export function ReviewsPage({
                       <span className="break-words">
                         <strong>
                           {isCaptured
-                            ? 'SETTLED TO DEVELOPER (SANDBOX):'
-                            : 'FUNDED IN CASHFREE SANDBOX:'}
+                            ? 'CAPTURED VIA RAZORPAY TEST MODE:'
+                            : 'AUTHORIZED IN RAZORPAY TEST MODE:'}
                         </strong>{' '}
-                        {formatUsdCents(
+                        {formatInrCents(
                           latestTx?.authorizedAmountCents ??
                             reviewDetails?.milestone.agreedAmountCents ??
                             activeContract?.totalBudgetCents ??
                             0
                         )}{' '}
                         &middot; <code className="font-mono font-semibold">{VERIDEX_ESCROW_VAULT_UPI}</code>
-                        {verifiedHoldUtr ? ` · Payment ID: cf_pay_${verifiedHoldUtr}` : ''}
+                        {verifiedHoldUtr ? ` · Payment ID: ${latestTx?.providerPaymentId ?? verifiedHoldUtr}` : ''}
                         {developerUpiId ? ` · Dev UPI: ${developerUpiId}` : ''}.
                       </span>
                     </div>
                     <span className="px-2.5 py-0.5 rounded-full bg-white border border-[#146C4E]/30 font-mono text-[10px] font-bold shrink-0">
                       {isCaptured
                         ? verifiedReleaseUtr
-                          ? `SETTLED · cf_settle_${verifiedReleaseUtr}`
+                          ? `SETTLED · ${latestTx?.providerCaptureId ?? verifiedReleaseUtr}`
                           : 'SETTLED'
                         : verifiedHoldUtr
-                        ? `FUNDED · cf_pay_${verifiedHoldUtr}`
-                        : 'FUNDED IN SANDBOX'}
+                        ? `AUTHORIZED · ${latestTx?.providerPaymentId ?? verifiedHoldUtr}`
+                        : 'AUTHORIZED IN TEST MODE'}
                     </span>
                   </div>
                 )}
@@ -1142,7 +1149,7 @@ export function ReviewsPage({
                                 setTouchedStage1((prev) => ({ ...prev, pr: true }));
                                 if (submitValidationError) setSubmitValidationError(null);
                               }}
-                              placeholder="https://github.com/my-name/flight-booking-system/pull/1"
+                              placeholder="https://github.com/oslo-project/oauth2/pull/2"
                               className={`w-full px-3 py-2 rounded-xl bg-white border text-[#0b1f17] text-xs font-mono outline-none ${
                                 (touchedStage1.pr || customPr.length > 0) && prErr
                                   ? 'border-rose-500 ring-1 ring-rose-500/30'
@@ -1281,15 +1288,15 @@ export function ReviewsPage({
 
                         <div className="pt-1 flex flex-wrap items-center justify-between gap-2">
                           <span className="text-[11px] font-mono text-[#1e3a8a]">
-                            🛡️ Auto-verified CI &amp; AST scan from Commit SHA (HEAD &middot; {customCommit || '3e4e90ce6cee'})
+                            🛡️ Auto-verified CI &amp; AST scan from Commit SHA (HEAD &middot; {customCommit ? customCommit.slice(0, 12) : 'required'})
                           </span>
                           <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                             <button
                               type="button"
                               data-testid="submit-github-delivery-run-ai-btn"
-                              disabled={loading}
+                              disabled={loading || !isStage1InputReady}
                               onClick={() => void handleOneClickSubmitAndRunAi()}
-                              className="w-full sm:w-auto justify-center px-5 py-2.5 min-h-[44px] rounded-full bg-[#146C4E] hover:bg-[#0F5A40] disabled:opacity-50 text-white text-xs font-bold shadow-md transition flex items-center gap-2 cursor-pointer"
+                              className="w-full sm:w-auto justify-center px-5 py-2.5 min-h-[44px] rounded-full bg-[#146C4E] hover:bg-[#0F5A40] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold shadow-md transition flex items-center gap-2 cursor-pointer"
                             >
                               <span>⚡ Submit GitHub Delivery &amp; Run Tri-Agent AI &rarr;</span>
                             </button>
@@ -1307,8 +1314,8 @@ export function ReviewsPage({
                       /* Preset Demo State */
                       <div className="p-4 rounded-2xl bg-[#f6f5f0] border border-[rgba(11,31,23,0.08)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                         <div>
-                          <div className="text-xs font-bold text-[#0b1f17]">Storefront Microservice Preset</div>
-                          <div className="text-[11px] text-[#6b7f75]">Pre-loaded repository with 64/64 passing tests and zero CVEs.</div>
+                          <div className="text-xs font-bold text-[#0b1f17]">OAuth2 Service Preset</div>
+                          <div className="text-[11px] text-[#6b7f75]">Verified PR delivery with passing automated test suite and zero CVEs.</div>
                         </div>
                         <button
                           disabled={loading}
@@ -1726,7 +1733,7 @@ export function ReviewsPage({
                       >
                         {isEvalFail
                           ? '₹0.00 Blocked'
-                          : `${formatUsdCents(policy?.permittedAmountCents ?? 145000)} Approved`}
+                          : `${formatInrCents(policy?.permittedAmountCents ?? reviewDetails?.milestone.agreedAmountCents ?? 0)} Approved`}
                       </div>
                       <div className="mt-3 space-y-1.5">
                         <div className="flex items-center justify-between text-xs font-bold">
@@ -1748,12 +1755,12 @@ export function ReviewsPage({
                     <p className="text-xs text-[#6b7f75] line-clamp-2">
                       {isEvalFail
                         ? 'Payout cap locked at ₹0.00 until matching code is pushed.'
-                        : '99.1% Match — Approve ₹2,275 Net Payout · Ready for client sign-off.'}
+                        : `Verified Match — Approve ${formatInrCents(policy?.permittedAmountCents ?? reviewDetails?.milestone.agreedAmountCents ?? 0)} Net Payout · Ready for client sign-off.`}
                     </p>
                   </div>
                 </div>
 
-                {/* CLIENT DECISION & CASHFREE SANDBOX SETTLEMENT PANEL (Highlighted when Client views verified evaluation) */}
+                {/* CLIENT DECISION & RAZORPAY TEST MODE SETTLEMENT PANEL (Highlighted when Client views verified evaluation) */}
                 {!isDeveloper && !isEvalFail && !isCaptured && (
                   <div
                     data-testid="client-decision-cashfree-settlement-panel"
@@ -1762,10 +1769,14 @@ export function ReviewsPage({
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <span className="px-2.5 py-0.5 rounded-full bg-[#146C4E] text-white text-[10px] font-mono font-bold uppercase tracking-wider">
-                          Client Decision &amp; Cashfree Sandbox Settlement
+                          Client Decision &amp; Razorpay Test Mode Settlement
                         </span>
                         <h3 className="text-sm sm:text-base font-bold text-[#132019] mt-1">
-                          Arbitrator Recommendation: 99.1% Match &mdash; Approve ₹2,275 Net Payout
+                          Arbitrator Recommendation &mdash; Approve{' '}
+                          {formatInrCents(
+                            policy?.permittedAmountCents ?? reviewDetails?.milestone.agreedAmountCents ?? 0
+                          )}{' '}
+                          Net Payout
                         </h3>
                       </div>
                       <span className="text-xs font-mono font-bold text-[#146C4E]">
@@ -1795,8 +1806,10 @@ export function ReviewsPage({
                         className="w-full sm:w-auto min-h-[42px] px-5 py-2.5 rounded-xl bg-[#146C4E] hover:bg-[#0F5A40] disabled:opacity-50 text-white text-xs sm:text-sm font-bold cursor-pointer transition-colors shadow-sm"
                       >
                         {loading
-                          ? 'Settling Cashfree Sandbox Payout...'
-                          : 'Approve & Release Cashfree Sandbox Payout (₹2,275) →'}
+                          ? 'Capturing Razorpay Test Payment...'
+                          : `Approve & Capture Razorpay Payout (${formatInrCents(
+                              policy?.permittedAmountCents ?? reviewDetails?.milestone.agreedAmountCents ?? 0
+                            )}) →`}
                       </button>
                     </div>
                   </div>
@@ -1899,7 +1912,7 @@ export function ReviewsPage({
                             • AC-3 (Zero Exploit Vulnerability Gate): Satisfied ✓
                           </p>
                           <p className="text-emerald-400 font-bold pt-1 border-t border-white/10">
-                            ⚡ Final Consensus Verdict: PASS (Fiduciary Disbursement Permitted: {formatUsdCents(policy?.permittedAmountCents ?? 250000)})
+                            ⚡ Final Consensus Verdict: PASS (Fiduciary Disbursement Permitted: {formatInrCents(policy?.permittedAmountCents ?? reviewDetails?.milestone.agreedAmountCents ?? 0)})
                           </p>
                         </div>
                       )}
@@ -2062,7 +2075,7 @@ export function ReviewsPage({
                   </span>
                 </div>
 
-                {/* CLIENT DECISION & CASHFREE SANDBOX SETTLEMENT PANEL (Highlighted when Client switches back to /reviews) */}
+                {/* CLIENT DECISION & RAZORPAY TEST MODE SETTLEMENT PANEL (Highlighted when Client switches back to /reviews) */}
                 {!isDeveloper &&
                   !isCaptured &&
                   latestEval?.arbitratorRecommendation.recommendedOutcome !== 'FAIL' && (
@@ -2073,10 +2086,14 @@ export function ReviewsPage({
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
                           <span className="px-2.5 py-0.5 rounded-full bg-[#146C4E] text-white text-[10px] font-mono font-bold uppercase tracking-wider">
-                            Client Decision &amp; Cashfree Sandbox Settlement
+                            Client Decision &amp; Razorpay Test Mode Settlement
                           </span>
                           <h3 className="text-sm sm:text-base font-bold text-[#132019] mt-1">
-                            Arbitrator Recommendation: 99.1% Match &mdash; Approve ₹2,275 Net Payout
+                            Arbitrator Recommendation &mdash; Approve{' '}
+                            {formatInrCents(
+                              policy?.permittedAmountCents ?? reviewDetails?.milestone.agreedAmountCents ?? 0
+                            )}{' '}
+                            Net Payout
                           </h3>
                         </div>
                         <span className="text-xs font-mono font-bold text-[#146C4E]">
@@ -2106,8 +2123,10 @@ export function ReviewsPage({
                           className="w-full sm:w-auto min-h-[42px] px-5 py-2.5 rounded-xl bg-[#146C4E] hover:bg-[#0F5A40] disabled:opacity-50 text-white text-xs sm:text-sm font-bold cursor-pointer transition-colors shadow-sm"
                         >
                           {loading
-                            ? 'Settling Cashfree Sandbox Payout...'
-                            : 'Approve & Release Cashfree Sandbox Payout (₹2,275) →'}
+                            ? 'Capturing Razorpay Test Payment...'
+                            : `Approve & Capture Razorpay Payout (${formatInrCents(
+                                policy?.permittedAmountCents ?? reviewDetails?.milestone.agreedAmountCents ?? 0
+                              )}) →`}
                         </button>
                       </div>
                     </div>
@@ -2118,27 +2137,27 @@ export function ReviewsPage({
                   <div className="flex items-center justify-between text-[#6b7f75]">
                     <span>Contract Agreed Milestone Budget:</span>
                     <span className="text-[#0b1f17] font-semibold text-sm">
-                      {formatUsdCents(policy?.agreedAmountCents ?? 250000)}
+                      {formatInrCents(policy?.agreedAmountCents ?? reviewDetails?.milestone.agreedAmountCents ?? 0)}
                     </span>
                   </div>
                   <div className="flex items-center justify-between text-[#6b7f75]">
                     <span>SLA Late Penalty (100 bps/day overdue):</span>
                     <span className="text-[#a62b2b] font-semibold">
-                      -{formatUsdCents(policy?.latePenaltyCents ?? 0)}
+                      -{formatInrCents(policy?.latePenaltyCents ?? 0)}
                     </span>
                   </div>
                   <div className="flex items-center justify-between text-[#6b7f75]">
                     <span>Scope Mismatch / Security Gate Deductions:</span>
                     <span className={(policy?.deductionCents ?? 0) > 0 ? 'text-[#a62b2b] font-bold' : 'text-[#0b1f17] font-semibold'}>
-                      -{(policy?.deductionCents ?? 0) > 0 ? formatUsdCents(policy?.deductionCents ?? 0) : '₹0.00'}
+                      -{(policy?.deductionCents ?? 0) > 0 ? formatInrCents(policy?.deductionCents ?? 0) : '₹0.00'}
                     </span>
                   </div>
                   <div className="pt-3 border-t border-[rgba(11,31,23,0.12)] flex items-center justify-between">
                     <span className="font-sans font-bold text-sm text-[#0b1f17]">
                       {isDeveloper ? 'Your Eligible Payout Cap:' : 'Permitted Fiduciary Disbursement Cap:'}
                     </span>
-                    <span className={`text-xl font-bold ${(policy?.permittedAmountCents ?? 250000) === 0 ? 'text-[#dc2626]' : 'text-[#10b981]'}`}>
-                      {formatUsdCents(policy?.permittedAmountCents ?? 250000)}
+                    <span className={`text-xl font-bold ${(policy?.permittedAmountCents ?? reviewDetails?.milestone.agreedAmountCents ?? 0) === 0 ? 'text-[#dc2626]' : 'text-[#10b981]'}`}>
+                      {formatInrCents(policy?.permittedAmountCents ?? reviewDetails?.milestone.agreedAmountCents ?? 0)}
                     </span>
                   </div>
                   <div className="pt-2.5 border-t border-[rgba(11,31,23,0.08)] space-y-1.5 text-[11px]">
@@ -2190,7 +2209,7 @@ export function ReviewsPage({
                           <span>✓</span> <span>Milestone Approved by Client ({realClientName})</span>
                         </div>
                         <p className="text-[11px] text-[#3d5248]">
-                          Approved amount: <strong>{formatUsdCents(policy?.permittedAmountCents ?? 227500)}</strong>. Escrow funds are ready for release in Stage 4.
+                          Approved amount: <strong>{formatInrCents(policy?.permittedAmountCents ?? reviewDetails?.milestone.agreedAmountCents ?? 0)}</strong>. Escrow funds are ready for release in Stage 4.
                         </p>
                       </div>
                     ) : (
@@ -2214,7 +2233,7 @@ export function ReviewsPage({
                         </div>
                         <p className="text-[11px] text-[#3d5248] leading-tight">
                           Decision: <strong>{latestApproval?.decision ?? 'APPROVE'}</strong> • Permitted Amount:{' '}
-                          <strong>{formatUsdCents(latestApproval?.approvedAmountCents ?? policy?.permittedAmountCents ?? 227500)}</strong>
+                          <strong>{formatInrCents(latestApproval?.approvedAmountCents ?? policy?.permittedAmountCents ?? reviewDetails?.milestone.agreedAmountCents ?? 0)}</strong>
                         </p>
                         <p className="text-[10px] text-[#6b7f75] italic pt-1 border-t border-[#a8d8b9]/50">
                           Rationale: &quot;{latestApproval?.justification ?? 'Acceptance criteria verified. Fiduciary gate cleared for settlement release.'}&quot;
@@ -2230,7 +2249,7 @@ export function ReviewsPage({
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <div>
                             <label className="text-[11px] text-[#6b7f75] block mb-1">
-                              Disbursement Amount (Cents) <span className="text-rose-600">*</span>
+                              Disbursement Amount (Paise · ₹0.01) <span className="text-rose-600">*</span>
                             </label>
                             <input
                               type="number"
@@ -2286,8 +2305,10 @@ export function ReviewsPage({
                                 className="w-full sm:w-auto px-5 py-2.5 min-h-[44px] rounded-full bg-[#146C4E] hover:bg-[#0F5A40] font-bold text-white text-xs text-center shadow-sm transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                               >
                                 {loading
-                                  ? 'Settling Cashfree Sandbox Payout...'
-                                  : 'Approve & Release Cashfree Sandbox Payout (₹2,275) →'}
+                                  ? 'Capturing Razorpay Test Payment...'
+                                  : `Approve & Capture Razorpay Payout (${formatInrCents(
+                                      policy?.permittedAmountCents ?? reviewDetails?.milestone.agreedAmountCents ?? 0
+                                    )}) →`}
                               </button>
                             )}
                           {isAuthorized &&
@@ -2301,8 +2322,8 @@ export function ReviewsPage({
                                 className="w-full sm:w-auto px-5 py-2.5 min-h-[44px] rounded-full bg-[#059669] hover:bg-[#047857] font-bold text-white text-xs text-center shadow-sm transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                               >
                                 {loading
-                                  ? 'Disbursing from Vault...'
-                                  : `⚡ One-Click Approve & Release to ${developerUpiId} →`}
+                                  ? 'Disbursing via Razorpay...'
+                                  : `⚡ One-Click Approve & Capture to ${developerUpiId} →`}
                               </button>
                             )}
                           <button
@@ -2364,7 +2385,7 @@ export function ReviewsPage({
                     onClick={() => {
                       if (isStage3Complete) setActiveStage(4);
                     }}
-                    title={!isStage3Complete ? 'Client approval is required in Stage 3 before proceeding to PayPal Settlement' : undefined}
+                    title={!isStage3Complete ? 'Client approval is required in Stage 3 before proceeding to Razorpay Settlement' : undefined}
                     className="w-full sm:w-auto justify-center px-6 py-2.5 min-h-[44px] rounded-full bg-[#0b1f17] hover:bg-[#1a382c] disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold shadow-md transition flex items-center gap-2 group cursor-pointer"
                   >
                     <span>{!isStage3Complete ? '🔒 Awaiting Stage 3 Approval' : isDeveloper ? 'View Escrow Protection' : 'Proceed to Settlement Vault'}</span>
@@ -2457,7 +2478,7 @@ export function ReviewsPage({
                       <div className="flex items-center justify-between gap-1">
                         <span className="text-white/65 text-[10px]">1. CLIENT</span>
                         <span className="text-[#6EE7B7] font-bold text-[11px]">
-                          -{formatCurrencySubunits(policy?.permittedAmountCents ?? reviewDetails?.milestone.agreedAmountCents ?? 227500, activeContract?.currency ?? 'INR')}
+                          -{formatCurrencySubunits(policy?.permittedAmountCents ?? reviewDetails?.milestone.agreedAmountCents ?? 0, 'INR')}
                         </span>
                       </div>
                       <div className="font-bold text-white truncate">{realClientName}</div>
@@ -2562,7 +2583,7 @@ export function ReviewsPage({
                           : 'AWAITING CAPTURE'}
                       </div>
                       <div className="text-[11px] text-white/80 truncate">
-                        Cap: {formatCurrencySubunits(policy?.permittedAmountCents ?? reviewDetails?.milestone.agreedAmountCents ?? 227500, activeContract?.currency ?? 'INR')}
+                        Cap: {formatCurrencySubunits(policy?.permittedAmountCents ?? reviewDetails?.milestone.agreedAmountCents ?? 0, 'INR')}
                       </div>
                       <div className="text-[10px] text-white/60 truncate">
                         Deterministic Policy Cap Enforced
@@ -2580,7 +2601,7 @@ export function ReviewsPage({
                       <div className="flex items-center justify-between gap-1">
                         <span className="text-white/65 text-[10px]">6. MILESTONE RECORD</span>
                         <span className="text-[#6EE7B7] font-bold text-[11px]">
-                          +{formatCurrencySubunits(policy?.permittedAmountCents ?? reviewDetails?.milestone.agreedAmountCents ?? 227500, activeContract?.currency ?? 'INR')}
+                          +{formatCurrencySubunits(policy?.permittedAmountCents ?? reviewDetails?.milestone.agreedAmountCents ?? 0, 'INR')}
                         </span>
                       </div>
                       <div className="font-bold text-[#6EE7B7] truncate">
@@ -2809,7 +2830,7 @@ export function ReviewsPage({
                 <div className="min-w-0">
                   <div className="text-xs font-semibold text-[#0b1f17] truncate">
                     {isDeveloper ? 'Developer Earnings Vault' : 'Client Fiduciary Vault'} &bull;{' '}
-                    <span className="font-mono">{formatUsdCents(policy?.permittedAmountCents ?? 227500)}</span>
+                    <span className="font-mono">{formatInrCents(policy?.permittedAmountCents ?? reviewDetails?.milestone.agreedAmountCents ?? 0)}</span>
                   </div>
                   <div className="text-[11px] font-mono text-[#6b7f75] truncate">
                     Tap for Escrow Status, Passport &amp; Dispute Pack
@@ -2838,7 +2859,7 @@ export function ReviewsPage({
                 <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[#f8fafc] border border-[rgba(11,31,23,0.06)] min-w-0">
                   <span className="text-[#6b7f75] shrink-0">Escrow Hold:</span>
                   <span className="font-semibold text-[#0b1f17] break-all sm:truncate min-w-0 flex-1 text-right">
-                    {isCaptured ? 'SETTLED' : isAuthorized ? 'AUTHORIZED (29d)' : 'PENDING'}
+                    {isCaptured ? 'SETTLED' : isAuthorized ? 'AUTHORIZED (TEST MODE)' : 'PENDING'}
                   </span>
                 </div>
               </div>
@@ -2862,7 +2883,7 @@ export function ReviewsPage({
             </div>
           </details>
 
-          {/* DESKTOP (lg:) FULL STICKY RIGHT SIDEBAR (UNCHANGED) */}
+          {/* DESKTOP (lg:) FULL STICKY RIGHT SIDEBAR */}
           <div className="hidden lg:block lg:sticky lg:top-6 p-4 sm:p-6 rounded-3xl bg-white border border-[rgba(11,31,23,0.08)] shadow-[0_4px_24px_-4px_rgba(11,31,23,0.06)] space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[rgba(11,31,23,0.08)] pb-3.5">
               <div className="flex items-center gap-2 min-w-0">
@@ -2886,11 +2907,11 @@ export function ReviewsPage({
                 {isDeveloper ? 'My Eligible Net Payout' : 'Permitted Disbursement Cap'}
               </span>
               <div className="text-3xl font-extrabold text-[#0b1f17] font-mono tracking-tight">
-                {formatUsdCents(policy?.permittedAmountCents ?? 227500)}
+                {formatInrCents(policy?.permittedAmountCents ?? reviewDetails?.milestone.agreedAmountCents ?? 0)}
               </div>
               <div className="text-[10px] text-[#6b7f75] pt-1">
-                Agreed: <strong>{formatUsdCents(policy?.agreedAmountCents ?? 250000)}</strong> • Penalty:{' '}
-                <strong className="text-[#a62b2b]">-{formatUsdCents(policy?.latePenaltyCents ?? 22500)}</strong>
+                Agreed: <strong>{formatInrCents(policy?.agreedAmountCents ?? reviewDetails?.milestone.agreedAmountCents ?? 0)}</strong> • Penalty:{' '}
+                <strong className="text-[#a62b2b]">-{formatInrCents(policy?.latePenaltyCents ?? 0)}</strong>
               </div>
             </div>
 
@@ -2916,10 +2937,10 @@ export function ReviewsPage({
               </div>
               <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white border border-[rgba(11,31,23,0.06)] min-w-0">
                 <span className="text-[#6b7f75] shrink-0">
-                  {isDeveloper ? 'Escrow Protection:' : 'Bank Escrow Hold:'}
+                  {isDeveloper ? 'Escrow Protection:' : 'Gateway Auth Hold:'}
                 </span>
                 <span className="font-semibold text-[#0b1f17] break-all sm:truncate min-w-0 flex-1 text-right">
-                  {isCaptured ? 'SETTLED' : isAuthorized ? 'AUTHORIZED (29d)' : 'PENDING'}
+                  {isCaptured ? 'SETTLED' : isAuthorized ? 'AUTHORIZED (TEST MODE)' : 'PENDING'}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white border border-[rgba(11,31,23,0.06)] min-w-0">
@@ -2930,27 +2951,48 @@ export function ReviewsPage({
               </div>
             </div>
 
-            {/* Quick Stage Jump */}
+            {/* Quick Stage Jump (Strictly enforces same Stage 2/3/4 locks as Pipeline Stepper) */}
             <div className="space-y-1.5 pt-2 border-t border-[rgba(11,31,23,0.08)]">
               <span className="text-[10px] font-mono text-[#6b7f75] uppercase tracking-wider block">
                 Quick Stage Jump:
               </span>
               <div className="grid grid-cols-2 gap-1.5">
-                {currentStages.map((st) => (
-                  <button
-                    key={st.id}
-                    onClick={() => setActiveStage(st.id)}
-                    className={`px-3 py-1.5 rounded-xl text-[11px] font-medium transition text-left truncate ${
-                      activeStage === st.id
-                        ? isDeveloper
-                          ? 'bg-[#2563eb] text-white'
-                          : 'bg-[#0b1f17] text-white'
-                        : 'bg-[#f6f5f0] text-[#3d5248] hover:bg-[#ecebe4]'
-                    }`}
-                  >
-                    {st.number}. {st.shortTitle}
-                  </button>
-                ))}
+                {currentStages.map((st) => {
+                  const isStageLocked =
+                    (st.id === 2 && !isStage1Complete) ||
+                    (st.id === 3 && !isStage2Complete) ||
+                    (st.id === 4 && !isStage3Complete);
+                  return (
+                    <button
+                      key={st.id}
+                      type="button"
+                      disabled={isStageLocked}
+                      onClick={() => {
+                        if (!isStageLocked) setActiveStage(st.id);
+                      }}
+                      title={
+                        isStageLocked
+                          ? st.id === 2
+                            ? 'Locked until Developer submits code deliverables in Stage 1'
+                            : st.id === 3
+                            ? 'Locked until Tri-Agent AI evaluation completes in Stage 2'
+                            : 'Locked until Client approves payout in Stage 3'
+                          : undefined
+                      }
+                      className={`px-3 py-1.5 rounded-xl text-[11px] font-medium transition text-left truncate ${
+                        isStageLocked
+                          ? 'bg-[#f8fafc] text-slate-400 border border-slate-200/80 opacity-50 cursor-not-allowed'
+                          : activeStage === st.id
+                          ? isDeveloper
+                            ? 'bg-[#2563eb] text-white cursor-pointer'
+                            : 'bg-[#0b1f17] text-white cursor-pointer'
+                          : 'bg-[#f6f5f0] text-[#3d5248] hover:bg-[#ecebe4] cursor-pointer'
+                      }`}
+                    >
+                      {isStageLocked ? `🔒 ${st.number}. ${st.shortTitle}` : `${st.number}. ${st.shortTitle}`}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 

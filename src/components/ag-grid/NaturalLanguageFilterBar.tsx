@@ -161,7 +161,7 @@ export function NaturalLanguageFilterBar({
     'Show evidence submitted this calendar week (Mon–Sun UTC)',
     'Show evidence submitted in the last 7 days (rolling)',
     'Show failed verification results',
-    'Show milestones with budget > $2,000',
+    'Show milestones with budget > ₹2,000',
     'Show unverified evidence (<100%)',
   ];
 

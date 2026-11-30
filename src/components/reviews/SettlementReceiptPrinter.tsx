@@ -120,10 +120,10 @@ export function SettlementReceiptPrinter({
         >
           <div className="text-center border-b border-dashed border-[#0b1f17]/25 pb-3 space-y-0.5">
             <div className="text-xs font-bold tracking-[0.12em] sm:tracking-[0.18em] uppercase text-[#0b1f17]">
-              VERIDEX CASHFREE SANDBOX RECEIPT
+              VERIDEX RAZORPAY TEST MODE RECEIPT
             </div>
             <div className="text-[10px] text-[#59636e]">
-              CASHFREE PG SANDBOX &bull; TEST PAYMENT &amp; SETTLEMENT LEDGER
+              RAZORPAY TEST MODE &bull; TEST PAYMENT &amp; SETTLEMENT LEDGER
             </div>
           </div>
 
@@ -141,7 +141,7 @@ export function SettlementReceiptPrinter({
                   isSettled ? 'text-[#146C4E]' : 'text-amber-700'
                 }`}
               >
-                {isSettled ? 'SETTLED TO DEVELOPER (SANDBOX)' : paymentState}
+                {isSettled ? 'SETTLED TO DEVELOPER (RAZORPAY TEST)' : paymentState}
               </span>
             </div>
 
@@ -158,7 +158,7 @@ export function SettlementReceiptPrinter({
               <div className="flex justify-between gap-2">
                 <span className="text-[#59636e] shrink-0">TEST VPA (SANDBOX)</span>
                 <span className={`font-semibold text-[#0b1f17] text-right min-w-0 flex-1 break-all sm:truncate ${blurCls}`}>
-                  testsuccess@gocash
+                  {clientUpiId}
                 </span>
               </div>
             )}
@@ -197,9 +197,9 @@ export function SettlementReceiptPrinter({
 
             {utrNumber && (
               <div className="flex justify-between gap-2 pt-1 border-t border-dashed border-[#0b1f17]/10">
-                <span className="text-[#59636e] shrink-0">SANDBOX SETTLE ID</span>
+                <span className="text-[#59636e] shrink-0">RAZORPAY SETTLE ID</span>
                 <span className="font-bold text-[#0b1f17] text-right min-w-0 flex-1 break-all sm:truncate">
-                  cf_settle_{utrNumber.replace(/^UTR/i, '')}
+                  settle_rzp_{utrNumber.replace(/^UTR/i, '')}
                 </span>
               </div>
             )}
@@ -213,21 +213,21 @@ export function SettlementReceiptPrinter({
             )}
             {holdUtr && (
               <div className="flex justify-between gap-2">
-                <span className="text-[#59636e] shrink-0">CF PAYMENT ID</span>
-                <span className="text-right min-w-0 flex-1 break-all sm:truncate">cf_pay_{holdUtr}</span>
+                <span className="text-[#59636e] shrink-0">RZP PAYMENT ID</span>
+                <span className="text-right min-w-0 flex-1 break-all sm:truncate">pay_rzp_{holdUtr}</span>
               </div>
             )}
             {releaseUtr && (
               <div className="flex justify-between gap-2">
-                <span className="text-[#59636e] shrink-0">CF SETTLEMENT ID</span>
-                <span className="text-right min-w-0 flex-1 break-all sm:truncate">cf_settle_{releaseUtr}</span>
+                <span className="text-[#59636e] shrink-0">RZP SETTLEMENT ID</span>
+                <span className="text-right min-w-0 flex-1 break-all sm:truncate">settle_rzp_{releaseUtr}</span>
               </div>
             )}
             {orderId && (
               <div className="flex justify-between gap-2">
-                <span className="text-[#59636e] shrink-0">CF ORDER ID</span>
+                <span className="text-[#59636e] shrink-0">RZP ORDER ID</span>
                 <span className="text-right min-w-0 flex-1 break-all sm:truncate">
-                  {orderId.startsWith('CF_ORDER_') ? orderId : `CF_ORDER_${orderId}`}
+                  {orderId.startsWith('order_') ? orderId : `order_rzp_${orderId}`}
                 </span>
               </div>
             )}
@@ -262,9 +262,9 @@ export function SettlementReceiptPrinter({
             </div>
           </div>
 
-          {/* Honest Cashfree Sandbox Disclosure Badge */}
+          {/* Honest Razorpay Test Mode Disclosure Badge */}
           <div className="p-2.5 rounded-lg bg-[#F7F5EE] border border-[#E6E2D6] text-[10px] font-sans text-[#3D4D44] leading-snug text-left">
-            <strong className="text-[#132019]">Cashfree Sandbox Mode:</strong> Proves test payment verification, funding status, client approval gating, and settlement workflow integration. Does not execute live bank money movement or custodial escrow.
+            <strong className="text-[#132019]">Razorpay Test Mode:</strong> Proves test payment verification, funding status, client approval gating, and settlement workflow integration. Does not execute live bank money movement or custodial escrow.
           </div>
 
           {/* Faux Barcode Strip + Hash */}
@@ -278,7 +278,7 @@ export function SettlementReceiptPrinter({
               }}
             />
             <div className="text-[9px] text-[#59636e] tracking-wider">
-              SHA-256 SEALED &bull; CASHFREE SANDBOX TEST SETTLEMENT
+              SHA-256 SEALED &bull; RAZORPAY TEST MODE SETTLEMENT
             </div>
           </div>
         </div>

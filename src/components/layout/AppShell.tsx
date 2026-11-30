@@ -394,7 +394,7 @@ export function AppShell({
                           className="w-full flex items-center justify-between px-3 py-2 rounded-[8px] text-left text-xs text-[#146C4E] hover:bg-[#F7F5EE] transition-colors font-semibold cursor-pointer"
                         >
                           <span>Payout Settings</span>
-                          <span className="text-[11px] font-mono text-[#64746B]">Cashfree / UPI</span>
+                          <span className="text-[11px] font-mono text-[#64746B]">Razorpay / UPI</span>
                         </button>
                       )}
                       <button

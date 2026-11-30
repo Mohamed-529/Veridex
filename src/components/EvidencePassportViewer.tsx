@@ -121,7 +121,7 @@ export function EvidencePassportViewer({
         <div>
           <div className="flex items-center gap-2">
             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-medium bg-[#e9efe6] text-[#2f7a50] border border-[rgba(47,122,80,0.2)] font-mono">
-              TRUSTCHAIN PASSPORT
+              VERIDEX EVIDENCE PASSPORT
             </span>
             <span
               className={`px-2.5 py-0.5 rounded-full text-xs font-mono font-semibold border ${getStatusBadgeClass(

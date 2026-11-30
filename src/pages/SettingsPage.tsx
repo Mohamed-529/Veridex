@@ -59,7 +59,7 @@ export function SettingsPage({
                 id: 'client_01',
                 name: 'Elena Vance',
                 role: 'CLIENT (Acme FinTech Buyer)',
-                desc: 'Authority to authorize PayPal Sandbox holds and release milestone disbursements.',
+                desc: 'Authority to authorize Razorpay Test Mode holds and release milestone disbursements.',
               },
               {
                 id: 'dev_01',
@@ -109,7 +109,7 @@ export function SettingsPage({
             </div>
 
             <p className="text-xs text-zinc-300">
-              Replay the 6-stage interactive walkthrough covering evidence verifications, AG Grid decision ledgers, Bryntum timelines, and PayPal settlement.
+              Replay the 6-stage interactive walkthrough covering evidence verifications, AG Grid decision ledgers, Bryntum timelines, and Razorpay settlement.
             </p>
 
             <div className="p-3.5 rounded-xl bg-zinc-950 border border-zinc-800 space-y-1 text-xs">

@@ -236,7 +236,7 @@ test.describe('2. Jury Sandbox (/jury-sandbox — Zero-Login 3-Agent Code Audit)
     await expect(page.getByText(/1\. Evidence Agent/i)).toBeVisible();
     await expect(page.getByText(/2\. Risk Agent/i)).toBeVisible();
     await expect(page.getByText(/3\. Arbitrator Agent/i)).toBeVisible();
-    await expect(page.getByText(/99\.1% Match · Approve ₹2,275/i)).toBeVisible();
+    await expect(page.getByText(/99\.1% Match · Approve ₹[\d,]+/i)).toBeVisible();
     await expect(
       page.getByText(/SETTLED_IN_SANDBOX|FUNDED_IN_SANDBOX/i).first()
     ).toBeVisible();

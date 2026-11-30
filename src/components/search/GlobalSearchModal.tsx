@@ -186,7 +186,7 @@ export function GlobalSearchModal({
                         </div>
                       </div>
                       <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono bg-[#e9efe6] text-[#2f7a50] border border-[rgba(47,122,80,0.2)] font-semibold">
-                        ${(c.totalBudgetCents / 100).toFixed(2)}
+                        ₹{(c.totalBudgetCents / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </span>
                     </div>
                   ))}
@@ -211,7 +211,7 @@ export function GlobalSearchModal({
                       </div>
                       <div className="text-right">
                         <div className="text-[#2f7a50] font-mono font-semibold text-xs">
-                          ${(m.agreedAmountCents / 100).toFixed(2)}
+                          ₹{(m.agreedAmountCents / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </div>
                         <span className="text-[10px] text-[#6b7f75] font-mono">{m.status}</span>
                       </div>

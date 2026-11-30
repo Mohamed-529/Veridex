@@ -71,7 +71,7 @@ export function CreateProjectModal({
     DEFAULT_SEED_DEVELOPER,
   ]);
   const [developersError, setDevelopersError] = useState<string | null>(null);
-  const [currency, setCurrency] = useState<CurrencyCode>('INR');
+  const [currency] = useState<CurrencyCode>('INR');
 
   useEffect(() => {
     if (!isOpen || !token) return;
@@ -521,23 +521,10 @@ export function CreateProjectModal({
             </div>
           )}
           <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white border border-[rgba(11,31,23,0.08)]">
-            <span className="text-[11px] font-semibold text-[#0b1f17]">Contract Currency:</span>
-            <div className="flex items-center gap-1.5">
-              {(['INR', 'USD'] as const).map((code) => (
-                <button
-                  key={code}
-                  type="button"
-                  onClick={() => setCurrency(code)}
-                  className={`px-3 py-1 rounded-lg text-[11px] font-mono font-bold transition cursor-pointer ${
-                    currency === code
-                      ? 'bg-[#146C4E] text-white'
-                      : 'bg-[#F7F5EE] text-[#3D4D44] border border-[#E6E2D6]'
-                  }`}
-                >
-                  {code === 'INR' ? '₹ INR (Razorpay)' : '$ USD'}
-                </button>
-              ))}
-            </div>
+            <span className="text-[11px] font-semibold text-[#0b1f17]">Contract Currency &amp; Rail:</span>
+            <span className="px-3 py-1 rounded-lg text-[11px] font-mono font-bold bg-[#146C4E] text-white">
+              ₹ INR (Razorpay Test Mode)
+            </span>
           </div>
           <div className="p-3.5 rounded-2xl bg-[#E8F3EE] border border-[#146C4E]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <div className="space-y-0.5 min-w-0">
@@ -721,7 +708,7 @@ export function CreateProjectModal({
                     setPromptInput(e.target.value);
                     if (parseNotice) setParseNotice(null);
                   }}
-                  placeholder="e.g. Build an AI Milestone Verification API with responsive React frontend, FastAPI backend, SQLite database, and PayPal escrow release."
+                  placeholder="e.g. Build an AI Milestone Verification API with responsive React frontend, FastAPI backend, SQLite database, and Razorpay INR escrow release."
                   className={`w-full px-3.5 py-3 rounded-xl bg-[#f6f5f0] border text-[#0b1f17] placeholder:text-[#6b7f75] outline-none font-sans transition ${
                     promptInput.trim().length > 0 && promptError
                       ? 'border-[#dc2626] ring-2 ring-[#dc2626]/20 bg-[#fdf2f2]/40'
@@ -887,7 +874,7 @@ export function CreateProjectModal({
                 <div className="text-right font-mono">
                   <div className="text-[10px] text-[#6b7f75]">Total Escrow Budget</div>
                   <div className="text-sm font-bold text-[#2f7a50]">
-                    ${totalBudgetDollars.toLocaleString()} USD
+                    ₹{totalBudgetDollars.toLocaleString('en-IN')} INR
                   </div>
                 </div>
               </div>
@@ -913,7 +900,7 @@ export function CreateProjectModal({
                       </div>
 
                       <div className="flex items-center gap-1.5 font-mono shrink-0">
-                        <span className="text-[#6b7f75]">$</span>
+                        <span className="text-[#6b7f75]">₹</span>
                         <input
                           type="number"
                           min={50}
@@ -1052,7 +1039,7 @@ export function CreateProjectModal({
                     Total Escrow Amount
                   </div>
                   <div className="text-2xl font-black text-[#116329]">
-                    ${totalBudgetDollars.toLocaleString()}.00 USD
+                    ₹{totalBudgetDollars.toLocaleString('en-IN')}.00 INR
                   </div>
                 </div>
               </div>
@@ -1096,7 +1083,7 @@ export function CreateProjectModal({
                     {finalDeadlineDate}
                   </div>
                   <div className="text-[10px] text-[#2f7a50] mt-0.5">
-                    29-Day PayPal Escrow Hold
+                    29-Day Razorpay Test Mode Hold
                   </div>
                 </div>
               </div>
@@ -1122,7 +1109,7 @@ export function CreateProjectModal({
                         <span className="font-semibold text-[#0b1f17] truncate">{m.title}</span>
                       </div>
                       <span className="font-mono font-bold text-[#116329] shrink-0">
-                        ${m.agreedAmount.toLocaleString()} USD
+                        ₹{m.agreedAmount.toLocaleString('en-IN')} INR
                       </span>
                     </div>
                   );
@@ -1145,7 +1132,7 @@ export function CreateProjectModal({
                   </>
                 ) : (
                   <span>
-                    🔒 Lock Escrow &amp; Confirm Contract (${totalBudgetDollars.toLocaleString()}.00 USD) &rarr;
+                    🔒 Lock Escrow &amp; Confirm Contract (₹{totalBudgetDollars.toLocaleString('en-IN')}.00 INR) &rarr;
                   </span>
                 )}
               </button>

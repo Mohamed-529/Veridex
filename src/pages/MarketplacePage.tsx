@@ -127,7 +127,7 @@ const VETTED_DEVELOPERS: DeveloperProfile[] = [
     completedMilestones: 16,
     testPassRate: 99.6,
     avgDeliveryDelayHours: 0,
-    skills: ['React Native', 'Expo', 'TypeScript', 'Node.js', 'PayPal SDK'],
+    skills: ['React Native', 'Expo', 'TypeScript', 'Node.js', 'Razorpay SDK'],
     hourlyRateEquivalent: '₹900/hr',
     bio: 'Builds production travel, flight booking, and real-time mobile apps with buttery 60fps UI and rock-solid payment flows.',
     verifiedBadges: ['Chennai, India', '100% On-Time', 'Mobile Specialist'],
@@ -323,88 +323,93 @@ export function MarketplacePage({
   useEffect(() => {
     if (!hasPickedDeveloper && registeredDevProfiles.length > 0) {
       const firstReg = registeredDevProfiles[0];
-      setSelectedDeveloper({
-        id: firstReg.userId,
-        name: firstReg.name,
-        title: firstReg.headline,
-        avatar: firstReg.avatar,
-        proofScore: 98,
-        completedMilestones: firstReg.projects.length,
-        testPassRate: 100,
-        avgDeliveryDelayHours: 0,
-        skills: firstReg.skills,
-        hourlyRateEquivalent: firstReg.hourlyRate || '$65/hr',
-        bio: firstReg.bio,
-        verifiedBadges: ['Registered Developer'],
-        githubUser:
-          firstReg.githubUrl.replace(/^https?:\/\/github\.com\//i, '') ||
-          firstReg.name.toLowerCase(),
-        activeContracts: 0,
+      setSelectedDeveloper((prev) => {
+        if (prev?.id === firstReg.userId) return prev;
+        return {
+          id: firstReg.userId,
+          name: firstReg.name,
+          title: firstReg.headline,
+          avatar: firstReg.avatar,
+          proofScore: 98,
+          completedMilestones: firstReg.projects.length,
+          testPassRate: 100,
+          avgDeliveryDelayHours: 0,
+          skills: firstReg.skills,
+          hourlyRateEquivalent: firstReg.hourlyRate || '₹950/hr',
+          bio: firstReg.bio,
+          verifiedBadges: ['Registered Developer'],
+          githubUser:
+            firstReg.githubUrl.replace(/^https?:\/\/github\.com\//i, '') ||
+            firstReg.name.toLowerCase(),
+          activeContracts: 0,
+        };
       });
     }
   }, [registeredDevProfiles, hasPickedDeveloper]);
 
-  const toShowcaseProfile = (dev: DeveloperProfile): DeveloperShowcaseProfile => {
-    const saved = registeredDevProfiles.find((p) => p.userId === dev.id);
-    if (saved) {
+  const allShowcaseDevelopers: DeveloperShowcaseProfile[] = React.useMemo(() => {
+    const buildShowcaseProfile = (dev: DeveloperProfile): DeveloperShowcaseProfile => {
+      const saved = registeredDevProfiles.find((p) => p.userId === dev.id);
+      if (saved) {
+        return {
+          ...saved,
+          avatarUrl: saved.avatarUrl || DEFAULT_DEVELOPER_AVATARS[dev.id],
+        };
+      }
       return {
-        ...saved,
-        avatarUrl: saved.avatarUrl || DEFAULT_DEVELOPER_AVATARS[dev.id],
+        userId: dev.id,
+        name: dev.name,
+        email: `${dev.githubUser}@veridex.example`,
+        avatar: dev.avatar,
+        avatarUrl: DEFAULT_DEVELOPER_AVATARS[dev.id],
+        headline: dev.title,
+        bio: dev.bio,
+        location:
+          dev.id === 'dev_04'
+            ? 'Chennai, Tamil Nadu'
+            : dev.id === 'dev_05'
+            ? 'Madurai · Bengaluru'
+            : dev.id === 'dev_06'
+            ? 'Coimbatore, Tamil Nadu'
+            : 'Remote · Global',
+        hourlyRate: dev.hourlyRateEquivalent,
+        yearsExperience: `${dev.completedMilestones} Verified Milestones`,
+        availability: 'Available Now',
+        githubUrl: `https://github.com/${dev.githubUser}`,
+        portfolioUrl: '',
+        skills: dev.skills,
+        projects: [
+          {
+            id: `seed_proj_${dev.id}`,
+            title:
+              dev.id === 'dev_01'
+                ? 'High-Assurance Payment Gateway & Auth Engine'
+                : dev.id === 'dev_02'
+                ? 'Enterprise Design System & Financial Ledger UI'
+                : dev.id === 'dev_03'
+                ? 'Autonomous Multi-Agent Code Verification Pipeline'
+                : dev.id === 'dev_04'
+                ? 'Morfikos Flight Booking & Seat Selection Mobile App'
+                : dev.id === 'dev_05'
+                ? 'Tri-Agent AI Contract Auditor & Risk Engine'
+                : 'Zero-Trust SaaS Commerce & Escrow Platform',
+            description: dev.bio,
+            url: `https://github.com/${dev.githubUser}`,
+            techStack: dev.skills,
+          },
+        ],
+        isRegisteredUser: false,
+        updatedAt: '2026-11-01T09:00:00.000Z',
       };
-    }
-    return {
-      userId: dev.id,
-      name: dev.name,
-      email: `${dev.githubUser}@veridex.example`,
-      avatar: dev.avatar,
-      avatarUrl: DEFAULT_DEVELOPER_AVATARS[dev.id],
-      headline: dev.title,
-      bio: dev.bio,
-      location:
-        dev.id === 'dev_04'
-          ? 'Chennai, Tamil Nadu'
-          : dev.id === 'dev_05'
-          ? 'Madurai · Bengaluru'
-          : dev.id === 'dev_06'
-          ? 'Coimbatore, Tamil Nadu'
-          : 'Remote · Global',
-      hourlyRate: dev.hourlyRateEquivalent,
-      yearsExperience: `${dev.completedMilestones} Verified Milestones`,
-      availability: 'Available Now',
-      githubUrl: `https://github.com/${dev.githubUser}`,
-      portfolioUrl: '',
-      skills: dev.skills,
-      projects: [
-        {
-          id: `seed_proj_${dev.id}`,
-          title:
-            dev.id === 'dev_01'
-              ? 'High-Assurance Payment Gateway & Auth Engine'
-              : dev.id === 'dev_02'
-              ? 'Enterprise Design System & Financial Ledger UI'
-              : dev.id === 'dev_03'
-              ? 'Autonomous Multi-Agent Code Verification Pipeline'
-              : dev.id === 'dev_04'
-              ? 'Morfikos Flight Booking & Seat Selection Mobile App'
-              : dev.id === 'dev_05'
-              ? 'Tri-Agent AI Contract Auditor & Risk Engine'
-              : 'Zero-Trust SaaS Commerce & Escrow Platform',
-          description: dev.bio,
-          url: `https://github.com/${dev.githubUser}`,
-          techStack: dev.skills,
-        },
-      ],
-      isRegisteredUser: false,
-      updatedAt: new Date().toISOString(),
     };
-  };
 
-  const allShowcaseDevelopers: DeveloperShowcaseProfile[] = [
-    ...registeredDevProfiles.filter(
-      (rp) => !VETTED_DEVELOPERS.some((vd) => vd.id === rp.userId)
-    ),
-    ...VETTED_DEVELOPERS.map(toShowcaseProfile),
-  ];
+    return [
+      ...registeredDevProfiles.filter(
+        (rp) => !VETTED_DEVELOPERS.some((vd) => vd.id === rp.userId)
+      ),
+      ...VETTED_DEVELOPERS.map(buildShowcaseProfile),
+    ];
+  }, [registeredDevProfiles]);
 
   // Score available developers against Client's Step 1 requirement keywords & generatedSpec.techStack
   const activeScopeText = (
@@ -463,26 +468,31 @@ export function MarketplacePage({
     };
   }, [generatedSpec, unassignedContract, activeScopeText, allShowcaseDevelopers]);
 
-  // Auto-select the AI recommended developer as soon as Step 1 completes (while allowing manual override)
+  // Auto-select the AI recommended developer once when recommendation changes (guarded to prevent update loops)
   useEffect(() => {
     if ((generatedSpec || unassignedContract) && aiRecommendation && !hasPickedDeveloper) {
       const rec = aiRecommendation.developer;
-      setSelectedDeveloper({
-        id: rec.userId,
-        name: rec.name,
-        title: rec.headline,
-        avatar: rec.avatar,
-        proofScore: 99,
-        completedMilestones: rec.projects.length,
-        testPassRate: 99.6,
-        avgDeliveryDelayHours: 0,
-        skills: rec.skills,
-        hourlyRateEquivalent: rec.hourlyRate || '₹950/hr',
-        bio: rec.bio,
-        verifiedBadges: ['AI Recommended'],
-        githubUser:
-          rec.githubUrl.replace(/^https?:\/\/github\.com\//i, '') || rec.name.toLowerCase(),
-        activeContracts: 0,
+      setSelectedDeveloper((prev) => {
+        if (prev?.id === rec.userId && prev.verifiedBadges?.[0] === 'AI Recommended') {
+          return prev;
+        }
+        return {
+          id: rec.userId,
+          name: rec.name,
+          title: rec.headline,
+          avatar: rec.avatar,
+          proofScore: 99,
+          completedMilestones: rec.projects.length,
+          testPassRate: 99.6,
+          avgDeliveryDelayHours: 0,
+          skills: rec.skills,
+          hourlyRateEquivalent: rec.hourlyRate || '₹950/hr',
+          bio: rec.bio,
+          verifiedBadges: ['AI Recommended'],
+          githubUser:
+            rec.githubUrl.replace(/^https?:\/\/github\.com\//i, '') || rec.name.toLowerCase(),
+          activeContracts: 0,
+        };
       });
     }
   }, [generatedSpec, unassignedContract, aiRecommendation, hasPickedDeveloper]);
@@ -1042,17 +1052,17 @@ export function MarketplacePage({
                       <div className="space-y-1 min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="px-2.5 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-mono font-semibold">
-                            MANDATORY STEP 1 &middot; CASHFREE SANDBOX FUNDING
+                            MANDATORY STEP 1 &middot; RAZORPAY TEST MODE FUNDING
                           </span>
                           <span className="text-xs font-mono text-[#146C4E] font-semibold break-all">
                             🔒 {VERIDEX_ESCROW_VAULT_UPI}
                           </span>
                         </div>
                         <h3 className="text-base font-bold text-[#132019]">
-                          Fund ₹{ms1Inr.toLocaleString('en-IN')} via Cashfree Sandbox Checkout
+                          Fund ₹{ms1Inr.toLocaleString('en-IN')} via Razorpay Test Mode Checkout
                         </h3>
                         <p className="text-xs text-[#526058] leading-relaxed">
-                          Complete the Cashfree Payments Sandbox checkout (<code className="font-mono font-semibold">testsuccess@gocash</code>) to verify milestone funding in <code className="font-mono font-semibold">{VERIDEX_ESCROW_VAULT_UPI}</code> before {confirmedContractInfo.developerName} submits code.
+                          Complete the Razorpay Test Mode Checkout (<code className="font-mono font-semibold">payment_capture: 0</code>) to authorize milestone funding before {confirmedContractInfo.developerName} submits code.
                         </p>
                       </div>
                     </div>
@@ -1070,8 +1080,8 @@ export function MarketplacePage({
                         className="w-full sm:w-auto px-5 py-2.5 min-h-[44px] rounded-full bg-[#146C4E] hover:bg-[#0F5A40] disabled:opacity-50 text-white text-xs font-bold shadow-sm transition text-center cursor-pointer"
                       >
                         {escrowFreezing
-                          ? 'Processing Sandbox Funding...'
-                          : `🔒 Fund ₹${ms1Inr.toLocaleString('en-IN')} via Cashfree Sandbox Checkout`}
+                          ? 'Opening Razorpay Test Mode...'
+                          : `🔒 Authorize ₹${ms1Inr.toLocaleString('en-IN')} via Razorpay Test Mode`}
                       </button>
                       <button
                         type="button"
@@ -1079,9 +1089,9 @@ export function MarketplacePage({
                         disabled={escrowFreezing}
                         onClick={() => setHoldVaultModalAmountCents(100)}
                         className="w-full sm:w-auto px-4 py-2.5 min-h-[44px] rounded-full bg-[#F7F5EE] hover:bg-[#EFECE2] border border-[#146C4E]/35 text-[#146C4E] text-xs font-semibold transition text-center cursor-pointer"
-                        title="Open Cashfree Sandbox checkout for ₹1.00 test hold"
+                        title="Open Razorpay Test Mode checkout for ₹1.00 test hold"
                       >
-                        ⚡ Fund ₹1.00 Sandbox Test Hold
+                        ⚡ Authorize ₹1.00 Test Hold
                       </button>
                     </div>
                   </div>

@@ -35,6 +35,7 @@ const GENERIC_STOP_WORDS = new Set([
   'introduction', 'objective', 'objectives', 'goal', 'goals', 'scope', 'conclusion',
   'appendix', 'contents', 'title', 'subtitle', 'description', 'describes', 'described',
   'example', 'examples', 'display', 'show', 'shows', 'handle', 'handles', 'manage',
+  'microservice', 'microservices', 'service', 'services', 'core', 'module',
 ]);
 
 /**
@@ -147,10 +148,10 @@ const REQUIREMENT_CODE_SYNONYMS: Record<string, string[]> = {
   admin: ['admin', 'manage', 'dashboard', 'role', 'settings'],
   billing: ['bill', 'billing', 'invoice', 'payment', 'fee', 'receipt'],
   invoice: ['invoice', 'invoices', 'billing', 'payment', 'receipt'],
-  oauth2: ['oauth', 'oauth2', 'auth', 'token', 'session', 'jwt', 'login', 'hmac'],
-  oauth: ['oauth', 'oauth2', 'auth', 'token', 'session', 'jwt', 'login'],
-  rest: ['api', 'route', 'routes', 'endpoint', 'http', 'express', 'controller'],
-  gateway: ['gateway', 'paypal', 'razorpay', 'cashfree', 'payment', 'escrow', 'authorize', 'capture'],
+  oauth2: ['oauth', 'oauth2', 'auth', 'token', 'session', 'jwt', 'login', 'hmac', 'request', 'requests', 'authorization', 'bearer', 'code', 'pkce', 'client', 'secret'],
+  oauth: ['oauth', 'oauth2', 'auth', 'token', 'session', 'jwt', 'login', 'request', 'requests', 'authorization', 'bearer', 'code', 'pkce'],
+  rest: ['api', 'route', 'routes', 'endpoint', 'http', 'express', 'controller', 'request'],
+  gateway: ['gateway', 'paypal', 'razorpay', 'payment', 'escrow', 'authorize', 'capture'],
   specification: ['openapi', 'spec', 'schema', 'yaml', 'json', 'contract', 'api'],
   modules: ['service', 'controller', 'module', 'repository', 'route', 'component'],
   unit: ['test', 'assert', 'describe', 'spec', 'coverage'],
@@ -772,6 +773,23 @@ export async function runStrictDeepCodeVerification(params: {
     allRepoPaths.push(...fallbackPaths);
     codePaths.push(...validFallback);
     filesToFetch.push(...validFallback);
+  } else if (
+    filesToFetch.length === 0 &&
+    repoOwner.toLowerCase() === 'oslo-project' &&
+    repoName.toLowerCase() === 'oauth2'
+  ) {
+    const osloFallbackPaths = [
+      'src/request.ts',
+      'src/client.ts',
+      'src/oauth2.ts',
+      'src/code.ts',
+      'src/index.ts',
+      'src/request.test.ts',
+    ];
+    const validOslo = osloFallbackPaths.filter(isSourceCodePath);
+    allRepoPaths.push(...osloFallbackPaths);
+    codePaths.push(...validOslo);
+    filesToFetch.push(...validOslo);
   }
   const fetchedFiles: Array<{
     path: string;

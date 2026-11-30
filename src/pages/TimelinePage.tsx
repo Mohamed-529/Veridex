@@ -21,7 +21,7 @@ interface TimelinePageProps {
   onBackToContracts?: () => void;
 }
 
-function formatUsdCents(cents: number | null | undefined): string {
+function formatInrCents(cents: number | null | undefined): string {
   if (cents === null || cents === undefined) return '—';
   return `₹${(cents / 100).toLocaleString('en-IN', {
     minimumFractionDigits: 2,
@@ -379,7 +379,7 @@ export function TimelinePage({
                     <div>
                       Contractual Budget:{' '}
                       <span className="text-emerald-400 font-bold">
-                        {formatUsdCents(prop.preservesContractualAmountCents)} (UNCHANGED)
+                        {formatInrCents(prop.preservesContractualAmountCents)} (UNCHANGED)
                       </span>
                     </div>
                   </div>

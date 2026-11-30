@@ -5,13 +5,21 @@
  * communicate directly with a deployed Render backend without localhost dependencies.
  */
 
+const DEFAULT_PRODUCTION_API_URL = 'https://veridex-frb1.onrender.com';
+
+const isLocalDevHost =
+  typeof window !== 'undefined' &&
+  ['localhost', '127.0.0.1'].includes(window.location.hostname);
+
 const rawBaseUrl: string =
   (typeof import.meta !== 'undefined' &&
     (import.meta as unknown as { env?: Record<string, string | undefined> }).env
       ?.VITE_API_BASE_URL) ||
   '';
 
-export const API_BASE_URL: string = rawBaseUrl.trim().replace(/\/$/, '');
+export const API_BASE_URL: string = (
+  rawBaseUrl.trim() || (isLocalDevHost ? '' : DEFAULT_PRODUCTION_API_URL)
+).replace(/\/$/, '');
 
 export function apiUrl(path: string): string {
   if (/^https?:\/\//i.test(path)) {
@@ -23,17 +31,10 @@ export function apiUrl(path: string): string {
 
 export function formatCurrencySubunits(
   cents: number | null | undefined,
-  currency: string = 'INR'
+  _currency: string = 'INR'
 ): string {
   if (cents === null || cents === undefined || !Number.isFinite(cents)) {
     return '—';
-  }
-  const upper = currency.toUpperCase();
-  if (upper === 'USD') {
-    return `$${(cents / 100).toLocaleString('en-US', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    })}`;
   }
   return `₹${(cents / 100).toLocaleString('en-IN', {
     minimumFractionDigits: 2,

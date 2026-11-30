@@ -245,7 +245,7 @@ export function DashboardPage({
                     onClick={() => setCashfreeModalOpen(true)}
                     className="px-4 py-2.5 min-h-[42px] rounded-xl bg-[#146C4E] hover:bg-[#0F5A40] text-white text-xs font-bold text-center shadow-xs transition-colors cursor-pointer"
                   >
-                    Pay via Cashfree Sandbox ({formatInr(firstMsAmountCents)})
+                    Authorize via Razorpay Test Mode ({formatInr(firstMsAmountCents)})
                   </button>
                 )}
 
@@ -288,7 +288,7 @@ export function DashboardPage({
                       if (typeof window !== 'undefined') {
                         window.sessionStorage.setItem(
                           'veridex_prefill_delivery_repo',
-                          'https://github.com/Mohamed-529/Veridex'
+                          'https://github.com/oslo-project/oauth2'
                         );
                       }
                       onSelectMilestone(firstMsId);

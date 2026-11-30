@@ -39,7 +39,7 @@ const JURY_PRESETS: JuryPreset[] = [
     id: 'valid',
     testId: 'sandbox-chip-valid',
     label: '✓ 3/3 Pass · Veridex Repo',
-    subtitle: 'Mohamed-529/Veridex · 99.1% Match · ₹2,275 Payout',
+    subtitle: 'Mohamed-529/Veridex · 99.1% Match · ₹2,500 Payout',
     requirements: [
       'Multi-agent GitHub PR & commit verification engine',
       'Deterministic settlement policy & human approval gate',
@@ -852,7 +852,7 @@ export function ZeroLoginProofSandbox({
                       }}
                       className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-xl bg-[#059669] hover:bg-[#047857] text-white text-xs sm:text-sm font-bold text-center shadow-sm cursor-pointer"
                     >
-                      Proceed to Step 3: Cashfree Sandbox Settlement &rarr;
+                      Proceed to Step 3: Razorpay Test Mode Settlement &rarr;
                     </button>
                   ) : (
                     <button
@@ -934,7 +934,7 @@ export function ZeroLoginProofSandbox({
                     3. Arbitrator Agent
                   </div>
                   <div className="font-bold text-[#132019]">
-                    {allPassed ? '99.1% Match · Approve ₹2,275' : '0% Release · Reject ₹0'}
+                    {allPassed ? '99.1% Match · Approve ₹2,500' : '0% Release · Reject ₹0'}
                   </div>
                   <div className="text-[11px] font-mono text-[#526058]">
                     Advisory Only &middot; Human Gate Enforced
@@ -945,18 +945,18 @@ export function ZeroLoginProofSandbox({
               {renderVerdictSummaryBanner()}
               {renderRequirementBreakdownCards()}
 
-              {/* Interactive Step 2 & Step 3 Cashfree PG Sandbox Action Controls + Continue to Full 5-Phase Demo */}
+              {/* Interactive Step 2 & Step 3 Razorpay Test Mode Action Controls + Continue to Full 5-Phase Demo */}
               {allPassed && (
                 <div className="rounded-xl bg-[#F7F5EE] border border-[#E6E2D6] p-3.5 sm:p-4 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-mono font-bold text-[#132019]">
-                      ⚡ Cashfree PG Sandbox Speed-Run Controls (Fund &rarr; Approve &amp; Settle &rarr; Workspace)
+                      ⚡ Razorpay Test Mode Speed-Run Controls (Fund &rarr; Approve &amp; Settle &rarr; Workspace)
                     </span>
                     <span className="px-2.5 py-0.5 rounded-full bg-[#DCFCE7] border border-[#146C4E]/30 text-[11px] font-mono font-bold text-[#146C4E]">
                       {cashfreeFundingState === 'AUTHORIZING'
-                        ? 'AUTHORIZING CF_ORDER_JURY01...'
+                        ? 'AUTHORIZING order_rzp_JURY01...'
                         : cashfreeSettlementState === 'SETTLED_IN_SANDBOX'
-                        ? '✓ SETTLED_IN_SANDBOX (₹2,275)'
+                        ? '✓ SETTLED_IN_SANDBOX (₹2,500)'
                         : '✓ FUNDED_IN_SANDBOX (₹2,500)'}
                     </span>
                   </div>
@@ -968,8 +968,8 @@ export function ZeroLoginProofSandbox({
                       className="w-full sm:w-auto min-h-[42px] px-3.5 py-2 rounded-xl border border-[#146C4E]/40 bg-white hover:bg-[#E8F3EE] text-[#132019] text-xs font-semibold cursor-pointer transition-colors"
                     >
                       {cashfreeFundingState === 'AUTHORIZING'
-                        ? 'Authorizing Cashfree Order...'
-                        : '2. Simulate Cashfree Test Payment (₹2,500)'}
+                        ? 'Authorizing Razorpay Order...'
+                        : '2. Simulate Razorpay Test Payment (₹2,500)'}
                     </button>
                     <button
                       type="button"
@@ -977,7 +977,7 @@ export function ZeroLoginProofSandbox({
                       onClick={handleApproveAndSettleSandbox}
                       className="w-full sm:w-auto min-h-[42px] px-4 py-2 rounded-xl bg-[#146C4E] hover:bg-[#0F5A40] text-white text-xs font-semibold cursor-pointer transition-colors shadow-2xs"
                     >
-                      3. Approve &amp; Settle Sandbox Payout (₹2,275)
+                      3. Approve &amp; Settle Razorpay Payout (₹2,500)
                     </button>
                     <button
                       type="button"
@@ -994,7 +994,7 @@ export function ZeroLoginProofSandbox({
 
             {allPassed ? (
               <div data-testid="sandbox-thermal-receipt" className="space-y-4">
-                {/* 6-STAGE CASHFREE SANDBOX PAYMENT & SETTLEMENT LEDGER */}
+                {/* 6-STAGE RAZORPAY TEST MODE PAYMENT & SETTLEMENT LEDGER */}
                 <div
                   data-testid="payment-exchange-ledger"
                   className="rounded-2xl bg-white border border-[#E6E2D6] p-4 sm:p-5 space-y-4 shadow-2xs"
@@ -1003,10 +1003,10 @@ export function ZeroLoginProofSandbox({
                     <div>
                       <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#E8F3EE] border border-[#146C4E]/25 text-[10px] font-mono font-bold text-[#146C4E] mb-1">
                         <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#146C4E]" />
-                        <span>CASHFREE PG SANDBOX &middot; 6-STAGE SETTLEMENT LEDGER</span>
+                        <span>RAZORPAY TEST MODE &middot; 6-STAGE SETTLEMENT LEDGER</span>
                       </div>
                       <h3 className="text-sm sm:text-base font-bold text-[#132019]">
-                        Client &rarr; Cashfree Sandbox Payment &rarr; Veridex Funding &rarr; Client Approval &rarr; Settlement &rarr; Developer
+                        Client &rarr; Razorpay Test Mode &rarr; Veridex Funding &rarr; Client Approval &rarr; Settlement &rarr; Developer
                       </h3>
                     </div>
                     <button
@@ -1018,7 +1018,7 @@ export function ZeroLoginProofSandbox({
                     </button>
                   </div>
 
-                  {/* 6-Stage Cashfree Sandbox Payment Pipeline */}
+                  {/* 6-Stage Razorpay Test Mode Payment Pipeline */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs font-mono">
                     <div className="p-3 rounded-xl bg-[#E8F3EE] border border-[#146C4E]/30 space-y-1 min-w-0">
                       <div className="flex items-center justify-between gap-1 text-[10px] text-[#146C4E]">
@@ -1033,14 +1033,14 @@ export function ZeroLoginProofSandbox({
 
                     <div className="p-3 rounded-xl bg-[#E8F3EE] border border-[#146C4E]/30 space-y-1 min-w-0">
                       <div className="flex items-center justify-between gap-1 text-[10px] text-[#146C4E]">
-                        <span>2. CASHFREE SANDBOX PAYMENT</span>
+                        <span>2. RAZORPAY TEST PAYMENT</span>
                         <span className="font-bold">₹2,500</span>
                       </div>
                       <div className="font-bold text-[#132019] break-all sm:truncate">
-                        Order: CF_ORDER_JURY01
+                        Order: order_rzp_JURY01
                       </div>
                       <div className="text-[11px] text-[#526058] break-all sm:truncate">
-                        Pay ID: cf_pay_{holdUtr} &middot; testsuccess@gocash
+                        Pay ID: pay_rzp_{holdUtr} &middot; sandbox@razorpay
                       </div>
                     </div>
 
@@ -1072,17 +1072,17 @@ export function ZeroLoginProofSandbox({
                         <span className="font-bold">✓ CAP OK</span>
                       </div>
                       <div className="font-bold text-[#132019] break-all sm:truncate">
-                        cf_settle_{releaseUtr}
+                        settle_rzp_{releaseUtr}
                       </div>
                       <div className="text-[11px] text-[#526058] truncate">
-                        Net Payout: ₹2,275 / ₹2,500 Authorized
+                        Net Payout: ₹2,500 / ₹2,500 Authorized
                       </div>
                     </div>
 
                     <div className="p-3 rounded-xl bg-[#E8F3EE] border border-[#146C4E]/40 space-y-1 min-w-0">
                       <div className="flex items-center justify-between gap-1 text-[10px] text-[#146C4E]">
                         <span>6. DEVELOPER PAYMENT STATUS</span>
-                        <span className="font-bold">+₹2,275</span>
+                        <span className="font-bold">+₹2,500</span>
                       </div>
                       <div className="font-bold text-[#146C4E] truncate">
                         SETTLED_IN_SANDBOX
@@ -1103,11 +1103,11 @@ export function ZeroLoginProofSandbox({
                         <NativeUpiQrSvg
                           uri={upiUri}
                           size={56}
-                          label={`Cashfree Sandbox verification payload for ${activeQrUpi}`}
+                          label={`Razorpay Test Mode verification payload for ${activeQrUpi}`}
                         />
                       </div>
                       <div className="text-[11px] text-[#526058] leading-relaxed min-w-0">
-                        <strong className="text-[#132019]">Cashfree Sandbox Mode:</strong> Proves test payment verification, funding status, client approval gating, and settlement workflow integration. Does not execute live bank money movement or custodial escrow.
+                        <strong className="text-[#132019]">Razorpay Test Mode:</strong> Proves test payment verification, funding status, client approval gating, and settlement workflow integration. Does not execute live bank money movement or custodial escrow.
                       </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5 shrink-0">

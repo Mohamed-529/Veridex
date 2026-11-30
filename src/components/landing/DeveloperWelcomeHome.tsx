@@ -945,7 +945,7 @@ export function DeveloperWelcomeHome({
                   setSkillsInput(e.target.value);
                   setTouched((prev) => ({ ...prev, skills: true }));
                 }}
-                placeholder="React Native, TypeScript, Node.js, PayPal API, SQLite"
+                placeholder="React Native, TypeScript, Node.js, Razorpay API, SQLite"
                 className={`w-full px-3.5 py-2.5 rounded-lg border text-sm text-[#0F172A] focus:outline-none ${
                   (touched.skills || skillsInput.length > 0) && skillsErr
                     ? 'border-rose-500 bg-rose-50/30 focus:border-rose-600'

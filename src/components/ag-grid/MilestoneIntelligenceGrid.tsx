@@ -427,7 +427,7 @@ export function MilestoneIntelligenceGrid({
   const handleExportCsv = useCallback(() => {
     if (!gridApi) return;
     gridApi.exportDataAsCsv({
-      fileName: `trustchain-milestone-ledger-${new Date().toISOString().slice(0, 10)}.csv`,
+      fileName: `veridex-milestone-ledger-${new Date().toISOString().slice(0, 10)}.csv`,
       columnKeys: [
         'milestoneTitle',
         'contractTitle',
@@ -448,7 +448,7 @@ export function MilestoneIntelligenceGrid({
       processCellCallback: (params) => {
         let val = params.value;
         if (params.column.getColId().includes('Cents') && val !== null && val !== undefined) {
-          val = `$${(Number(val) / 100).toFixed(2)}`;
+          val = `₹${(Number(val) / 100).toFixed(2)}`;
         }
         // Neutralize Excel/CSV Formula Injection (CWE-1236)
         if (typeof val === 'string' && /^[=+\-@\t\r]/.test(val)) {

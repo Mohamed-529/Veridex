@@ -295,9 +295,9 @@ export function interpretNaturalLanguageQuery(
     rationaleParts.push('Filtered for currently active milestones');
   }
 
-  // 3. Monetary Amount filters (e.g. > $1,000 or above $2,500)
+  // 3. Monetary Amount filters (e.g. > ₹1,000 or above ₹2,500)
   const amountMatch = normalized.match(
-    /(?:above|greater than|>|exceeding|\$)\s*\$?([0-9,]+(?:\.[0-9]{2})?)/i
+    /(?:above|greater than|>|exceeding|[₹$])\s*[₹$]?\s*([0-9,]+(?:\.[0-9]{2})?)/i
   );
   if (amountMatch) {
     const rawVal = parseFloat(amountMatch[1].replace(/,/g, ''));
@@ -308,9 +308,9 @@ export function interpretNaturalLanguageQuery(
         columnLabel: WHITELISTED_COLUMNS.agreedAmountCents.label,
         operator: 'GREATER_THAN',
         value: cents,
-        description: `Filter by Agreed Budget > $${rawVal.toLocaleString()}`,
+        description: `Filter by Agreed Budget > ₹${rawVal.toLocaleString('en-IN')}`,
       });
-      rationaleParts.push(`Constrained budget > $${rawVal.toLocaleString()}`);
+      rationaleParts.push(`Constrained budget > ₹${rawVal.toLocaleString('en-IN')}`);
     }
   }
 

@@ -31,10 +31,10 @@ function buildDefaultReviewDetails(milestoneId = 'ms_seed_01', contractId = 'con
   return {
     contract: {
       id: contractId,
-      title: 'Tea Shop Web Application & Payments',
-      description: 'Modern high-assurance web storefront with menu catalog, cart, and PayPal Orders v2 payment release.',
-      totalBudgetCents: 550000,
-      currency: 'USD',
+      title: 'OAuth2 Token & API Delivery Contract',
+      description: 'Milestone-governed OAuth2 authorization, request parameter parsing, and automated test verification.',
+      totalBudgetCents: 850000,
+      currency: 'INR',
       clientId: 'client_01',
       developerId: 'dev_01',
       reviewerId: 'reviewer_01',
@@ -55,18 +55,18 @@ function buildDefaultReviewDetails(milestoneId = 'ms_seed_01', contractId = 'con
       id: milestoneId,
       contractId,
       sequenceOrder: 1,
-      title: 'Milestone 1: Tea Shop Storefront & Cart Microservice',
-      description: 'Implement responsive storefront catalog, cart state, and PayPal authorization integration.',
+      title: 'Milestone 1: OAuth2 Service & Unit Test Suite',
+      description: 'Implement OAuth2 request parameter parsing, token exchange handling, and passing test suite.',
       agreedAmountCents: 250000,
-      deadlineIso: '2026-11-15T18:00:00.000Z',
+      deadlineIso: '2026-11-30T18:00:00.000Z',
       paymentStatus: 'NOT_READY',
       status: 'ACTIVE',
       dependencyMilestoneIds: [],
       acceptanceCriteria: [
         {
           id: 'ac_01',
-          title: 'Storefront Catalog & Cart',
-          description: 'Responsive catalog with product filters and persistent cart',
+          title: 'OAuth2 Token & Request Endpoints',
+          description: 'OAuth2 authorization code and token exchange request implementation',
           requiredProofType: 'PULL_REQUEST',
         },
         {
@@ -94,21 +94,21 @@ function buildDefaultReviewDetails(milestoneId = 'ms_seed_01', contractId = 'con
       agreedAmountCents: 250000,
       verifiedCriteriaRatio: 1.0,
       grossEligibleCents: 250000,
-      deductionCents: 22500,
+      deductionCents: 0,
       gatesTripped: [],
       gateBlocked: false,
-      lateDays: 9,
-      latePenaltyCents: 22500,
-      permittedAmountCents: 227500,
-      currency: 'USD',
-      formulaExplanation: 'Permitted: $2,500.00 agreed - $225.00 late penalty (9 days late @ 100bps/day) = $2,275.00',
+      lateDays: 0,
+      latePenaltyCents: 0,
+      permittedAmountCents: 250000,
+      currency: 'INR',
+      formulaExplanation: 'Permitted: ₹2,500.00 agreed (0 late days, all policy gates clear) = ₹2,500.00',
     },
     approvals: [],
     allowedActions: {
       canApprove: true,
       canReject: true,
       canRequestChanges: true,
-      maxPermittedAmountCents: 227500,
+      maxPermittedAmountCents: 250000,
       blockingReasons: [],
     },
   };
@@ -143,14 +143,14 @@ function buildFallbackSeedContract(): Contract {
   return {
     ...base.contract,
     id: 'contract_seed_01',
-    title: 'Core Payment Gateway & OAuth2 Microservice Contract',
+    title: 'OAuth2 Token & API Delivery Contract',
     description:
       'Milestone-governed software delivery contract for OAuth2 authentication, REST API specification, and payment ledger modules.',
     totalBudgetCents: 850000,
     milestones: [
-      mk('ms_seed_01', 1, 'Milestone 1: OAuth2 Service & Unit Test Suite', 'Implement OAuth2 token exchange with >=80% unit test coverage and zero critical vulnerabilities.', 250000, '2026-11-10T23:59:59.000Z', []),
-      mk('ms_seed_02', 2, 'Milestone 2: OpenAPI 3.0 Spec & Settlement Webhook Engine', 'Deliver validated OpenAPI 3.0 contract and idempotent webhook processor.', 350000, '2026-11-20T23:59:59.000Z', ['ms_seed_01']),
-      mk('ms_seed_03', 3, 'Milestone 3: Production Security Hardening & Ledger Reconciliation', 'Deliver merged reconciliation PR, passing CI tests, and zero critical dependency vulnerabilities.', 250000, '2026-11-30T23:59:59.000Z', ['ms_seed_02']),
+      mk('ms_seed_01', 1, 'Milestone 1: OAuth2 Service & Unit Test Suite', 'Implement OAuth2 token exchange with >=80% unit test coverage and zero critical vulnerabilities.', 250000, '2026-11-30T23:59:59.000Z', []),
+      mk('ms_seed_02', 2, 'Milestone 2: OpenAPI 3.0 Spec & Settlement Webhook Engine', 'Deliver validated OpenAPI 3.0 contract and idempotent webhook processor.', 350000, '2026-12-10T23:59:59.000Z', ['ms_seed_01']),
+      mk('ms_seed_03', 3, 'Milestone 3: Production Security Hardening & Ledger Reconciliation', 'Deliver merged reconciliation PR, passing CI tests, and zero critical dependency vulnerabilities.', 250000, '2026-12-20T23:59:59.000Z', ['ms_seed_02']),
     ],
   } as Contract;
 }
@@ -219,11 +219,13 @@ async function authenticateDemoAccount(
       return null;
     }
   };
-  const viaSwitch = await attempt(apiUrl('/api/v1/auth/demo-switch'), { userId });
-  if (viaSwitch) return viaSwitch;
-  if (staticHostDetected) return null;
   const creds = DEMO_PERSONA_LOGINS[userId];
-  return creds ? attempt(apiUrl('/api/v1/auth/login'), creds) : null;
+  if (creds) {
+    const viaCreds = await attempt(apiUrl('/api/v1/auth/login'), creds);
+    if (viaCreds) return viaCreds;
+    if (staticHostDetected) return null;
+  }
+  return attempt(apiUrl('/api/v1/auth/demo-switch'), { userId });
 }
 
 const DEEP_LINK_ROUTES: ReadonlySet<string> = new Set([
@@ -612,8 +614,8 @@ function buildReviewDetailsFromContract(
     lateDays: 0,
     latePenaltyCents: 0,
     permittedAmountCents: permittedCents,
-    currency: contract.currency || 'USD',
-    formulaExplanation: `Permitted: $${(agreedCents / 100).toFixed(2)} agreed (0 late days, all policy gates clear) = $${(permittedCents / 100).toFixed(2)}`,
+    currency: 'INR',
+    formulaExplanation: `Permitted: ₹${(agreedCents / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} agreed (0 late days, all policy gates clear) = ₹${(permittedCents / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
   };
 
   return {
@@ -840,6 +842,7 @@ function AppContent() {
     () => (initialSession?.selectedMilestoneId && !initialSession.selectedMilestoneId.startsWith('ms_seed_') ? initialSession.selectedMilestoneId : '')
   );
   const [showLiveChat, setShowLiveChat] = useState<boolean>(false);
+  const autoSelectHydratedRef = useRef<string>('');
 
   // Persist active session & contract/milestone scope on every change
   useEffect(() => {
@@ -993,7 +996,7 @@ function AppContent() {
 
   useEffect(() => {
     // Never automatically pop up the Developer Payout Onboarding modal on login or role switch.
-    // Instead, pre-populate a default Cashfree Sandbox payout profile if none is set.
+    // Instead, pre-populate a default Razorpay Test Mode payout profile if none is set.
     setShowBankingModal(false);
     if (!currentUser || !token) return;
     const prof = getUserFullProfile(currentUser);
@@ -1003,11 +1006,11 @@ function AppContent() {
       Boolean(prof?.ifscCode && prof.ifscCode.trim());
     if (!hasCompleteBanking) {
       const defaultUpi =
-        currentUser.role === 'DEVELOPER' ? 'dev.sandbox@cashfree' : 'client.sandbox@cashfree';
+        currentUser.role === 'DEVELOPER' ? 'dev.sandbox@razorpay' : 'client.sandbox@razorpay';
       const defaultCompany =
         currentUser.role === 'DEVELOPER'
-          ? 'Cashfree Sandbox Vendor Account'
-          : 'Cashfree Sandbox Client Account';
+          ? 'Razorpay Test Mode Vendor Account'
+          : 'Razorpay Test Mode Client Account';
       saveUserFullProfile({
         userId: prof?.userId ?? currentUser.id,
         role: prof?.role ?? currentUser.role,
@@ -1044,7 +1047,7 @@ function AppContent() {
     if (!currentUser) return;
     const prof = getUserFullProfile(currentUser);
     const defaultUpi =
-      currentUser.role === 'DEVELOPER' ? 'dev.sandbox@cashfree' : 'client.sandbox@cashfree';
+      currentUser.role === 'DEVELOPER' ? 'dev.sandbox@razorpay' : 'client.sandbox@razorpay';
     setModalUpiId(prof?.upiId || defaultUpi);
     setModalBankAccount(prof?.bankAccountNumber || '309488776655');
     setModalIfscCode(prof?.ifscCode || 'HDFC0000240');
@@ -1147,7 +1150,7 @@ function AppContent() {
         type: 'info',
         message:
           resolvedUser.role === 'DEVELOPER'
-            ? `Switched to Developer (${resolvedUser.name.split(' ')[0]} · dev.sandbox@cashfree).`
+            ? `Switched to Developer (${resolvedUser.name.split(' ')[0]} · dev.sandbox@razorpay).`
             : `Switched to Client (${resolvedUser.name.split(' ')[0]}).`,
       });
     },
@@ -1196,28 +1199,50 @@ function AppContent() {
           setPassport(buildLiveEvidencePassport(resolvedReviewDetails, localMsState));
           return;
         }
+        const hasContract = Boolean(contractId && contractId.trim());
+        const hasMilestone = Boolean(milestoneId && milestoneId.trim());
+        const dummy404Response = () =>
+          Promise.resolve(
+            new Response(null, { status: 204, statusText: 'Skipped empty ID' })
+          );
+
         const [contractsRes, schedRes, revRes, provRes, ppRes, ledgerRes, passRes, auditRes] = await Promise.all([
           fetch(apiUrl('/api/v1/contracts'), {
             headers: { Authorization: `Bearer ${activeToken}` },
           }),
-          fetch(apiUrl(`/api/v1/contracts/${contractId}/schedule`), {
-            headers: { Authorization: `Bearer ${activeToken}` },
-          }),
-          fetch(apiUrl(`/api/v1/milestones/${milestoneId}/review`), {
-            headers: { Authorization: `Bearer ${activeToken}` },
-          }),
-          fetch(apiUrl(`/api/v1/milestones/${milestoneId}/evidence/provenance`), {
-            headers: { Authorization: `Bearer ${activeToken}` },
-          }),
-          fetch(apiUrl(`/api/v1/milestones/${milestoneId}/paypal/transactions`), {
-            headers: { Authorization: `Bearer ${activeToken}` },
-          }),
+          hasContract
+            ? fetch(apiUrl(`/api/v1/contracts/${encodeURIComponent(contractId)}/schedule`), {
+                headers: { Authorization: `Bearer ${activeToken}` },
+              })
+            : dummy404Response(),
+          hasMilestone
+            ? fetch(apiUrl(`/api/v1/milestones/${encodeURIComponent(milestoneId)}/review`), {
+                headers: { Authorization: `Bearer ${activeToken}` },
+              })
+            : dummy404Response(),
+          hasMilestone
+            ? fetch(apiUrl(`/api/v1/milestones/${encodeURIComponent(milestoneId)}/evidence/provenance`), {
+                headers: { Authorization: `Bearer ${activeToken}` },
+              })
+            : dummy404Response(),
+          hasMilestone
+            ? fetch(apiUrl(`/api/v1/milestones/${encodeURIComponent(milestoneId)}/paypal/transactions`), {
+                headers: { Authorization: `Bearer ${activeToken}` },
+              })
+            : dummy404Response(),
           fetch(apiUrl('/api/v1/ledger'), {
             headers: { Authorization: `Bearer ${activeToken}` },
           }),
-          fetch(apiUrl(`/api/v1/contracts/${contractId}/milestones/${milestoneId}/evidence-passport`), {
-            headers: { Authorization: `Bearer ${activeToken}` },
-          }),
+          hasContract && hasMilestone
+            ? fetch(
+                apiUrl(
+                  `/api/v1/contracts/${encodeURIComponent(contractId)}/milestones/${encodeURIComponent(milestoneId)}/evidence-passport`
+                ),
+                {
+                  headers: { Authorization: `Bearer ${activeToken}` },
+                }
+              )
+            : dummy404Response(),
           fetch(apiUrl('/api/v1/audit'), {
             headers: { Authorization: `Bearer ${activeToken}` },
           }),
@@ -1423,7 +1448,7 @@ function AppContent() {
       if (paypalReturn === 'approved') {
         setStatusBanner({
           type: 'success',
-          message: `PayPal Sandbox buyer approval confirmed for milestone ${milestoneId ?? ''}! Step 1 complete. Proceed to Step 2 (Authorize Hold).`,
+          message: `Razorpay Test Mode buyer authorization confirmed for milestone ${milestoneId ?? ''}! Step 1 complete.`,
         });
         if (milestoneId) {
           setSelectedMilestoneId(milestoneId);
@@ -1432,7 +1457,7 @@ function AppContent() {
       } else if (paypalReturn === 'cancelled') {
         setStatusBanner({
           type: 'info',
-          message: 'PayPal checkout cancelled by user.',
+          message: 'Razorpay checkout cancelled by user.',
         });
         window.history.replaceState({}, document.title, window.location.pathname);
       }
@@ -1453,24 +1478,32 @@ function AppContent() {
     developerNotes?: string;
     deliveryMode?: 'EXISTING_CODEBASE' | 'FULL_STACK_APP';
     liveEmbarkoUrl?: string;
+    changedFiles?: string[];
   }) => {
     if (!token) return;
     setLoading(true);
-    const repoUrl = customData?.repoUrl?.trim() || 'https://github.com/Mohamed-529/TrustChain';
+    const repoUrl = customData?.repoUrl?.trim() || 'https://github.com/oslo-project/oauth2';
     const branch = customData?.branch?.trim() || 'main';
-    const commitSha = customData?.commitSha?.trim() || 'a8f4c219e03d7b6451298ce7f0039a1b2c4d5e6f';
-    const prUrl = customData?.prUrl?.trim() || 'https://github.com/Mohamed-529/TrustChain/pull/42';
+    const commitSha = customData?.commitSha?.trim() || '526a60cd7aa2e38cc662301ab37745715c0351bd';
+    const prUrl = customData?.prUrl?.trim() || 'https://github.com/oslo-project/oauth2/pull/2';
     const totalTests = customData?.totalTests ?? 64;
     const passedTests = customData?.passedTests ?? 64;
     const coveragePct = customData?.coveragePct ?? 91.5;
-    const developerNotes = customData?.developerNotes?.trim() || 'Custom delivery verified against contractual acceptance criteria.';
+    const developerNotes =
+      customData?.developerNotes?.trim() ||
+      'Implemented OAuth2 HTTP request parameter parser and token exchange handling in oslo-project/oauth2 PR #2 with passing automated test suite.';
     const deliveryMode = customData?.deliveryMode;
     const liveEmbarkoUrl = customData?.liveEmbarkoUrl?.trim();
+    const changedFiles =
+      customData?.changedFiles ??
+      (/github\.com\/oslo-project\/oauth2(?:$|[/?#])/i.test(repoUrl)
+        ? ['src/request.ts', '.changesets/1717563115-fbwqo.patch.md']
+        : undefined);
 
     if (!isOfflineDemoToken(token)) try {
-      // Client-view sandbox submission is written by the assigned developer persona (real SQLite record)
+      // Client-view demo sandbox submission is written by the assigned developer persona (real SQLite record)
       let submitToken = token;
-      if (!customData && currentUser?.role !== 'DEVELOPER' && isDemoSandboxUser(currentUser)) {
+      if (currentUser?.role !== 'DEVELOPER' && isDemoSandboxUser(currentUser)) {
         const devAuth = await authenticateDemoAccount('dev_01');
         if (devAuth) submitToken = devAuth.token;
       }
@@ -1489,6 +1522,7 @@ function AppContent() {
               passedTests,
               failedTests: 0,
               coveragePct,
+              ...(changedFiles ? { changedFiles } : {}),
               logSummary: `${passedTests}/${totalTests} tests passed with ${coveragePct}% coverage.`,
             },
             securityScan: {
@@ -1624,10 +1658,9 @@ function AppContent() {
       const result = await safeFetchJson<{ evaluation: any }>(res);
       if (result.ok && result.data) {
         const evalRun = result.data.evaluation;
-        const evalCurrency = evalRun.policyCalculation?.currency || reviewDetails?.contract.currency || 'USD';
         setStatusBanner({
           type: 'success',
-          message: `Tri-Agent AI Advisory Synthesis completed (${evalRun.evaluationMode}): Arbitrator recommends ${evalRun.arbitratorRecommendation.recommendedOutcome} (Risk: ${evalRun.riskAnalysis.overallRiskSeverity}). Permitted Cap: ${formatCurrencySubunits(evalRun.policyCalculation?.permittedAmountCents ?? 0, evalCurrency)}.`,
+          message: `Tri-Agent AI Advisory Synthesis completed (${evalRun.evaluationMode}): Arbitrator recommends ${evalRun.arbitratorRecommendation.recommendedOutcome} (Risk: ${evalRun.riskAnalysis.overallRiskSeverity}). Permitted Cap: ${formatCurrencySubunits(evalRun.policyCalculation?.permittedAmountCents ?? 0, 'INR')}.`,
         });
         await refreshAllData(token, selectedMilestoneId, selectedContractId);
         return;
@@ -1675,10 +1708,10 @@ function AppContent() {
       milestoneId: selectedMilestoneId,
       attemptNumber: 1,
       submittedBy: currentUser?.id ?? 'dev_01',
-      repoUrl: 'https://github.com/Mohamed-529/TrustChain',
+      repoUrl: 'https://github.com/oslo-project/oauth2',
       branch: 'main',
-      commitSha: 'a8f4c219e03d7b6451298ce7f0039a1b2c4d5e6f',
-      prUrl: 'https://github.com/Mohamed-529/TrustChain/pull/42',
+      commitSha: '526a60cd7aa2e38cc662301ab37745715c0351bd',
+      prUrl: 'https://github.com/oslo-project/oauth2/pull/2',
       prStatus: 'MERGED',
       ciReport: {
         provider: 'github_actions',
@@ -1740,7 +1773,7 @@ function AppContent() {
       : topFindingLines[0] ||
         `Deep Source Code Audit failed (${deepReport.findings.length} missing/flagged requirement(s) in ${repoOwner}/${repoSlug}).`;
 
-    const policyCalc = {
+    const policyCalc: NonNullable<MilestoneReviewDetails['policyCalculation']> = {
       engineVersion: '2.0.0',
       agreedAmountCents: agreedCents,
       verifiedCriteriaRatio: verifiedRatio,
@@ -1753,10 +1786,10 @@ function AppContent() {
       lateDays: 0,
       latePenaltyCents: 0,
       permittedAmountCents: permittedCents,
-      currency: base.contract.currency || 'USD',
+      currency: 'INR',
       formulaExplanation: isRepoMismatch
-        ? `BLOCKED ($0.00 permitted): Zero-Tolerance Deep Source Code Audit flagged ${deepReport.findings.length} issue(s) — ${mismatchReason}`
-        : `Permitted: $${(agreedCents / 100).toFixed(2)} agreed (100% source code & diff requirements verified across ${deepReport.inspectedFiles.length} files) = $${(permittedCents / 100).toFixed(2)}`,
+        ? `BLOCKED (₹0.00 permitted): Zero-Tolerance Deep Source Code Audit flagged ${deepReport.findings.length} issue(s) — ${mismatchReason}`
+        : `Permitted: ₹${(agreedCents / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} agreed (100% source code & diff requirements verified across ${deepReport.inspectedFiles.length} files) = ₹${(permittedCents / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
     };
 
     const evaluationRecord: NonNullable<MilestoneReviewDetails['latestEvaluation']> = {
@@ -1829,12 +1862,12 @@ function AppContent() {
           required: true,
           reviewType: 'FINAL_SETTLEMENT_APPROVAL',
           notes: isRepoMismatch
-            ? 'Payout blocked ($0.00). Open Live Project Chat to request code fixes from Developer.'
+            ? 'Payout blocked (₹0.00). Open Live Project Chat to request code fixes from Developer.'
             : 'Human Client approval is strictly required before escrow fund capture.',
         },
         disagreements: [],
         rationale: isRepoMismatch
-          ? `Zero-tolerance deep source code inspection found missing or incomplete requirements in ${repoOwner}/${repoSlug}. Permitted payout cap is $0.00.`
+          ? `Zero-tolerance deep source code inspection found missing or incomplete requirements in ${repoOwner}/${repoSlug}. Permitted payout cap is ₹0.00.`
           : 'All source code files and diffs verified against contractual requirements. Recommend Client approval.',
         advisoryNotice: 'ADVISORY ONLY: Deterministic Policy Engine and Human Reviewer remain authoritative.',
         isAdvisoryOnly: true,
@@ -1892,8 +1925,8 @@ function AppContent() {
     setStatusBanner({
       type: isRepoMismatch ? 'error' : 'success',
       message: isRepoMismatch
-        ? `🛑 Zero-Tolerance Deep Code Audit FAILED (${deepReport.findings.length} issue(s) in ${repoOwner}/${repoSlug}): ${mismatchReason} Permitted Payout: $0.00.`
-        : `✓ Zero-Tolerance Deep Code Audit PASSED (${deepReport.inspectedFiles.length} source files verified · Risk: NONE · Cap: $${(permittedCents / 100).toFixed(2)}). Ready for Client approval in Stage 3.`,
+        ? `🛑 Zero-Tolerance Deep Code Audit FAILED (${deepReport.findings.length} issue(s) in ${repoOwner}/${repoSlug}): ${mismatchReason} Permitted Payout: ₹0.00.`
+        : `✓ Zero-Tolerance Deep Code Audit PASSED (${deepReport.inspectedFiles.length} source files verified · Risk: NONE · Cap: ${formatCurrencySubunits(permittedCents, 'INR')}). Ready for Client approval in Stage 3.`,
     });
     setLoading(false);
   };
@@ -2457,7 +2490,7 @@ function AppContent() {
       }
       setStatusBanner({
         type: 'success',
-        message: 'Demo contract reset to fresh unreviewed state ($8,500.00 USD across 3 milestones). You can record a fresh demo flow!',
+        message: 'Demo contract reset to fresh unreviewed state (₹8,500.00 INR across 3 milestones). You can record a fresh demo flow!',
       });
       await refreshAllData(token, selectedMilestoneId, selectedContractId);
     } catch (err) {
@@ -2474,16 +2507,18 @@ function AppContent() {
   // Demo sandbox users (Elena / Marcus) see strictly ONE clean active seed demo contract (contract_seed_01);
   // newly registered users start empty until a contract is created/assigned.
   // Unassigned contracts (unassigned_open_bidding) NEVER appear in any Developer workspace until explicitly assigned by the Client.
+  const isContractParticipant = (c: Contract) =>
+    !currentUser ||
+    c.clientId === currentUser.id ||
+    c.developerId === currentUser.id ||
+    c.reviewerId === currentUser.id;
+
   const scopedContracts =
     currentUser && !isDemoSandboxUser(currentUser)
-      ? contracts.filter(
-          (c) =>
-            !isSeedContractId(c.id) &&
-            (c.clientId === currentUser.id || c.developerId === currentUser.id)
-        )
+      ? contracts.filter((c) => !isSeedContractId(c.id) && isContractParticipant(c))
       : [
-          ...contracts.filter((c) => !isSeedContractId(c.id)),
           ...contracts.filter((c) => c.id === 'contract_seed_01'),
+          ...contracts.filter((c) => !isSeedContractId(c.id) && isContractParticipant(c)),
         ];
 
   const scopedContractIds = new Set(scopedContracts.map((c) => c.id));
@@ -2604,16 +2639,32 @@ function AppContent() {
     if (!token || scopedContracts.length === 0) return;
     const activeContract =
       scopedContracts.find((c) => c.id === selectedContractId) ?? scopedContracts[0];
-    if (activeContract.id !== selectedContractId) {
-      setSelectedContractId(activeContract.id);
-    }
+    const nextContractId = activeContract.id;
     const hasValidMilestone = activeContract.milestones?.some(
       (m) => m.id === selectedMilestoneId
     );
-    if (!hasValidMilestone && activeContract.milestones?.[0]?.id) {
-      setSelectedMilestoneId(activeContract.milestones[0].id);
+    const nextMilestoneId = hasValidMilestone
+      ? selectedMilestoneId
+      : activeContract.milestones?.[0]?.id ?? '';
+
+    const changedSelection =
+      nextContractId !== selectedContractId || nextMilestoneId !== selectedMilestoneId;
+
+    if (nextContractId !== selectedContractId) {
+      setSelectedContractId(nextContractId);
     }
-  }, [token, scopedContracts, selectedContractId, selectedMilestoneId]);
+    if (nextMilestoneId && nextMilestoneId !== selectedMilestoneId) {
+      setSelectedMilestoneId(nextMilestoneId);
+    }
+
+    if (changedSelection && nextContractId && nextMilestoneId) {
+      const hydrationKey = `${token.slice(0, 16)}:${nextContractId}:${nextMilestoneId}`;
+      if (autoSelectHydratedRef.current !== hydrationKey) {
+        autoSelectHydratedRef.current = hydrationKey;
+        void refreshAllData(token, nextMilestoneId, nextContractId);
+      }
+    }
+  }, [token, scopedContracts, selectedContractId, selectedMilestoneId, refreshAllData]);
 
   // 4. Multi-Page Route Dispatcher
   const renderActivePage = () => {

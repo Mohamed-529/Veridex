@@ -494,9 +494,12 @@ export function DisputeEvidencePackViewer({
                     {disputePack.milestoneSummary.title}
                   </div>
                   <div>
-                    <span className="text-slate-500">Agreed Amount:</span> $
-                    {(disputePack.milestoneSummary.agreedAmountCents / 100).toFixed(2)}{' '}
-                    {disputePack.contractSummary.currency}
+                    <span className="text-slate-500">Agreed Amount:</span> ₹
+                    {(disputePack.milestoneSummary.agreedAmountCents / 100).toLocaleString('en-IN', {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}{' '}
+                    INR
                   </div>
                   <div>
                     <span className="text-slate-500">Deadline:</span>{' '}
@@ -685,12 +688,19 @@ export function DisputeEvidencePackViewer({
                     <div>
                       <span className="text-slate-500">Permitted Amount:</span>{' '}
                       <span className="font-bold text-white text-sm">
-                        ${(disputePack.settlementOutcome.permittedAmountCents / 100).toFixed(2)}
+                        ₹
+                        {(disputePack.settlementOutcome.permittedAmountCents / 100).toLocaleString('en-IN', {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        })}
                       </span>
                     </div>
                     <div>
-                      <span className="text-slate-500">Late Penalty:</span> $
-                      {(disputePack.settlementOutcome.penaltyCents / 100).toFixed(2)}
+                      <span className="text-slate-500">Late Penalty:</span> ₹
+                      {(disputePack.settlementOutcome.penaltyCents / 100).toLocaleString('en-IN', {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
                     </div>
                     <div>
                       <span className="text-slate-500">Settlement Gate:</span>{' '}
@@ -716,10 +726,13 @@ export function DisputeEvidencePackViewer({
                             </span>
                           </div>
                           <div>
-                            Approved Amount: $
+                            Approved Amount: ₹
                             {(
                               (disputePack.humanApprovalHistory.approvedAmountCents ?? 0) / 100
-                            ).toFixed(2)}
+                            ).toLocaleString('en-IN', {
+                              minimumFractionDigits: 2,
+                              maximumFractionDigits: 2,
+                            })}
                           </div>
                           <div>
                             Reviewer:{' '}
