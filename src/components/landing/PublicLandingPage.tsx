@@ -609,36 +609,36 @@ export function PublicLandingPage({
             </div>
           </div>
 
-          {/* MOBILE NAVBAR LINKS ROW (< 768px): Always visible on mobile with comfortable horizontal breathing room */}
+          {/* MOBILE NAVBAR LINKS ROW (< 768px): Always fits cleanly inside 360px-390px viewports with zero right-edge clipping */}
           <nav
             aria-label="Mobile Landing Navigation"
-            className="flex md:hidden items-center justify-between gap-1.5 px-2 py-2 border-t border-[#E6E2D6]/80 text-[11px] sm:text-xs font-medium text-slate-700"
+            className="flex md:hidden items-center justify-between gap-0.5 px-0.5 py-1.5 border-t border-[#E6E2D6]/80 text-[11px] font-medium text-slate-700"
           >
             <button
               type="button"
               onClick={scrollToShowcase}
-              className="px-2 py-1 rounded-lg hover:bg-[#EFECE2] hover:text-[#0B0D10] transition-colors cursor-pointer whitespace-nowrap"
+              className="px-1.5 py-1 rounded-md hover:bg-[#EFECE2] hover:text-[#0B0D10] transition-colors cursor-pointer whitespace-nowrap"
             >
               How it works
             </button>
             <button
               type="button"
               onClick={scrollToPillars}
-              className="px-2 py-1 rounded-lg hover:bg-[#EFECE2] hover:text-[#0B0D10] transition-colors cursor-pointer whitespace-nowrap"
+              className="px-1.5 py-1 rounded-md hover:bg-[#EFECE2] hover:text-[#0B0D10] transition-colors cursor-pointer whitespace-nowrap"
             >
               Architecture
             </button>
             <button
               type="button"
               onClick={handleOpenJuryDemo}
-              className="px-2 py-1 rounded-lg hover:bg-[#EFECE2] hover:text-[#0B0D10] transition-colors cursor-pointer whitespace-nowrap"
+              className="px-1.5 py-1 rounded-md hover:bg-[#EFECE2] hover:text-[#0B0D10] transition-colors cursor-pointer whitespace-nowrap"
             >
               Jury Sandbox
             </button>
             <button
               type="button"
               onClick={() => onOpenAuth('CREATE_ACCOUNT')}
-              className="px-2 py-1 rounded-lg hover:bg-[#EFECE2] hover:text-[#0B0D10] transition-colors cursor-pointer whitespace-nowrap"
+              className="px-1.5 py-1 rounded-md hover:bg-[#EFECE2] hover:text-[#0B0D10] transition-colors cursor-pointer whitespace-nowrap"
             >
               Developers
             </button>
@@ -696,10 +696,13 @@ export function PublicLandingPage({
               <button
                 type="button"
                 onClick={handleOpenJuryDemo}
-                className="inline-flex flex-wrap items-center justify-center gap-2 px-3.5 py-2 rounded-full bg-[#E8F3EE] hover:bg-[#DCECE4] border border-[#146C4E]/30 text-[11px] sm:text-xs font-mono font-semibold text-[#146C4E] transition-colors cursor-pointer shadow-2xs max-w-full"
+                className="inline-flex flex-nowrap items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-2 rounded-full bg-[#E8F3EE] hover:bg-[#DCECE4] border border-[#146C4E]/30 text-[11px] sm:text-xs font-mono font-semibold text-[#146C4E] transition-colors cursor-pointer shadow-2xs max-w-full whitespace-nowrap"
               >
                 <span className="inline-block w-2 h-2 rounded-full bg-[#146C4E] animate-pulse shrink-0" />
-                <span className="truncate">
+                <span className="sm:hidden">
+                  ⚡ 1-Tap Live Demo: Audit Repo (₹2,500) &rarr;
+                </span>
+                <span className="hidden sm:inline">
                   ⚡ 1-Tap Live Demo: Audit <strong className="underline">Mohamed-529/Veridex</strong> (20 Files &middot; ₹2,500 Escrow) &rarr;
                 </span>
               </button>

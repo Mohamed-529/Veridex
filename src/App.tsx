@@ -199,11 +199,14 @@ async function authenticateDemoAccount(
 ): Promise<{ token: string; user: User } | null> {
   if (staticHostDetected) return null;
   const attempt = async (url: string, body: unknown) => {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 1800);
     try {
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(body),
+        signal: controller.signal,
       });
       const ct = res.headers.get('content-type') ?? '';
       if (!ct.includes('application/json')) {
@@ -219,6 +222,8 @@ async function authenticateDemoAccount(
       return parsed.token && parsed.user ? { token: parsed.token, user: parsed.user } : null;
     } catch {
       return null;
+    } finally {
+      clearTimeout(timeoutId);
     }
   };
   const creds = DEMO_PERSONA_LOGINS[userId];
@@ -869,14 +874,8 @@ function AppContent() {
     });
   }, [currentPath, currentUser?.id, token]);
 
-  // Show the full-screen 4-direction flying Veridex Eagle briefly during page loads
-  const [isPageTransitioning, setIsPageTransitioning] = useState(false);
-  useEffect(() => {
-    if (!currentUser || !token) return;
-    setIsPageTransitioning(true);
-    const t = window.setTimeout(() => setIsPageTransitioning(false), 1100);
-    return () => window.clearTimeout(t);
-  }, [currentPath, currentUser?.id, token]);
+  // Render workspace pages immediately without artificial transition delay so route navigation is instant (<100ms)
+  const isPageTransitioning = false;
 
   // Domain Telemetry & Workbench Data
   const [scheduleData, setScheduleData] = useState<ContractScheduleResponse | null>(null);
