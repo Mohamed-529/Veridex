@@ -14,6 +14,7 @@ import { VeridexShowcasePlayer } from './VeridexShowcasePlayer.tsx';
 import { SiteFooter } from '../layout/SiteFooter.tsx';
 import { VeridexLogo } from '../brand/VeridexLogo.tsx';
 import { ZeroLoginProofSandbox } from './ZeroLoginProofSandbox.tsx';
+import { WaveIconDock } from './WaveIconDock.tsx';
 
 interface PublicLandingPageProps {
   onOpenAuth: (mode: 'SIGN_IN' | 'CREATE_ACCOUNT', prefillEmail?: string) => void;
@@ -720,7 +721,7 @@ export function PublicLandingPage({
               SECTION 2 — BOTTOM-TO-TOP EXPANDING 3D VIDEO SHOWCASE STAGE
               Rises from bottom to top and increases in size on the first scroll
              ---------------------------------------------------------------- */}
-          <div ref={showcaseSectionRef} className="pt-0 pb-14 sm:pb-24">
+          <div ref={showcaseSectionRef} className="pt-0 pb-8 sm:pb-12">
             <motion.div
               style={{ scale: showcaseScale, y: showcaseY }}
               className="w-full max-w-[96vw] xl:max-w-[1380px] mx-auto origin-top will-change-transform"
@@ -731,6 +732,8 @@ export function PublicLandingPage({
               />
             </motion.div>
           </div>
+
+          <WaveIconDock className="py-4 sm:py-8" />
 
           {/* ----------------------------------------------------------------
               SECTION 3 — STATIC-ON-REVEAL KINETIC STATEMENT (Zero Scroll Lag)
