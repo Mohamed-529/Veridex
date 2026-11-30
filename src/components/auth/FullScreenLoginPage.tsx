@@ -799,7 +799,7 @@ export function FullScreenLoginPage({
     <div className="min-h-screen w-full flex flex-col bg-[#F7F5EE] selection:bg-[#146C4E] selection:text-white">
       <div className="flex-1 w-full grid grid-cols-1 lg:grid-cols-2">
         {/* LEFT PANEL: Deep Forest Emerald Private-Wealth Vault Showcase */}
-        <div className="order-2 lg:order-1 relative overflow-hidden bg-[#0F2F24] text-[#ededed] flex flex-col justify-between px-6 sm:px-14 lg:px-16 py-10 lg:py-14 border-r border-white/[0.08]">
+        <div className="order-2 lg:order-1 relative overflow-hidden bg-[#0F2F24] text-[#ededed] flex flex-col justify-between px-6 sm:px-14 lg:px-16 py-10 lg:py-14">
         {/* Top Brand + Value Proposition */}
         <div className="relative z-10 max-w-md space-y-6">
           <button
