@@ -486,7 +486,11 @@ export function ZeroLoginProofSandbox({
         </div>
       </header>
 
-      <main className="flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-5">
+      <main
+        className={`flex-1 w-full ${
+          wizardStep === 3 && allPassed ? 'max-w-6xl' : 'max-w-4xl'
+        } mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-5 transition-all`}
+      >
         {/* COMPACT 1-LINE GUIDANCE BAR */}
         <section
           aria-label="Jury live verification guidance"
@@ -873,131 +877,138 @@ export function ZeroLoginProofSandbox({
         )}
 
         {/* ===================================================================== */}
-        {/* STEP 3: FINAL OUTCOME (THERMAL RECEIPT vs REJECTION & LOCK NOTICE)    */}
+        {/* STEP 3: FINAL OUTCOME (2-COLUMN SIDE-BY-SIDE RECEIPT ON LAPTOP)       */}
         {/* ===================================================================== */}
         {wizardStep === 3 && auditResult && (
-          <div ref={auditCardRef} className="space-y-5">
-            {/* Top Step 3 Action & Audit Verdict Summary Header */}
-            <div className="rounded-2xl bg-white border border-[#102A24]/12 p-4 sm:p-5 space-y-4 shadow-2xs">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={handleResetToBlankStep1}
-                    className="min-h-[40px] px-3.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-[#0F172A] cursor-pointer"
-                  >
-                    &larr; Step 1: Enter New Features &amp; Repo
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      clearAutoAdvanceTimer();
-                      setWizardStep(2);
-                    }}
-                    className="min-h-[40px] px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer"
-                  >
-                    View Step 2 Code Breakdown
-                  </button>
+          <div
+            ref={auditCardRef}
+            className={
+              allPassed
+                ? 'grid grid-cols-1 lg:grid-cols-12 gap-5 items-start'
+                : 'space-y-5'
+            }
+          >
+            {/* LEFT COLUMN ON LAPTOP (lg:col-span-7): Audit Verdict + Speed-Run Controls + 6-Stage Ledger */}
+            <div className={allPassed ? 'lg:col-span-7 space-y-4 min-w-0' : 'space-y-4'}>
+              <div className="rounded-2xl bg-white border border-[#102A24]/12 p-4 sm:p-5 space-y-4 shadow-2xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleResetToBlankStep1}
+                      className="min-h-[40px] px-3.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-[#0F172A] cursor-pointer"
+                    >
+                      &larr; Step 1: Enter New Features &amp; Repo
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        clearAutoAdvanceTimer();
+                        setWizardStep(2);
+                      }}
+                      className="min-h-[40px] px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer"
+                    >
+                      View Step 2 Code Breakdown
+                    </button>
+                  </div>
+
+                  <span className="text-xs font-mono font-bold text-[#146C4E]">
+                    Tri-Agent Match Score: {allPassed ? '99.1%' : `${scoreProgressPct}%`}
+                  </span>
                 </div>
 
-                <span className="text-xs font-mono font-bold text-[#146C4E]">
-                  Tri-Agent Match Score: {allPassed ? '99.1%' : `${scoreProgressPct}%`}
-                </span>
+                {/* Tri-Agent Summary Pills (Evidence Agent, Risk Agent, Arbitrator Agent) */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                  <div className="p-3 rounded-xl bg-[#F7F5EE] border border-[#E6E2D6] space-y-0.5">
+                    <div className="text-[10px] font-mono uppercase tracking-wider text-[#526058]">
+                      1. Evidence Agent
+                    </div>
+                    <div className="font-bold text-[#132019]">
+                      {auditResult.report.inspectedFiles.length} Source Files Inspected
+                    </div>
+                    <div className="text-[11px] font-mono text-[#146C4E]">
+                      {auditResult.passedCount}/{auditResult.totalRequirements} Features Verified
+                    </div>
+                  </div>
+                  <div className="p-3 rounded-xl bg-[#F7F5EE] border border-[#E6E2D6] space-y-0.5">
+                    <div className="text-[10px] font-mono uppercase tracking-wider text-[#526058]">
+                      2. Risk Agent
+                    </div>
+                    <div className="font-bold text-[#132019]">
+                      {allPassed ? '0 Critical / 0 High CVEs' : 'Scope Gate Tripped'}
+                    </div>
+                    <div className={`text-[11px] font-mono ${allPassed ? 'text-[#146C4E]' : 'text-rose-700'}`}>
+                      {allPassed ? 'AST & Dependency Scan Clean' : 'Domain / Requirement Mismatch Detected'}
+                    </div>
+                  </div>
+                  <div className="p-3 rounded-xl bg-[#F7F5EE] border border-[#E6E2D6] space-y-0.5">
+                    <div className="text-[10px] font-mono uppercase tracking-wider text-[#526058]">
+                      3. Arbitrator Agent
+                    </div>
+                    <div className="font-bold text-[#132019]">
+                      {allPassed ? '99.1% Match · Approve ₹2,500' : '0% Release · Reject ₹0'}
+                    </div>
+                    <div className="text-[11px] font-mono text-[#526058]">
+                      Advisory Only &middot; Human Gate Enforced
+                    </div>
+                  </div>
+                </div>
+
+                {renderVerdictSummaryBanner()}
+                {renderRequirementBreakdownCards()}
+
+                {/* Interactive Step 2 & Step 3 Razorpay Test Mode Action Controls + Continue to Full 5-Phase Demo */}
+                {allPassed && (
+                  <div className="rounded-xl bg-[#F7F5EE] border border-[#E6E2D6] p-3.5 sm:p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-mono font-bold text-[#132019]">
+                        ⚡ Razorpay Test Mode Speed-Run Controls
+                      </span>
+                      <span className="px-2.5 py-0.5 rounded-full bg-[#DCFCE7] border border-[#146C4E]/30 text-[11px] font-mono font-bold text-[#146C4E]">
+                        {cashfreeFundingState === 'AUTHORIZING'
+                          ? 'AUTHORIZING order_rzp_JURY01...'
+                          : cashfreeSettlementState === 'SETTLED_IN_SANDBOX'
+                          ? '✓ SETTLED_IN_SANDBOX (₹2,500)'
+                          : '✓ FUNDED_IN_SANDBOX (₹2,500)'}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        data-testid="jury-simulate-cashfree-payment-btn"
+                        onClick={handleSimulateCashfreePayment}
+                        className="w-full sm:w-auto min-h-[40px] px-3 py-1.5 rounded-xl border border-[#146C4E]/40 bg-white hover:bg-[#E8F3EE] text-[#132019] text-xs font-semibold cursor-pointer transition-colors"
+                      >
+                        {cashfreeFundingState === 'AUTHORIZING'
+                          ? 'Authorizing Razorpay Order...'
+                          : '2. Simulate Razorpay Payment (₹2,500)'}
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="jury-approve-settle-btn"
+                        onClick={handleApproveAndSettleSandbox}
+                        className="w-full sm:w-auto min-h-[40px] px-3.5 py-1.5 rounded-xl bg-[#146C4E] hover:bg-[#0F5A40] text-white text-xs font-semibold cursor-pointer transition-colors shadow-2xs"
+                      >
+                        3. Approve &amp; Settle Payout (₹2,500)
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="continue-to-workspace-demo-btn"
+                        onClick={onStartFullContract}
+                        className="w-full sm:w-auto min-h-[40px] px-3.5 py-1.5 rounded-xl bg-[#123126] hover:bg-[#1B4636] text-white text-xs font-semibold cursor-pointer transition-colors shadow-xs"
+                      >
+                        Full Workspace Demo &rarr;
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
 
-              {/* Tri-Agent Summary Pills (Evidence Agent, Risk Agent, Arbitrator Agent) */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
-                <div className="p-3 rounded-xl bg-[#F7F5EE] border border-[#E6E2D6] space-y-0.5">
-                  <div className="text-[10px] font-mono uppercase tracking-wider text-[#526058]">
-                    1. Evidence Agent
-                  </div>
-                  <div className="font-bold text-[#132019]">
-                    {auditResult.report.inspectedFiles.length} Source Files Inspected
-                  </div>
-                  <div className="text-[11px] font-mono text-[#146C4E]">
-                    {auditResult.passedCount}/{auditResult.totalRequirements} Features Verified
-                  </div>
-                </div>
-                <div className="p-3 rounded-xl bg-[#F7F5EE] border border-[#E6E2D6] space-y-0.5">
-                  <div className="text-[10px] font-mono uppercase tracking-wider text-[#526058]">
-                    2. Risk Agent
-                  </div>
-                  <div className="font-bold text-[#132019]">
-                    {allPassed ? '0 Critical / 0 High CVEs' : 'Scope Gate Tripped'}
-                  </div>
-                  <div className={`text-[11px] font-mono ${allPassed ? 'text-[#146C4E]' : 'text-rose-700'}`}>
-                    {allPassed ? 'AST & Dependency Scan Clean' : 'Domain / Requirement Mismatch Detected'}
-                  </div>
-                </div>
-                <div className="p-3 rounded-xl bg-[#F7F5EE] border border-[#E6E2D6] space-y-0.5">
-                  <div className="text-[10px] font-mono uppercase tracking-wider text-[#526058]">
-                    3. Arbitrator Agent
-                  </div>
-                  <div className="font-bold text-[#132019]">
-                    {allPassed ? '99.1% Match · Approve ₹2,500' : '0% Release · Reject ₹0'}
-                  </div>
-                  <div className="text-[11px] font-mono text-[#526058]">
-                    Advisory Only &middot; Human Gate Enforced
-                  </div>
-                </div>
-              </div>
-
-              {renderVerdictSummaryBanner()}
-              {renderRequirementBreakdownCards()}
-
-              {/* Interactive Step 2 & Step 3 Razorpay Test Mode Action Controls + Continue to Full 5-Phase Demo */}
               {allPassed && (
-                <div className="rounded-xl bg-[#F7F5EE] border border-[#E6E2D6] p-3.5 sm:p-4 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-mono font-bold text-[#132019]">
-                      ⚡ Razorpay Test Mode Speed-Run Controls (Fund &rarr; Approve &amp; Settle &rarr; Workspace)
-                    </span>
-                    <span className="px-2.5 py-0.5 rounded-full bg-[#DCFCE7] border border-[#146C4E]/30 text-[11px] font-mono font-bold text-[#146C4E]">
-                      {cashfreeFundingState === 'AUTHORIZING'
-                        ? 'AUTHORIZING order_rzp_JURY01...'
-                        : cashfreeSettlementState === 'SETTLED_IN_SANDBOX'
-                        ? '✓ SETTLED_IN_SANDBOX (₹2,500)'
-                        : '✓ FUNDED_IN_SANDBOX (₹2,500)'}
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <button
-                      type="button"
-                      data-testid="jury-simulate-cashfree-payment-btn"
-                      onClick={handleSimulateCashfreePayment}
-                      className="w-full sm:w-auto min-h-[42px] px-3.5 py-2 rounded-xl border border-[#146C4E]/40 bg-white hover:bg-[#E8F3EE] text-[#132019] text-xs font-semibold cursor-pointer transition-colors"
-                    >
-                      {cashfreeFundingState === 'AUTHORIZING'
-                        ? 'Authorizing Razorpay Order...'
-                        : '2. Simulate Razorpay Test Payment (₹2,500)'}
-                    </button>
-                    <button
-                      type="button"
-                      data-testid="jury-approve-settle-btn"
-                      onClick={handleApproveAndSettleSandbox}
-                      className="w-full sm:w-auto min-h-[42px] px-4 py-2 rounded-xl bg-[#146C4E] hover:bg-[#0F5A40] text-white text-xs font-semibold cursor-pointer transition-colors shadow-2xs"
-                    >
-                      3. Approve &amp; Settle Razorpay Payout (₹2,500)
-                    </button>
-                    <button
-                      type="button"
-                      data-testid="continue-to-workspace-demo-btn"
-                      onClick={onStartFullContract}
-                      className="w-full sm:w-auto min-h-[42px] px-4 py-2 rounded-xl bg-[#123126] hover:bg-[#1B4636] text-white text-xs font-semibold cursor-pointer transition-colors shadow-xs ml-auto"
-                    >
-                      Continue to Full 5-Phase Workspace Demo &rarr;
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {allPassed ? (
-              <div data-testid="sandbox-thermal-receipt" className="space-y-4">
-                {/* 6-STAGE RAZORPAY TEST MODE PAYMENT & SETTLEMENT LEDGER */}
+                /* 6-STAGE RAZORPAY TEST MODE PAYMENT & SETTLEMENT LEDGER */
                 <div
                   data-testid="payment-exchange-ledger"
-                  className="rounded-2xl bg-white border border-[#E6E2D6] p-4 sm:p-5 space-y-4 shadow-2xs"
+                  className="rounded-2xl bg-white border border-[#E6E2D6] p-4 sm:p-5 space-y-3.5 shadow-2xs"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
@@ -1005,83 +1016,83 @@ export function ZeroLoginProofSandbox({
                         <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#146C4E]" />
                         <span>RAZORPAY TEST MODE &middot; 6-STAGE SETTLEMENT LEDGER</span>
                       </div>
-                      <h3 className="text-sm sm:text-base font-bold text-[#132019]">
+                      <h3 className="text-xs sm:text-sm font-bold text-[#132019]">
                         Client &rarr; Razorpay Test Mode &rarr; Veridex Funding &rarr; Client Approval &rarr; Settlement &rarr; Developer
                       </h3>
                     </div>
                     <button
                       type="button"
                       onClick={() => setPrivacyBlur((prev) => !prev)}
-                      className="px-2.5 py-1.5 rounded-lg bg-[#F7F5EE] hover:bg-[#EFECE2] border border-[#E6E2D6] text-[11px] font-mono font-semibold text-[#132019] cursor-pointer shrink-0"
+                      className="px-2.5 py-1 rounded-lg bg-[#F7F5EE] hover:bg-[#EFECE2] border border-[#E6E2D6] text-[11px] font-mono font-semibold text-[#132019] cursor-pointer shrink-0"
                     >
                       {privacyBlur ? '👁️ Show IDs' : '🔒 Blur for Video'}
                     </button>
                   </div>
 
                   {/* 6-Stage Razorpay Test Mode Payment Pipeline */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs font-mono">
-                    <div className="p-3 rounded-xl bg-[#E8F3EE] border border-[#146C4E]/30 space-y-1 min-w-0">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs font-mono">
+                    <div className="p-2.5 rounded-xl bg-[#E8F3EE] border border-[#146C4E]/30 space-y-0.5 min-w-0">
                       <div className="flex items-center justify-between gap-1 text-[10px] text-[#146C4E]">
                         <span>1. CLIENT</span>
                         <span className="font-bold">✓ PAYER</span>
                       </div>
-                      <div className="font-bold text-[#132019] truncate">Aabitha (Contract Payer)</div>
+                      <div className="font-bold text-[#132019] truncate">Aabitha (Client)</div>
                       <div className={`text-[11px] text-[#526058] break-all sm:truncate ${blurCls}`}>
                         {VERIDEX_DEFAULT_COUNTERPARTY_UPI}
                       </div>
                     </div>
 
-                    <div className="p-3 rounded-xl bg-[#E8F3EE] border border-[#146C4E]/30 space-y-1 min-w-0">
+                    <div className="p-2.5 rounded-xl bg-[#E8F3EE] border border-[#146C4E]/30 space-y-0.5 min-w-0">
                       <div className="flex items-center justify-between gap-1 text-[10px] text-[#146C4E]">
-                        <span>2. RAZORPAY TEST PAYMENT</span>
+                        <span>2. RAZORPAY TEST</span>
                         <span className="font-bold">₹2,500</span>
                       </div>
                       <div className="font-bold text-[#132019] break-all sm:truncate">
-                        Order: order_rzp_JURY01
+                        order_rzp_JURY01
                       </div>
                       <div className="text-[11px] text-[#526058] break-all sm:truncate">
-                        Pay ID: pay_rzp_{holdUtr} &middot; sandbox@razorpay
+                        pay_rzp_{holdUtr.slice(0, 6)}
                       </div>
                     </div>
 
-                    <div className="p-3 rounded-xl bg-[#E8F3EE] border border-[#146C4E]/30 space-y-1 min-w-0">
+                    <div className="p-2.5 rounded-xl bg-[#E8F3EE] border border-[#146C4E]/30 space-y-0.5 min-w-0">
                       <div className="flex items-center justify-between gap-1 text-[10px] text-[#146C4E]">
-                        <span>3. VERIDEX FUNDING STATUS</span>
+                        <span>3. FUNDING</span>
                         <span className="font-bold">✓ FUNDED</span>
                       </div>
                       <div className="font-bold text-[#146C4E] truncate">FUNDED_IN_SANDBOX</div>
                       <div className="text-[11px] text-[#526058] truncate">
-                        Session: session_sandbox_{holdUtr.slice(0, 8)}
+                        payment_capture: 0
                       </div>
                     </div>
 
-                    <div className="p-3 rounded-xl bg-[#E8F3EE] border border-[#146C4E]/30 space-y-1 min-w-0">
+                    <div className="p-2.5 rounded-xl bg-[#E8F3EE] border border-[#146C4E]/30 space-y-0.5 min-w-0">
                       <div className="flex items-center justify-between gap-1 text-[10px] text-[#146C4E]">
-                        <span>4. CLIENT APPROVAL</span>
+                        <span>4. APPROVAL</span>
                         <span className="font-bold">✓ {auditResult.passedCount}/{auditResult.totalRequirements} PASS</span>
                       </div>
-                      <div className="font-bold text-[#132019] truncate">HUMAN SIGN-OFF RECORDED</div>
+                      <div className="font-bold text-[#132019] truncate">HUMAN SIGN-OFF</div>
                       <div className="text-[11px] text-[#526058] truncate">
-                        99.1% Match &middot; AST + Workflow Passed
+                        99.1% Match
                       </div>
                     </div>
 
-                    <div className="p-3 rounded-xl bg-[#E8F3EE] border border-[#146C4E]/30 space-y-1 min-w-0">
+                    <div className="p-2.5 rounded-xl bg-[#E8F3EE] border border-[#146C4E]/30 space-y-0.5 min-w-0">
                       <div className="flex items-center justify-between gap-1 text-[10px] text-[#146C4E]">
-                        <span>5. SANDBOX SETTLEMENT WORKFLOW</span>
+                        <span>5. SETTLEMENT</span>
                         <span className="font-bold">✓ CAP OK</span>
                       </div>
                       <div className="font-bold text-[#132019] break-all sm:truncate">
-                        settle_rzp_{releaseUtr}
+                        settle_rzp_{releaseUtr.slice(0, 6)}
                       </div>
                       <div className="text-[11px] text-[#526058] truncate">
-                        Net Payout: ₹2,500 / ₹2,500 Authorized
+                        Net: ₹2,500 / ₹2,500
                       </div>
                     </div>
 
-                    <div className="p-3 rounded-xl bg-[#E8F3EE] border border-[#146C4E]/40 space-y-1 min-w-0">
+                    <div className="p-2.5 rounded-xl bg-[#E8F3EE] border border-[#146C4E]/40 space-y-0.5 min-w-0">
                       <div className="flex items-center justify-between gap-1 text-[10px] text-[#146C4E]">
-                        <span>6. DEVELOPER PAYMENT STATUS</span>
+                        <span>6. DEV PAYOUT</span>
                         <span className="font-bold">+₹2,500</span>
                       </div>
                       <div className="font-bold text-[#146C4E] truncate">
@@ -1095,56 +1106,16 @@ export function ZeroLoginProofSandbox({
                       </div>
                     </div>
                   </div>
-
-                  {/* Compact Sandbox Verification Reference Row */}
-                  <div className="p-3 rounded-xl bg-[#F7F5EE] border border-[#E6E2D6] flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="p-1.5 rounded-lg bg-white border border-[#E6E2D6] shrink-0">
-                        <NativeUpiQrSvg
-                          uri={upiUri}
-                          size={56}
-                          label={`Razorpay Test Mode verification payload for ${activeQrUpi}`}
-                        />
-                      </div>
-                      <div className="text-[11px] text-[#526058] leading-relaxed min-w-0">
-                        <strong className="text-[#132019]">Razorpay Test Mode:</strong> Proves test payment verification, funding status, client approval gating, and settlement workflow integration. Does not execute live bank money movement or custodial escrow.
-                      </div>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => setActiveQrUpi(VERIDEX_ESCROW_VAULT_UPI)}
-                        className={`px-2 py-1 rounded-md text-[10px] font-mono font-semibold border transition cursor-pointer ${
-                          activeQrUpi === VERIDEX_ESCROW_VAULT_UPI
-                            ? 'bg-[#E8F3EE] border-[#146C4E] text-[#146C4E]'
-                            : 'bg-white border-[#E6E2D6] text-[#526058]'
-                        }`}
-                      >
-                        Ref: {VERIDEX_ESCROW_VAULT_UPI}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setActiveQrUpi(VERIDEX_DEFAULT_COUNTERPARTY_UPI)}
-                        className={`px-2 py-1 rounded-md text-[10px] font-mono font-semibold border transition cursor-pointer ${
-                          activeQrUpi === VERIDEX_DEFAULT_COUNTERPARTY_UPI
-                            ? 'bg-[#E8F3EE] border-[#146C4E] text-[#146C4E]'
-                            : 'bg-white border-[#E6E2D6] text-[#526058]'
-                        }`}
-                      >
-                        Dev: {VERIDEX_DEFAULT_COUNTERPARTY_UPI}
-                      </button>
-                      <a
-                        href={upiUri}
-                        data-testid="open-upi-app-link"
-                        className="px-2.5 py-1 rounded-md bg-[#146C4E] text-white text-[10px] font-mono font-semibold"
-                      >
-                        Test URI (₹2,500)
-                      </a>
-                    </div>
-                  </div>
                 </div>
+              )}
+            </div>
 
-                {/* Auto-Printed Animated Thermal Settlement Receipt */}
+            {allPassed ? (
+              /* RIGHT COLUMN ON LAPTOP (lg:col-span-5), STACKED BELOW ON MOBILE: Compact 4-Line Receipt */
+              <div
+                data-testid="sandbox-thermal-receipt"
+                className="lg:col-span-5 lg:sticky lg:top-20 space-y-3 min-w-0"
+              >
                 <SettlementReceiptPrinter
                   milestoneTitle={`Jury ${auditResult.passedCount}/${auditResult.totalRequirements} Verified Escrow Release`}
                   agreedCents={250000}
@@ -1171,22 +1142,32 @@ export function ZeroLoginProofSandbox({
                   onTogglePrivacyBlur={() => setPrivacyBlur((prev) => !prev)}
                 />
 
-                {/* Source Code Unlocked + 45-Day Support Banner */}
-                <div className="max-w-md mx-auto p-3.5 rounded-xl bg-[#ECFDF5] border border-[#059669]/35 text-xs font-mono text-[#065F46] space-y-1.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2 font-bold">
-                    <span>🔓 Source Code Unlocked</span>
-                    <span>🛡️ 45-Day Support Active</span>
+                {/* Compact UPI QR + Source Code Unlocked Card directly under Right-Side Receipt */}
+                <div className="max-w-md mx-auto p-3 rounded-xl bg-white border border-[#E6E2D6] flex items-center justify-between gap-2.5 text-xs">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="p-1 rounded-lg bg-[#F7F5EE] border border-[#E6E2D6] shrink-0">
+                      <NativeUpiQrSvg
+                        uri={upiUri}
+                        size={44}
+                        label={`Razorpay Test Mode verification payload for ${activeQrUpi}`}
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="font-bold text-[#065F46] truncate">
+                        🔓 Source Code Unlocked
+                      </div>
+                      <div className="text-[11px] font-mono text-[#526058] truncate">
+                        🛡️ 45-Day Support Active
+                      </div>
+                    </div>
                   </div>
-                  {safeGithubUrl && (
-                    <a
-                      href={safeGithubUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="block text-[11px] text-[#047857] underline break-all"
-                    >
-                      {safeGithubUrl}
-                    </a>
-                  )}
+                  <a
+                    href={upiUri}
+                    data-testid="open-upi-app-link"
+                    className="px-2.5 py-1.5 rounded-lg bg-[#146C4E] text-white text-[10px] font-mono font-semibold shrink-0"
+                  >
+                    Test URI (₹2,500)
+                  </a>
                 </div>
               </div>
             ) : (
