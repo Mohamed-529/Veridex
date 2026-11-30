@@ -161,12 +161,12 @@ export function ZeroLoginProofSandbox({
       return buildDeveloperReleaseUpiUri(
         VERIDEX_DEFAULT_COUNTERPARTY_UPI,
         'Veridex Developer Payout',
-        1
+        2500
       );
     }
     return buildVeridexVaultUpiUri({
-      amountInr: '1.00',
-      transactionNote: 'Veridex Live ₹1.00 Escrow Verification Hold',
+      amountInr: '2500.00',
+      transactionNote: 'Veridex Live ₹2,500.00 Escrow Verification Hold',
       transactionRef: 'VRDXJURY01',
     });
   }, [activeQrUpi]);
@@ -1138,7 +1138,7 @@ export function ZeroLoginProofSandbox({
                         data-testid="open-upi-app-link"
                         className="px-2.5 py-1 rounded-md bg-[#146C4E] text-white text-[10px] font-mono font-semibold"
                       >
-                        Test URI (₹1.00)
+                        Test URI (₹2,500)
                       </a>
                     </div>
                   </div>
@@ -1147,9 +1147,9 @@ export function ZeroLoginProofSandbox({
                 {/* Auto-Printed Animated Thermal Settlement Receipt */}
                 <SettlementReceiptPrinter
                   milestoneTitle={`Jury ${auditResult.passedCount}/${auditResult.totalRequirements} Verified Escrow Release`}
-                  agreedCents={100}
+                  agreedCents={250000}
                   penaltyCents={0}
-                  netCents={100}
+                  netCents={250000}
                   orderId="ORD-VERIDEX-INR-JURY01"
                   authId={`HOLD-${holdUtr}`}
                   captureId={`REL-${releaseUtr}`}

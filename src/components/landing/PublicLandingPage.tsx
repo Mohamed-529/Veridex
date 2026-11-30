@@ -84,11 +84,20 @@ function HeroCursorParticleCanvas() {
       canvas.width = Math.floor(width);
       canvas.height = Math.floor(height);
 
-      // Strictly capped at 32 lightweight black dots
+      // Strictly capped at 32 lightweight black dots placed in the outer margin ring
+      // so particles never overlap the center headline, subtitle, or CTA text zone.
       const count = 32;
       particles = Array.from({ length: count }, (_, i) => {
-        const u = (i * 0.61803398875) % 1;
+        const uRaw = (i * 0.61803398875) % 1;
         const v = (((i + 0.5) / count) + ((i * 0.381966) % 0.14)) % 1;
+        // Map horizontal position to left margin (4%..20%) or right margin (80%..96%)
+        // when vertical position falls within the central text band (14%..86%).
+        const inVerticalTextBand = v > 0.14 && v < 0.86;
+        const u = inVerticalTextBand
+          ? i % 2 === 0
+            ? 0.04 + (uRaw * 0.16)
+            : 0.80 + (uRaw * 0.16)
+          : 0.06 + (uRaw * 0.88);
         const bx = u * width;
         const by = v * height;
         return {
@@ -98,8 +107,8 @@ function HeroCursorParticleCanvas() {
           y: by,
           vx: 0,
           vy: 0,
-          radius: i % 4 === 0 ? 3.2 : 2.3,
-          alpha: 0.42 + (i % 3) * 0.14,
+          radius: i % 4 === 0 ? 3.0 : 2.1,
+          alpha: 0.36 + (i % 3) * 0.12,
           phase: (i * 0.85) % (Math.PI * 2),
           freq: 0.0009 + (i % 3) * 0.0002,
         };
@@ -152,6 +161,15 @@ function HeroCursorParticleCanvas() {
         p.vy *= 0.84;
         p.x += p.vx;
         p.y += p.vy;
+
+        // Mask out the central text zone so black dots never sit on top of headline/subhead letters
+        const normX = p.x / Math.max(width, 1);
+        const normY = p.y / Math.max(height, 1);
+        const insideCenterTextZone =
+          normX > 0.21 && normX < 0.79 && normY > 0.14 && normY < 0.86;
+        if (insideCenterTextZone) {
+          continue;
+        }
 
         ctx.globalAlpha = p.alpha;
         ctx.beginPath();
@@ -591,10 +609,10 @@ export function PublicLandingPage({
             </div>
           </div>
 
-          {/* MOBILE NAVBAR LINKS ROW (< 768px): Always visible on mobile just like laptop */}
+          {/* MOBILE NAVBAR LINKS ROW (< 768px): Always visible on mobile with comfortable horizontal breathing room */}
           <nav
             aria-label="Mobile Landing Navigation"
-            className="flex md:hidden items-center justify-between gap-1 py-2 border-t border-[#E6E2D6]/80 text-xs font-medium text-slate-700"
+            className="flex md:hidden items-center justify-between gap-1.5 px-2 py-2 border-t border-[#E6E2D6]/80 text-[11px] sm:text-xs font-medium text-slate-700"
           >
             <button
               type="button"
@@ -634,8 +652,8 @@ export function PublicLandingPage({
       <section className="relative w-full bg-[#F7F5EE] overflow-hidden">
         <HeroCursorParticleCanvas />
 
-        <div className="relative z-10 bg-transparent max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-12 sm:pt-28 sm:pb-20 lg:pt-32 lg:pb-24 text-center">
-          <div className="space-y-6 sm:space-y-7">
+        <div className="relative z-10 bg-transparent max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-10 sm:pt-24 sm:pb-16 lg:pt-28 lg:pb-20 text-center">
+          <div className="space-y-5 sm:space-y-7">
             <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-mono text-slate-600">
               <span>Evidence-to-Settlement Orchestration</span>
               <span aria-hidden="true">·</span>
@@ -653,7 +671,7 @@ export function PublicLandingPage({
             </p>
 
             {/* Two clean pill buttons: Start Escrow and Try Jury Sandbox */}
-            <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 sm:gap-3.5 max-w-md sm:max-w-none mx-auto">
+            <div className="pt-1 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 sm:gap-3.5 max-w-md sm:max-w-none mx-auto">
               <button
                 type="button"
                 onClick={() => onOpenAuth('CREATE_ACCOUNT')}
@@ -670,6 +688,20 @@ export function PublicLandingPage({
                 className="w-full sm:w-auto min-h-[48px] px-7 py-3.5 rounded-full bg-white hover:bg-[#FAF8F2] text-[#0B0D10] border border-[#D8D4C7] hover:border-[#0B0D10]/40 text-sm sm:text-base font-semibold text-center transition-colors cursor-pointer shadow-xs"
               >
                 Try Jury Sandbox
+              </button>
+            </div>
+
+            {/* Zero-Friction Screen-1 Interactive Hook for Mobile & Desktop Judges */}
+            <div className="pt-1 flex justify-center">
+              <button
+                type="button"
+                onClick={handleOpenJuryDemo}
+                className="inline-flex flex-wrap items-center justify-center gap-2 px-3.5 py-2 rounded-full bg-[#E8F3EE] hover:bg-[#DCECE4] border border-[#146C4E]/30 text-[11px] sm:text-xs font-mono font-semibold text-[#146C4E] transition-colors cursor-pointer shadow-2xs max-w-full"
+              >
+                <span className="inline-block w-2 h-2 rounded-full bg-[#146C4E] animate-pulse shrink-0" />
+                <span className="truncate">
+                  ⚡ 1-Tap Live Demo: Audit <strong className="underline">Mohamed-529/Veridex</strong> (20 Files &middot; ₹2,500 Escrow) &rarr;
+                </span>
               </button>
             </div>
           </div>
