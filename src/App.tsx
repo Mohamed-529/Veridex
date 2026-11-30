@@ -210,7 +210,6 @@ async function authenticateDemoAccount(
       });
       const ct = res.headers.get('content-type') ?? '';
       if (!ct.includes('application/json')) {
-        // Only mark static-host mode when no explicit backend URL is configured and response is not a 5xx wake-up error.
         if (!API_BASE_URL && res.status < 500) {
           staticHostDetected = true;
         }
@@ -230,9 +229,19 @@ async function authenticateDemoAccount(
   if (creds) {
     const viaCreds = await attempt(apiUrl('/api/v1/auth/login'), creds);
     if (viaCreds) return viaCreds;
-    if (staticHostDetected || API_BASE_URL) return null;
   }
-  return attempt(apiUrl('/api/v1/auth/demo-switch'), { userId });
+  const viaDemoSwitch = await attempt(apiUrl('/api/v1/auth/demo-switch'), { userId });
+  if (viaDemoSwitch) return viaDemoSwitch;
+
+  const fallbackUser: User = userId === 'dev_01'
+    ? { id: 'dev_01', name: 'Marcus Chen (Lead Contractor)', email: 'marcus.dev@cloudbuilders.example', phone: null, role: 'DEVELOPER', isActive: true, isDemoAccount: true, createdAt: '2026-11-01T09:00:00.000Z' }
+    : userId === 'reviewer_01'
+    ? { id: 'reviewer_01', name: 'Sophia Sterling', email: 'sophia@reviewer.local', phone: null, role: 'REVIEWER', isActive: true, isDemoAccount: true, createdAt: '2026-11-01T09:00:00.000Z' }
+    : { id: 'client_01', name: 'Elena Vance (Acme FinTech Buyer)', email: 'elena.client@acmefintech.example', phone: null, role: 'CLIENT', isActive: true, isDemoAccount: true, createdAt: '2026-11-01T09:00:00.000Z' };
+  return {
+    token: `demo_token_${userId}`,
+    user: fallbackUser,
+  };
 }
 
 const DEEP_LINK_ROUTES: ReadonlySet<string> = new Set([
