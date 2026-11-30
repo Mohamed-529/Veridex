@@ -200,7 +200,7 @@ async function authenticateDemoAccount(
   if (staticHostDetected) return null;
   const attempt = async (url: string, body: unknown) => {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 1800);
+    const timeoutId = setTimeout(() => controller.abort(), 6000);
     try {
       const res = await fetch(url, {
         method: 'POST',
@@ -230,7 +230,7 @@ async function authenticateDemoAccount(
   if (creds) {
     const viaCreds = await attempt(apiUrl('/api/v1/auth/login'), creds);
     if (viaCreds) return viaCreds;
-    if (staticHostDetected) return null;
+    if (staticHostDetected || API_BASE_URL) return null;
   }
   return attempt(apiUrl('/api/v1/auth/demo-switch'), { userId });
 }
@@ -944,10 +944,7 @@ function AppContent() {
   // Validate saved session on startup against /api/v1/auth/me and clear stale/invalid tokens
   useEffect(() => {
     if (!token || !currentUser) return;
-    if (
-      API_BASE_URL &&
-      (token.startsWith('veridex_session_') || token.startsWith('demo_token_'))
-    ) {
+    if (API_BASE_URL && token.startsWith('veridex_session_')) {
       clearInvalidSession('Saved local preview session is invalid for the live server. Please sign in again.');
       return;
     }

@@ -64,7 +64,12 @@ export function ProfilePage({ currentUser, onUpdateUser }: ProfilePageProps) {
       (currentUser ? DEFAULT_DEVELOPER_AVATARS[currentUser.id] : '') ||
       PRESET_PORTRAIT_GALLERY[0].url
   );
-  const [name, setName] = useState(initialProfile?.name ?? currentUser?.name ?? '');
+  const [name, setName] = useState(() =>
+    (initialProfile?.name ?? currentUser?.name ?? '')
+      .replace(/\s*\([^)]*\)\s*/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+  );
   const [headline, setHeadline] = useState(
     initialProfile?.headline ??
       (isDeveloper ? 'Full-Stack & AI Systems Engineer' : 'Founder & Product Lead')
